@@ -45,10 +45,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import { createUser } from "@/lib/data/identity";
 import { cn } from "@/lib/utils";
-
 import { type CompanyOption, getAllCompanies } from "./companies-cache";
 
 /** Same rules the server checks (packages/shared). */
@@ -268,7 +268,10 @@ export default function AddUserDialog({
             Invite user
           </Button>
         </DialogTrigger>
-        <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={`${ruledDialogContentClass} sm:max-w-lg`}
+        >
           <RuledDialogHeader
             eyebrow="( Administration · New user )"
             lead="Invite a"

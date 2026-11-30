@@ -39,6 +39,7 @@ export const lookupsApi = {
       departments: data.departments.map(fromDto),
       supplierTypes: data.supplierTypes.map(fromDto),
       vehicles: data.vehicles.map(fromDto),
+      employeeRoles: (data.employeeRoles ?? []).map(fromDto),
     };
   },
   async create(companyId: string, kind: LookupKind, input: LookupInput) {

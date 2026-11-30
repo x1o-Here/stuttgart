@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createAccount } from "@/lib/data/ledger";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
@@ -111,7 +112,10 @@ export default function AddAccountDialog() {
             New account
           </Button>
         </DialogTrigger>
-        <DialogContent className={ruledDialogContentClass}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow="( New account · Chart of accounts )"
             lead="Open a"

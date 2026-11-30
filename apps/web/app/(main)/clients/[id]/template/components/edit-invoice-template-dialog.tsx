@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -31,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
+import { useDirty } from "@/hooks/use-dirty";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { saveTemplate as saveInvoiceTemplate } from "@/lib/data/ledger";
 import {
@@ -112,6 +115,8 @@ export default function EditInvoiceTemplateDialog({
   const formulaInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** What the dialog opened with, to tell whether anything changed. */
+  const [baseline, setBaseline] = useState(() => ({ draft, formulaText }));
 
   // Load the draft only when the dialog opens. `template` and `company` are
   // re-fetched in the background (focus, every 30s, after any save), and each
@@ -119,17 +124,25 @@ export default function EditInvoiceTemplateDialog({
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       const next = initialTemplate(template, company);
-      setDraft(next);
-      setFormulaText(
-        formulaToDisplay(
-          next.settings.amountFormula ?? DEFAULT_AMOUNT_FORMULA,
-          next.columns,
-        ),
+      const nextFormula = formulaToDisplay(
+        next.settings.amountFormula ?? DEFAULT_AMOUNT_FORMULA,
+        next.columns,
       );
+      setDraft(next);
+      setFormulaText(nextFormula);
+      setBaseline({ draft: next, formulaText: nextFormula });
       setError("");
     }
     setOpen(nextOpen);
   }
+
+  const isDirty = useDirty({ draft, formulaText }, baseline);
+  const guard = useGuardedDialog({
+    isDirty,
+    busy: saving,
+    open,
+    onOpenChange: handleOpenChange,
+  });
 
   const numericColumns = useMemo(
     () => formulaColumns(draft.columns),
@@ -298,14 +311,17 @@ export default function EditInvoiceTemplateDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <Pencil />
           Manage template
         </Button>
       </DialogTrigger>
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-4xl`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-4xl`}
+      >
         <RuledDialogHeader
           eyebrow={`( Invoice template · ${clientName} )`}
           lead="Manage"
@@ -613,7 +629,7 @@ export default function EditInvoiceTemplateDialog({
         >
           <Button
             variant="ghost"
-            onClick={() => setOpen(false)}
+            onClick={guard.requestClose}
             disabled={saving}
           >
             Cancel
@@ -623,6 +639,7 @@ export default function EditInvoiceTemplateDialog({
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

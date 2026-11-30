@@ -1,0 +1,110 @@
+"use client";
+
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useAuth } from "@/contexts/auth-context";
+import { useCompanyInvoices } from "@/lib/data/invoices";
+import {
+  invoiceStatusLabel,
+  invoiceStatusVariant,
+} from "../../clients/[id]/components/invoices-columns";
+import {
+  formatDate,
+  formatMoney,
+} from "../../running-charts/components/chart-format";
+import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
+
+export default function FinanceInvoicesPage() {
+  const router = useRouter();
+  const { activeCompany } = useAuth();
+  const {
+    data: invoices = [],
+    isLoading,
+    error,
+  } = useCompanyInvoices(activeCompany ?? "");
+
+  return (
+    <FinanceSection
+      label="Invoices"
+      count={invoices.length}
+      loading={isLoading}
+      error={error}
+      empty="No invoices yet. Create them from a client's page."
+    >
+      <Table>
+        <TableHeader className="bg-surface-muted">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={FIN_TH}>Invoice no</TableHead>
+            <TableHead className={FIN_TH}>Date</TableHead>
+            <TableHead className={FIN_TH}>Client</TableHead>
+            <TableHead className={`${FIN_TH} text-right`}>Total</TableHead>
+            <TableHead className={`${FIN_TH} text-right`}>
+              Outstanding
+            </TableHead>
+            <TableHead className={FIN_TH}>Status</TableHead>
+            <TableHead className={FIN_TH}>
+              <span className="sr-only">Open</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {invoices.map((invoice) => {
+            const href = `/clients/${invoice.clientId}/invoices/${invoice.id}`;
+            return (
+              <TableRow
+                key={invoice.id}
+                className="cursor-pointer hover:bg-surface-muted"
+                onClick={() => router.push(href)}
+              >
+                <TableCell className={`font-mono font-medium ${FIN_TD}`}>
+                  {invoice.taxInvoiceNo || "Unnumbered"}
+                </TableCell>
+                <TableCell
+                  className={`font-mono text-xs tabular-nums text-muted-foreground ${FIN_TD}`}
+                >
+                  {formatDate(invoice.date)}
+                </TableCell>
+                <TableCell className={FIN_TD}>{invoice.clientName}</TableCell>
+                <TableCell
+                  className={`text-right font-mono tabular-nums ${FIN_TD}`}
+                >
+                  {formatMoney(invoice.totalIncludingVat)}
+                </TableCell>
+                <TableCell
+                  className={`text-right font-mono tabular-nums ${FIN_TD}`}
+                >
+                  {formatMoney(invoice.outstandingAmount)}
+                </TableCell>
+                <TableCell className={FIN_TD}>
+                  <Badge variant={invoiceStatusVariant(invoice.status)}>
+                    {invoiceStatusLabel(invoice.status)}
+                  </Badge>
+                </TableCell>
+                <TableCell className={`w-12 text-right ${FIN_TD}`}>
+                  <Link
+                    href={href}
+                    aria-label={`Open invoice ${invoice.taxInvoiceNo}`}
+                    className="ml-auto flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <ArrowUpRight className="size-4" />
+                  </Link>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </FinanceSection>
+  );
+}

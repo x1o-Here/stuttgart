@@ -6,6 +6,7 @@ export const lookupKinds = [
   "departments",
   "supplier-types",
   "vehicles",
+  "employee-roles",
 ] as const;
 export type LookupKind = (typeof lookupKinds)[number];
 export const lookupKindSchema = z.enum(lookupKinds);
@@ -36,10 +37,11 @@ export type LookupItemDto = {
   createdAt: string;
 };
 
-/** GET /companies/:c/lookups — all four lists in one call. */
+/** GET /companies/:c/lookups — all lists in one call. */
 export type LookupsDto = {
   accountTypes: LookupItemDto[];
   departments: LookupItemDto[];
   supplierTypes: LookupItemDto[];
   vehicles: LookupItemDto[];
+  employeeRoles: LookupItemDto[];
 };

@@ -5,18 +5,15 @@ import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
   ruledDialogContentClass,
 } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { isSystemAccountTypeName } from "@/lib/constants/client-account";
 import { LookupFormFields } from "./lookup-form-fields";
 
@@ -66,6 +63,16 @@ export default function CreateModal({
       shortForm: "",
     },
   });
+  const guard = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: isSubmitting,
+    open,
+    onOpenChange: setOpen,
+    onDiscard: () => {
+      form.reset();
+      setFormError("");
+    },
+  });
 
   async function onSubmit(data: FormSchema) {
     if (isAccountType && isSystemAccountTypeName(data.name)) {
@@ -101,17 +108,7 @@ export default function CreateModal({
   const watchedName = form.watch("name")?.trim();
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (isSubmitting) return;
-        setOpen(next);
-        if (!next) {
-          form.reset();
-          setFormError("");
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       {isControlled ? null : (
         <DialogTrigger asChild>
           <Button>
@@ -120,7 +117,10 @@ export default function CreateModal({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-lg`}
+      >
         <RuledDialogHeader
           eyebrow={`( Settings · ${entityLabel}s )`}
           lead="Add a"
@@ -148,16 +148,20 @@ export default function CreateModal({
         <RuledDialogFooter
           summary={watchedName ? `Adds “${watchedName}”` : `Name the ${lower}`}
         >
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" disabled={isSubmitting}>
-              Cancel
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={guard.requestClose}
+          >
+            Cancel
+          </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
             {isSubmitting ? "Adding…" : `Add ${lower}`}
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

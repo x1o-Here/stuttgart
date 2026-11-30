@@ -34,6 +34,8 @@ export type Account = {
   /** Set on system accounts that belong to a client or supplier. */
   clientId?: string;
   supplierId?: string;
+  /** Set on a vehicle's own account, "Vehicle (<number>)". */
+  vehicleId?: string;
 };
 
 function mapTransactionDoc(tx: {
@@ -91,6 +93,7 @@ export function useAccountsMeta() {
             createdAt: toDate(data.createdAt),
             clientId: data.clientId,
             supplierId: data.supplierId,
+            vehicleId: data.vehicleId,
           };
         });
         setAccounts(next);

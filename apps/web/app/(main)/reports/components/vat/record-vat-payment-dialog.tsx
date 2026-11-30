@@ -2,6 +2,7 @@
 
 import { ArrowRight, Landmark } from "lucide-react";
 import { useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -22,6 +23,8 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
+import { useDirty } from "@/hooks/use-dirty";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { isSystemAccountTypeName } from "@/lib/constants/client-account";
 import { roundMoney } from "@/lib/invoices/money";
 import { recordVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
@@ -80,28 +83,43 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
     }
   }
 
+  const isDirty = useDirty(
+    { day: date?.toDateString(), reference, amount, accountId },
+    {
+      day: new Date().toDateString(),
+      reference: "",
+      amount: String(row.balance),
+      accountId: "",
+    },
+  );
+  const guard = useGuardedDialog({
+    isDirty,
+    busy: saving,
+    open,
+    onOpenChange: (next) => {
+      if (next) {
+        setDate(new Date());
+        setReference("");
+        setAmount(String(row.balance));
+        setAccountId("");
+        setError(null);
+      }
+      setOpen(next);
+    },
+  });
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (saving) return;
-        if (next) {
-          setDate(new Date());
-          setReference("");
-          setAmount(String(row.balance));
-          setAccountId("");
-          setError(null);
-        }
-        setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Landmark />
           Record payment
         </Button>
       </DialogTrigger>
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-lg`}
+      >
         <RuledDialogHeader
           eyebrow={`( VAT · ${row.quarter.label} )`}
           lead="Record a"
@@ -200,7 +218,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
           <Button
             variant="ghost"
             disabled={saving}
-            onClick={() => setOpen(false)}
+            onClick={guard.requestClose}
           >
             Cancel
           </Button>
@@ -209,6 +227,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

@@ -6,7 +6,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit, type Tx } from "../audit/audit.js";
 import type { AuthUser } from "../auth/index.js";
 import { findTransactionOrThrow, post, resolveLookupIds } from "./ledger.primitives.js";
-import { INVOICE_ENTRY_TAGS } from "./party-postings.js";
+import { DOCUMENT_ENTRY_TAGS, INVOICE_ENTRY_TAGS } from "./party-postings.js";
 
 type ParsedTransaction = Omit<TransactionInput, "date" | "amount" | "vehicle" | "voucherNo"> & {
     date: Date;
@@ -110,6 +110,9 @@ export class LedgerService {
         }
         if (original.tags.some((tag) => INVOICE_ENTRY_TAGS.includes(tag))) {
             throw new BadRequestException("This entry belongs to an invoice. Edit or delete the invoice instead.");
+        }
+        if (original.tags.some((tag) => DOCUMENT_ENTRY_TAGS.includes(tag))) {
+            throw new BadRequestException("This entry belongs to a running chart. Edit or delete the running chart instead.");
         }
         return original;
     }

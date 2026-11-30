@@ -3,11 +3,13 @@
 // keep rendering stale rows when the data changes. Opt this file out.
 "use no memo";
 
+import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import {
   getCoreRowModel,
   getFilteredRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -15,6 +17,7 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -25,15 +28,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/auth-context";
 import {
   AccountsLedgerProvider,
   useAccountsContext,
 } from "@/contexts/useAccountsContext";
 import { useSpareParts } from "@/hooks/use-spare-parts";
-import { useVehicleTrips } from "@/hooks/use-vehicle-trips";
+import { useRunningCharts } from "@/lib/data/running-charts";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { buildLedgerTransactions } from "../../components/logistics/build-ledger-transactions";
 import { transactionsColumns } from "../../components/logistics/columns";
+import { RunningChartActions } from "../../running-charts/components/running-chart-actions";
+import { ChartStatusBadge } from "../../running-charts/components/status-badge";
 import DeleteModal from "../../settings/[...setting]/components/modals/delete-modal";
 import { RemovePartDialog } from "../components/remove-part-dialog";
 import VehicleFormDialog from "../components/vehicle-form-dialog";
@@ -86,11 +92,12 @@ function VehicleDetailContent() {
     [parts, params.id],
   );
 
+  const { activeCompany } = useAuth();
   const {
-    trips,
-    loading: tripsLoading,
-    error: tripsError,
-  } = useVehicleTrips(params.id);
+    data: charts = [],
+    isLoading: chartsLoading,
+    error: chartsError,
+  } = useRunningCharts(activeCompany ?? "", params.id);
 
   const transactions = useMemo(() => {
     const number = vehicle?.name.trim().toLowerCase();
@@ -196,10 +203,10 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "06 / Trips",
+      label: "06 / Running charts",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
-          {tripsLoading ? "–" : trips.length}
+          {chartsLoading ? "–" : charts.length}
         </span>
       ),
     },
@@ -265,63 +272,101 @@ function VehicleDetailContent() {
         </TabsList>
         <TabsContent value="trips" className="mt-0 flex flex-col">
           <section className="flex flex-col">
-            <div className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <TableCaption
-                label="Trips"
-                count={tripsLoading ? undefined : trips.length}
+                label="Running charts"
+                count={chartsLoading ? undefined : charts.length}
               />
-              <span className="font-mono text-xs text-muted-foreground">
-                From client invoices
-              </span>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/running-charts/new?vehicle=${vehicle.id}`}>
+                  <Plus />
+                  New running chart
+                </Link>
+              </Button>
             </div>
-            {tripsLoading ? (
+            {chartsLoading ? (
               <div className="px-4 pb-4">
-                <LoadingState message="Loading trips..." variant="compact" />
+                <LoadingState
+                  message="Loading running charts..."
+                  variant="compact"
+                />
               </div>
-            ) : tripsError ? (
+            ) : chartsError ? (
               <p className="border-t px-4 py-6 text-sm text-destructive">
-                {tripsError}
+                Failed to load running charts.
               </p>
-            ) : trips.length === 0 ? (
+            ) : charts.length === 0 ? (
               <p className="border-t px-4 py-6 text-sm text-muted-foreground">
-                No invoices use this vehicle yet.
+                No running charts for this vehicle yet.
               </p>
             ) : (
               <div className="overflow-x-auto border-t">
                 <Table>
                   <TableHeader className="bg-surface-muted">
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className={PART_TH}>Date</TableHead>
-                      <TableHead className={PART_TH}>Client</TableHead>
-                      <TableHead className={PART_TH}>Invoice no</TableHead>
+                      <TableHead className={PART_TH}>Serial</TableHead>
+                      <TableHead className={PART_TH}>Start date</TableHead>
+                      <TableHead className={PART_TH}>Driver</TableHead>
+                      <TableHead className={`${PART_TH} text-right`}>
+                        Trips
+                      </TableHead>
+                      <TableHead className={`${PART_TH} text-right`}>
+                        Distance (km)
+                      </TableHead>
+                      <TableHead className={`${PART_TH} text-right`}>
+                        Total cost
+                      </TableHead>
+                      <TableHead className={PART_TH}>Status</TableHead>
+                      <TableHead className={PART_TH}>
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {trips.map((trip) => (
+                    {charts.map((chart) => (
                       <TableRow
-                        key={trip.id}
-                        className="hover:bg-surface-muted"
+                        key={chart.id}
+                        className="cursor-pointer hover:bg-surface-muted"
+                        onClick={() =>
+                          router.push(`/running-charts/${chart.id}`)
+                        }
                       >
+                        <TableCell className={PART_TD}>
+                          <Link
+                            href={`/running-charts/${chart.id}`}
+                            className="font-mono font-medium text-foreground underline-offset-4 hover:underline"
+                          >
+                            {formatSequence(chart.serialNo)}
+                          </Link>
+                        </TableCell>
                         <TableCell
                           className={`font-mono text-xs tabular-nums text-muted-foreground ${PART_TD}`}
                         >
-                          {trip.date ? trip.date.toLocaleDateString() : "–"}
-                        </TableCell>
-                        <TableCell className={`whitespace-normal ${PART_TD}`}>
-                          <Link
-                            href={`/clients/${trip.clientId}`}
-                            className="underline-offset-4 hover:underline"
-                          >
-                            {trip.clientName || "–"}
-                          </Link>
+                          {new Date(chart.startDate).toLocaleDateString()}
                         </TableCell>
                         <TableCell className={PART_TD}>
-                          <Link
-                            href={`/clients/${trip.clientId}/invoices/${trip.invoiceId}`}
-                            className="font-mono font-medium text-foreground underline-offset-4 hover:underline"
-                          >
-                            {trip.taxInvoiceNo || "Unnumbered"}
-                          </Link>
+                          {chart.driverName}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono tabular-nums ${PART_TD}`}
+                        >
+                          {chart.tripCount}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono tabular-nums ${PART_TD}`}
+                        >
+                          {chart.totalDistance.toLocaleString()}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono tabular-nums ${PART_TD}`}
+                        >
+                          {formatAmount(chart.totalExpenses)}
+                        </TableCell>
+                        <TableCell className={PART_TD}>
+                          <ChartStatusBadge status={chart.status} />
+                        </TableCell>
+                        <TableCell className={`w-[120px] ${PART_TD}`}>
+                          <RunningChartActions chart={chart} />
                         </TableCell>
                       </TableRow>
                     ))}

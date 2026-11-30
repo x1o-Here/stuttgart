@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { createCompany, updateCompany } from "@/lib/data/identity";
 import { invalidateCompaniesCache } from "./companies-cache";
@@ -140,7 +141,10 @@ export default function CompanyFormDialog({
             </Button>
           </DialogTrigger>
         ) : null}
-        <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={`${ruledDialogContentClass} sm:max-w-lg`}
+        >
           <RuledDialogHeader
             eyebrow={
               isCreate

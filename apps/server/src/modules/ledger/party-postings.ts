@@ -16,6 +16,7 @@ import { BadRequestException } from "@nestjs/common";
 import {
     PURCHASES_ACCOUNT_TYPE_NAME,
     PURCHASES_ACCOUNT_TYPE_SHORT_FORM,
+    RUNNING_CHART_TAG,
     SALES_ACCOUNT_TYPE_NAME,
     SALES_ACCOUNT_TYPE_SHORT_FORM,
 } from "@stuttgart/shared/constants/client-account";
@@ -26,6 +27,8 @@ import { post } from "./ledger.primitives.js";
 export const CLIENT_INVOICE_TAG = "invoice";
 export const SUPPLIER_INVOICE_TAG = "supplier-invoice";
 export const INVOICE_ENTRY_TAGS: readonly string[] = [CLIENT_INVOICE_TAG, SUPPLIER_INVOICE_TAG];
+/** Entries owned by a document (invoice or running chart); they can't be edited from the ledger. */
+export const DOCUMENT_ENTRY_TAGS: readonly string[] = [...INVOICE_ENTRY_TAGS, RUNNING_CHART_TAG];
 
 const SYSTEM_ACCOUNTS = {
     sales: { name: SALES_ACCOUNT_TYPE_NAME, shortForm: SALES_ACCOUNT_TYPE_SHORT_FORM },

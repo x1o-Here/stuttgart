@@ -13,6 +13,12 @@ import { type InvoiceBody, type PaymentBody, SalesService, type TemplateBody } f
 export class InvoiceNumbersController {
     constructor(private readonly sales: SalesService) {}
 
+    /** Every live client invoice of the company, newest first. */
+    @Get()
+    list(@Param("companyId") companyId: string) {
+        return this.sales.listAllInvoices(companyId);
+    }
+
     /** The running number a new invoice should get (shared by all companies). */
     @Get("next-number")
     nextNumber() {

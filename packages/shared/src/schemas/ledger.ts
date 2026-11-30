@@ -71,6 +71,8 @@ export const invoiceInputSchema = z.object({
   /** Template as it is when the invoice is saved. */
   template: z.record(z.string(), z.unknown()),
   lineItems: z.array(lineItemSchema).min(1, "Add at least one line"),
+  /** The draft cash memo this invoice bills (optional; one invoice per memo). */
+  cashMemoId: z.string().nullish().transform((v) => v || null),
   totalAmount: money,
   vatAmount: money,
   totalIncludingVat: money,
@@ -116,3 +118,15 @@ export const supplierInvoiceInputSchema = z.object({
   ),
 });
 export type SupplierInvoiceInput = z.input<typeof supplierInvoiceInputSchema>;
+
+/** GET /companies/:c/invoices: every live client invoice, for the Finances page. */
+export type InvoiceSummaryDto = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  taxInvoiceNo: string;
+  date: string;
+  totalIncludingVat: number;
+  outstandingAmount: number;
+  status: "draft" | "issued" | "partial" | "paid" | "overdue" | "cancelled";
+};

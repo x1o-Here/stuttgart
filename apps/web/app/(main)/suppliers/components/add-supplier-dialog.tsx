@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createSupplier } from "@/lib/data/ledger";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import {
@@ -83,7 +84,10 @@ export default function AddSupplierDialog() {
             New supplier
           </Button>
         </DialogTrigger>
-        <DialogContent className={ruledDialogContentClass}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow="( New supplier · Payables )"
             lead="Register a"

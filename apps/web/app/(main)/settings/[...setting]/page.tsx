@@ -22,7 +22,11 @@ const SETTING_MAP: Record<
   string,
   {
     key: CollectionKey;
-    storeKey: "accountTypes" | "departments" | "supplierTypes";
+    storeKey:
+      | "accountTypes"
+      | "departments"
+      | "supplierTypes"
+      | "employeeRoles";
     label: string;
   }
 > = {
@@ -41,6 +45,11 @@ const SETTING_MAP: Record<
     storeKey: "supplierTypes",
     label: "Supplier Type",
   },
+  "employee-roles": {
+    key: "employee-roles",
+    storeKey: "employeeRoles",
+    label: "Employee Role",
+  },
 };
 
 export default function SettingPage({ params }: PageProps) {
@@ -52,6 +61,7 @@ export default function SettingPage({ params }: PageProps) {
   const accountTypes = useLookupStore((s) => s.accountTypes);
   const departments = useLookupStore((s) => s.departments);
   const supplierTypes = useLookupStore((s) => s.supplierTypes);
+  const employeeRoles = useLookupStore((s) => s.employeeRoles);
   const lookupLoading = useLookupStore((s) => s.loading);
 
   // Vehicles moved to the Fleet section.
@@ -85,7 +95,12 @@ export default function SettingPage({ params }: PageProps) {
   }
 
   const { key, storeKey, label } = config;
-  const dataByKey = { accountTypes, departments, supplierTypes };
+  const dataByKey = {
+    accountTypes,
+    departments,
+    supplierTypes,
+    employeeRoles,
+  };
   const rawData = dataByKey[storeKey] || [];
   const isLoading = lookupLoading[key];
   const lower = label.toLowerCase();

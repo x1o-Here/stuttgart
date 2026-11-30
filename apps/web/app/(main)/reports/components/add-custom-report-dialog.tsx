@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createReport } from "@/lib/data/vat-reports";
 
 const formSchema = z
@@ -125,7 +126,10 @@ export default function AddCustomReportDialog() {
             New report
           </Button>
         </DialogTrigger>
-        <DialogContent className={ruledDialogContentClass}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow="( Reports · Custom )"
             lead="Build a"

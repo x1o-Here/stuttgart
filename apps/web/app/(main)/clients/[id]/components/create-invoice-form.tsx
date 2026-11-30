@@ -2,6 +2,7 @@
 
 import {
   formatInvoiceNumber,
+  formatSequence,
   invoiceSequence,
 } from "@stuttgart/shared/invoices/invoice-number";
 import { Plus, Trash2 } from "lucide-react";
@@ -13,10 +14,24 @@ import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
+import { useDirty } from "@/hooks/use-dirty";
 import { ApiError } from "@/lib/api-client";
+import { fetchCashMemo, useCashMemos } from "@/lib/data/cash-memos";
 import { nextInvoiceSequence, saveInvoice } from "@/lib/data/ledger";
+import {
+  guardedNavigate,
+  leavePage,
+  useLeaveGuard,
+} from "@/stores/use-leave-guard";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import {
   amountCalculator,
@@ -92,6 +107,8 @@ function lineFromInvoice(
     ),
   };
 }
+
+const NO_MEMO = "__none";
 
 function newLine(columns: TemplateColumn[]): DraftLine {
   return {
@@ -182,6 +199,73 @@ export default function CreateInvoiceForm({
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // The cash memo this invoice bills (optional). Picking one fills the rows
+  // from its trips; editing rows afterwards never changes the memo.
+  const [cashMemoId, setCashMemoId] = useState(() => invoice?.cashMemoId ?? "");
+  const [memoLoading, setMemoLoading] = useState(false);
+  const { data: draftMemos = [] } = useCashMemos(activeCompany ?? "", {
+    clientId: client.id,
+    status: "draft",
+  });
+  const memoOptions = useMemo(() => {
+    const options = draftMemos.map((m) => ({
+      id: m.id,
+      label: `${formatSequence(m.billNo)} · ${m.vehicleName} · ${m.tripCount} ${m.tripCount === 1 ? "trip" : "trips"}`,
+    }));
+    // An edited invoice keeps offering its own (already invoiced) memo.
+    if (invoice?.cashMemoId && invoice.cashMemoBillNo !== null) {
+      if (!options.some((o) => o.id === invoice.cashMemoId)) {
+        options.unshift({
+          id: invoice.cashMemoId,
+          label: `${formatSequence(invoice.cashMemoBillNo)} · this invoice`,
+        });
+      }
+    }
+    return options;
+  }, [draftMemos, invoice]);
+
+  async function pickCashMemo(id: string) {
+    if (id === NO_MEMO) {
+      setCashMemoId("");
+      return;
+    }
+    if (!activeCompany) return;
+    setCashMemoId(id);
+    try {
+      setMemoLoading(true);
+      const memo = await fetchCashMemo(activeCompany, id);
+      // One row per trip: date, vehicle and route; everything else empty.
+      setLines(
+        memo.trips.map((trip) => ({
+          ...newLine(template.columns),
+          date: toDateInput(new Date(trip.date)),
+          vehicleNo: memo.vehicleName,
+          description: `${trip.start} → ${trip.end}`,
+          quantity: "",
+        })),
+      );
+    } catch (memoError) {
+      console.error("Failed to load the cash memo", memoError);
+      setError("Couldn't load the cash memo's trips.");
+    } finally {
+      setMemoLoading(false);
+    }
+  }
+
+  // Unsaved-changes guard for leaving the page. The auto-filled number
+  // only counts once the user has typed in it.
+  useLeaveGuard(
+    useDirty({
+      number: numberTouched ? taxInvoiceNo : null,
+      invoiceDate,
+      deliveryDate,
+      placeOfSupply,
+      additionalInfo,
+      cashMemoId,
+      lines,
+    }),
+  );
 
   const paidAmount = invoice
     ? roundMoney(invoice.totalIncludingVat - invoice.outstandingAmount)
@@ -306,6 +390,7 @@ export default function CreateInvoiceForm({
       setError("");
       const savedId = await saveInvoice({
         activeCompany,
+        cashMemoId: cashMemoId || null,
         additionalInfo,
         client,
         customColumns,
@@ -320,7 +405,7 @@ export default function CreateInvoiceForm({
         totals,
         user,
       });
-      router.push(`/clients/${client.id}/invoices/${savedId}`);
+      leavePage(router, `/clients/${client.id}/invoices/${savedId}`);
     } catch (createError) {
       console.error(
         isEditing ? "Failed to update invoice" : "Failed to create invoice",
@@ -543,6 +628,31 @@ export default function CreateInvoiceForm({
           />
         </div>
         <div className="flex flex-col gap-2">
+          <Label>Cash memo</Label>
+          <Select
+            value={cashMemoId || NO_MEMO}
+            onValueChange={(id) => void pickCashMemo(id)}
+            disabled={memoLoading}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="None" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_MEMO}>None</SelectItem>
+              {memoOptions.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  <span className="font-mono">{m.label}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {memoLoading
+              ? "Filling rows from the memo's trips…"
+              : "Draft memos of this client. Picking one replaces the rows below."}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
           <Label htmlFor="invoice-info">Additional information</Label>
           <Input
             id="invoice-info"
@@ -674,7 +784,7 @@ export default function CreateInvoiceForm({
             type="button"
             variant="ghost"
             disabled={saving}
-            onClick={() => router.push(backHref)}
+            onClick={() => guardedNavigate(() => leavePage(router, backHref))}
           >
             Cancel
           </Button>

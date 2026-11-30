@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/auth-context";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useDirty } from "@/hooks/use-dirty";
 import {
   normalizeTaxInvoiceNo,
   roundMoney,
@@ -30,6 +31,11 @@ import type {
   SupplierInvoiceLine,
 } from "@/lib/suppliers/supplier-model";
 import { cn } from "@/lib/utils";
+import {
+  guardedNavigate,
+  leavePage,
+  useLeaveGuard,
+} from "@/stores/use-leave-guard";
 
 const money = (value: number) =>
   value.toLocaleString("en-US", {
@@ -79,6 +85,9 @@ export function SupplierInvoiceForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Unsaved-changes guard for leaving the page (dates compared by day).
+  useLeaveGuard(useDirty({ taxNo, day: date?.toDateString(), total, lines }));
 
   const { vatRegistered } = useActiveCompany();
   const totalValue = Number(total);
@@ -136,7 +145,7 @@ export function SupplierInvoiceForm({
           invoice.id,
           input,
         );
-        router.push(backHref);
+        leavePage(router, backHref);
       } else {
         const id = await createSupplierInvoice(
           activeCompany,
@@ -144,7 +153,7 @@ export function SupplierInvoiceForm({
           supplier,
           input,
         );
-        router.push(`/suppliers/${supplier.id}/invoices/${id}`);
+        leavePage(router, `/suppliers/${supplier.id}/invoices/${id}`);
       }
     } catch (err) {
       console.error("Failed to save supplier invoice", err);
@@ -377,7 +386,7 @@ export function SupplierInvoiceForm({
             type="button"
             variant="ghost"
             disabled={saving}
-            onClick={() => router.push(backHref)}
+            onClick={() => guardedNavigate(() => leavePage(router, backHref))}
           >
             Cancel
           </Button>

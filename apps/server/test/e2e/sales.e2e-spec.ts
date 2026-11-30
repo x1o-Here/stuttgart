@@ -236,15 +236,14 @@ describe("sales", () => {
         expect(res.status).toBe(400);
     });
 
-    it("lists the invoice lines as trips on the vehicle", async () => {
-        const res = await as(app, ids.general).get(`/companies/${CO}/docs/vehicles/${ids.vehicle}/trips`);
+    it("lists every live invoice of the company, and drops deleted ones", async () => {
+        const api = as(app, ids.general);
+        const res = await api.get(`/companies/${CO}/invoices`);
         expect(res.status).toBe(200);
-        const trips = res.body.docs.map((d: { data: Record<string, unknown> }) => d.data);
-        expect(trips).toHaveLength(2);
-        for (const trip of trips) {
-            expect(trip).toMatchObject({ invoiceId, clientId, clientName: "Client One" });
-        }
-        expect(trips.map((t: { amount: number }) => t.amount).sort()).toEqual([400, 600]);
+        expect(res.body).toEqual([expect.objectContaining({ id: invoiceId, clientId, clientName: "Client One" })]);
+        await api.delete(`${base()}/invoices/${invoiceId}`);
+        expect((await api.get(`/companies/${CO}/invoices`)).body).toEqual([]);
+        expect((await as(app, ids.outsider).get(`/companies/${CO}/invoices`)).status).toBe(403);
     });
 
     it("deleting an invoice cancels it and hides it", async () => {
@@ -252,8 +251,6 @@ describe("sales", () => {
         expect(res.status).toBe(200);
         expect((await invoice()).entityStatus).toBe(false);
         expect((await invoice()).status).toBe("cancelled");
-        const trips = await as(app, ids.general).get(`/companies/${CO}/docs/vehicles/${ids.vehicle}/trips`);
-        expect(trips.body.docs).toHaveLength(0);
     });
 
     it("saves one template per client", async () => {

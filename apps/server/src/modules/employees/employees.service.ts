@@ -12,6 +12,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit, type Tx } from "../audit/audit.js";
 import type { AuthUser } from "../auth/index.js";
 import { systemAccountTypeId } from "../ledger/party-postings.js";
+import { resolveEmployeeRole } from "./employee-roles.js";
 
 @Injectable()
 export class EmployeesService {
@@ -34,8 +35,9 @@ export class EmployeesService {
     create(companyId: string, user: AuthUser, input: EmployeeInput): Promise<EmployeeDto> {
         return this.uniqueEmployeeNo(input.employeeNo, () =>
             this.prisma.$transaction(async (tx) => {
+                const role = await resolveEmployeeRole(tx, companyId, input.role);
                 const employee = await tx.employee.create({
-                    data: { companyId, ...input, createdById: user.uid },
+                    data: { companyId, ...input, role, createdById: user.uid },
                 });
                 const accountTypeId = await systemAccountTypeId(
                     tx,
@@ -71,9 +73,10 @@ export class EmployeesService {
         return this.uniqueEmployeeNo(input.employeeNo, () =>
             this.prisma.$transaction(async (tx) => {
                 const before = await this.findOrThrow(tx, companyId, id);
+                const role = await resolveEmployeeRole(tx, companyId, input.role);
                 const employee = await tx.employee.update({
                     where: { id },
-                    data: { ...input, updatedById: user.uid },
+                    data: { ...input, role, updatedById: user.uid },
                     include: { account: { select: { id: true } } },
                 });
                 if (employee.name !== before.name) {

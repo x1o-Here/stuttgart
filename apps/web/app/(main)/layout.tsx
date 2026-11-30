@@ -3,6 +3,7 @@
 import { DataSourceBanner } from "@/components/layout/data-source-banner";
 import { RoleGate } from "@/components/layout/role-gate";
 import AppSidebar from "@/components/layout/sidebar";
+import { LeaveGuardHost } from "@/components/shared/leave-guard-host";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { RequireAuth, useAuth } from "@/contexts/auth-context";
 import { LookupSubscription } from "@/contexts/lookup-context";
@@ -31,6 +32,7 @@ export default function MainLayout({
               <RoleGate>{children}</RoleGate>
             </main>
             <DataSourceBanner />
+            <LeaveGuardHost />
           </LookupSubscription>
         </LedgerProviders>
       </SidebarProvider>

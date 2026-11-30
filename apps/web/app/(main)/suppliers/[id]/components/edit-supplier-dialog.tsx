@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { updateSupplier } from "@/lib/data/ledger";
 import type { Supplier } from "@/lib/suppliers/supplier-model";
 import {
@@ -97,7 +98,10 @@ export default function EditSupplierDialog({
             Edit details
           </Button>
         </DialogTrigger>
-        <DialogContent className={ruledDialogContentClass}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow={`( Supplier record · ${supplier.name} )`}
             lead="Edit"

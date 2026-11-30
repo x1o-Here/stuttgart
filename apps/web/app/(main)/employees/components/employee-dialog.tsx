@@ -6,8 +6,10 @@ import {
   employeeInputSchema,
 } from "@stuttgart/shared/schemas/employees";
 import { Pencil, Plus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -15,12 +17,7 @@ import {
   ruledDialogContentClass,
 } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -30,13 +27,22 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import {
   createEmployee,
   type Employee,
   updateEmployee,
 } from "@/lib/data/employees";
+import { useLookupStore } from "@/stores/use-lookup-store";
 
 /** Add an employee, or (with `employee`) edit their number, name and role. */
 export function EmployeeDialog({ employee }: { employee?: Employee }) {
@@ -47,9 +53,16 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
   const [error, setError] = useState<string | null>(null);
   const formId = isEdit ? `employee-form-${employee.id}` : "employee-form-new";
 
+  const roles = useLookupStore((s) => s.employeeRoles);
   const form = useForm<EmployeeInput>({
     resolver: zodResolver(employeeInputSchema),
     defaultValues: { employeeNo: "", name: "", role: "" },
+  });
+  const guard = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: saving,
+    open,
+    onOpenChange: setOpen,
   });
 
   useEffect(() => {
@@ -89,12 +102,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
   const name = form.watch("name")?.trim();
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         {isEdit ? (
           <Button
@@ -112,7 +120,10 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-lg`}
+      >
         <RuledDialogHeader
           eyebrow={
             isEdit
@@ -153,9 +164,30 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Role</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Driver" {...field} />
-                    </FormControl>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {roleNames(roles, field.value).map((name) => (
+                          <SelectItem key={name} value={name}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Manage roles in{" "}
+                      <Link
+                        href="/settings/employee-roles"
+                        className="underline underline-offset-4"
+                      >
+                        Settings
+                      </Link>
+                      .
+                    </p>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -190,16 +222,35 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
               : "Name the employee to continue"
           }
         >
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" disabled={saving}>
-              Cancel
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={guard.requestClose}
+          >
+            Cancel
+          </Button>
           <Button type="submit" form={formId} disabled={saving}>
             {saving ? "Saving…" : isEdit ? "Save changes" : "Add employee"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
+}
+
+/** Listed roles, Driver first, plus the employee's current role if it's no longer listed. */
+function roleNames(
+  roles: { name: string; isSystem?: boolean }[],
+  current: string,
+) {
+  const names = [...roles]
+    .sort(
+      (a, b) =>
+        Number(!!b.isSystem) - Number(!!a.isSystem) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((r) => r.name);
+  return current && !names.includes(current) ? [...names, current] : names;
 }

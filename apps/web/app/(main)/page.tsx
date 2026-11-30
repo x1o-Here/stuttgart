@@ -1,9 +1,12 @@
 "use client";
 
 import { format } from "date-fns";
+import { ReceiptText, Truck } from "lucide-react";
+import Link from "next/link";
 import { useMemo } from "react";
 import { BlueprintLorry } from "@/components/shared/blueprint-lorry";
 import { LoadingState } from "@/components/shared/loading-state";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import {
   AccountsLedgerProvider,
@@ -44,8 +47,20 @@ function DashboardHero() {
         <p className="font-mono text-xs text-muted-foreground">
           {format(now, "EEEE, d MMMM yyyy")}
         </p>
-        <div className="pt-1">
+        <div className="flex flex-wrap gap-2 pt-1">
           <AddTransactionDialog />
+          <Button asChild variant="outline">
+            <Link href="/running-charts/new">
+              <Truck />
+              New running chart
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/cash-memos/new">
+              <ReceiptText />
+              New cash memo
+            </Link>
+          </Button>
         </div>
       </div>
       <div className="relative hidden items-end justify-center border-l px-6 pt-3 md:flex">

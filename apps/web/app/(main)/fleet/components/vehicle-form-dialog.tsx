@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import z from "zod";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -12,12 +13,7 @@ import {
   ruledDialogContentClass,
 } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import {
   Field,
   FieldError,
@@ -27,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 const vehicleSchema = z.object({
@@ -86,6 +83,12 @@ export default function VehicleFormDialog({
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleSchema),
     defaultValues: { name: "", description: "" },
+  });
+  const guard = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: isSubmitting,
+    open,
+    onOpenChange: setOpen,
   });
 
   useEffect(() => {
@@ -148,12 +151,7 @@ export default function VehicleFormDialog({
   const watchedName = form.watch("name")?.trim();
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!isSubmitting) setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       {isControlled ? null : (
         <DialogTrigger asChild>
           {isEdit ? (
@@ -182,6 +180,7 @@ export default function VehicleFormDialog({
         </DialogTrigger>
       )}
       <DialogContent
+        {...guard.contentProps}
         className={`${ruledDialogContentClass} sm:max-w-lg`}
         onClick={(event) => event.stopPropagation()}
       >
@@ -262,16 +261,20 @@ export default function VehicleFormDialog({
               : "Enter a vehicle number"
           }
         >
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" disabled={isSubmitting}>
-              Cancel
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={guard.requestClose}
+          >
+            Cancel
+          </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
             {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Add vehicle"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

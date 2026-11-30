@@ -89,7 +89,8 @@ describe("employees", () => {
         const api = as(app, ids.general);
         const a = await api.post(base(), body());
         await api.post(base(), body({ employeeNo: "E002", name: "Kamal" }));
-        const res = await api.patch(`${base()}/${a.body.id}`, body({ name: "Nimal Silva", role: "Supervisor" }));
+        expect((await api.post(`/companies/${CO}/lookups/employee-roles`, { name: "Supervisor" })).status).toBe(201);
+        const res = await api.patch(`${base()}/${a.body.id}`, body({ name: "Nimal Silva", role: "supervisor" }));
         expect(res.status).toBe(200);
         expect(res.body).toMatchObject({ name: "Nimal Silva", role: "Supervisor" });
         const account = await db.account.findFirstOrThrow({ where: { employeeId: a.body.id } });
@@ -111,5 +112,29 @@ describe("employees", () => {
         expect((await api.patch(`${base()}/${theirs.body.id}`, body({ name: "Hijacked" }))).status).toBe(404);
         expect((await api.get(base())).body).toEqual([]);
         expect((await api.get(`/companies/${CO}/docs/employees/${theirs.body.id}`)).body.doc).toBeNull();
+    });
+
+    it("keeps roles to the Employee roles list, which always has Driver", async () => {
+        const api = as(app, ids.general);
+        const roles = `/companies/${CO}/lookups/employee-roles`;
+        const bad = await api.post(base(), body({ role: "Pilot" }));
+        expect(bad.status).toBe(400);
+        expect(bad.body.message).toMatch(/Employee roles/);
+
+        // "driver" is stored as the listed "Driver".
+        const ok = await api.post(base(), body({ role: "driver" }));
+        expect(ok.body.role).toBe("Driver");
+        const listed = (await api.get(`/companies/${CO}/lookups`)).body.employeeRoles;
+        const driver = listed.find((r: { name: string }) => r.name === "Driver");
+        expect(driver).toMatchObject({ isSystem: true });
+        expect((await api.delete(`${roles}/${driver.id}`)).status).toBe(400);
+        expect((await api.patch(`${roles}/${driver.id}`, { name: "Chauffeur" })).status).toBe(400);
+
+        // Renaming a role renames it on employees; a role in use can't be deleted.
+        const helper = (await api.post(roles, { name: "Helper" })).body;
+        const emp = (await api.post(base(), body({ employeeNo: "E002", name: "Kamal", role: "Helper" }))).body;
+        expect((await api.patch(`${roles}/${helper.id}`, { name: "Cleaner" })).status).toBe(200);
+        expect((await db.employee.findUniqueOrThrow({ where: { id: emp.id } })).role).toBe("Cleaner");
+        expect((await api.delete(`${roles}/${helper.id}`)).status).toBe(400);
     });
 });

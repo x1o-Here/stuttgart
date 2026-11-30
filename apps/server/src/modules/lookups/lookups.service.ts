@@ -24,6 +24,7 @@ const LABEL: Record<LookupKind, string> = {
     departments: "Department",
     "supplier-types": "Supplier type",
     vehicles: "Vehicle",
+    "employee-roles": "Employee role",
 };
 
 /** The columns the four lookup tables share. */
@@ -56,6 +57,7 @@ function table(db: Tx | PrismaService, kind: LookupKind): LookupDelegate {
         departments: db.department,
         "supplier-types": db.supplierType,
         vehicles: db.vehicle,
+        "employee-roles": db.employeeRole,
     };
     return delegates[kind] as unknown as LookupDelegate;
 }
@@ -81,13 +83,14 @@ export class LookupsService {
             table(this.prisma, kind)
                 .findMany({ where: { companyId, entityStatus: true }, orderBy: { createdAt: "desc" } })
                 .then((rows) => rows.map(toDto));
-        const [accountTypes, departments, supplierTypes, vehicles] = await Promise.all([
+        const [accountTypes, departments, supplierTypes, vehicles, employeeRoles] = await Promise.all([
             list("account-types"),
             list("departments"),
             list("supplier-types"),
             list("vehicles"),
+            list("employee-roles"),
         ]);
-        return { accountTypes, departments, supplierTypes, vehicles };
+        return { accountTypes, departments, supplierTypes, vehicles, employeeRoles };
     }
 
     create(companyId: string, user: AuthUser, kind: LookupKind, input: LookupInput): Promise<LookupItemDto> {
@@ -134,12 +137,19 @@ export class LookupsService {
                     throw new BadRequestException(`Cannot rename an account type to "${input.name}".`);
                 }
             }
+            if (kind === "employee-roles" && existing.isSystem) {
+                throw new BadRequestException(`The "${existing.name}" role cannot be edited.`);
+            }
             const data = this.fields(kind, input);
             let row: LookupRow;
             try {
                 row = await table(tx, kind).update({ where: { id }, data });
             } catch (error) {
                 throw this.duplicateName(error, kind, input.name) ?? error;
+            }
+            if (kind === "employee-roles" && row.name !== existing.name) {
+                // Employees store the role's name.
+                await tx.employee.updateMany({ where: { companyId, role: existing.name }, data: { role: row.name } });
             }
             if (kind === "vehicles" && row.name !== existing.name) {
                 await tx.account.updateMany({
@@ -167,6 +177,17 @@ export class LookupsService {
         const existing = await this.findOrThrow(this.prisma, companyId, kind, id);
         if (kind === "account-types" && isProtectedAccountType(existing)) {
             throw new BadRequestException(`The "${existing.name}" account type cannot be deleted.`);
+        }
+        if (kind === "employee-roles") {
+            if (existing.isSystem) throw new BadRequestException(`The "${existing.name}" role cannot be deleted.`);
+            const holders = await this.prisma.employee.count({
+                where: { companyId, entityStatus: true, role: existing.name },
+            });
+            if (holders > 0) {
+                throw new BadRequestException(
+                    `"${existing.name}" is the role of ${holders} employee${holders === 1 ? "" : "s"}. Change their role first.`,
+                );
+            }
         }
         const auditEntry = {
             userId: user.uid,

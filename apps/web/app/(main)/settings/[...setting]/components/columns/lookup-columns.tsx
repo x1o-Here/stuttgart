@@ -42,7 +42,8 @@ export function getLookupColumns({
           <TruncatedText className="font-medium text-foreground">
             {row.original.name}
           </TruncatedText>
-          {isAccountType && isProtectedAccountType(row.original) ? (
+          {row.original.isSystem ||
+          (isAccountType && isProtectedAccountType(row.original)) ? (
             <Badge variant="brand" className="shrink-0">
               System
             </Badge>
@@ -67,7 +68,10 @@ export function getLookupColumns({
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => {
-        if (isAccountType && isProtectedAccountType(row.original)) {
+        if (
+          row.original.isSystem ||
+          (isAccountType && isProtectedAccountType(row.original))
+        ) {
           return (
             <span
               className="flex items-center justify-end gap-1 text-xs text-muted-foreground"
