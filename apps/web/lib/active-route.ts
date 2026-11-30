@@ -5,6 +5,7 @@ export type SidebarRouteKey =
   | "clients"
   | "suppliers"
   | "fleet"
+  | "finances"
   | "inventory"
   | "employees"
   | "users"
@@ -18,6 +19,7 @@ const ROUTE_PREFIX_MAP: Record<SidebarRouteKey, string[]> = {
   clients: ["/client", "/clients"],
   suppliers: ["/supplier", "/suppliers"],
   fleet: ["/fleet"],
+  finances: ["/finances", "/cash-memos", "/running-charts"],
   inventory: ["/inventory"],
   employees: ["/employee", "/employees"],
   users: ["/user", "/users"],

@@ -61,7 +61,6 @@ export class ReadModelService {
         if (is("reports")) return { docs: await this.reports(companyId) };
         if (is("reports", "*")) return { doc: (await this.reports(companyId, b))[0] ?? null };
         if (is("spareParts")) return { docs: await this.spareParts(companyId) };
-        if (is("vehicles", "*", "trips")) return { docs: await this.vehicleTrips(companyId, b) };
         void [a, c, e, f];
         throw new BadRequestException(`Unknown path: ${path}`);
     }
@@ -95,6 +94,7 @@ export class ReadModelService {
                 ...(r.clientId ? { clientId: r.clientId } : {}),
                 ...(r.supplierId ? { supplierId: r.supplierId } : {}),
                 ...(r.employeeId ? { employeeId: r.employeeId } : {}),
+                ...(r.vehicleId ? { vehicleId: r.vehicleId } : {}),
                 entityStatus: r.entityStatus,
                 createdAt: iso(r.createdAt),
             },
@@ -218,7 +218,10 @@ export class ReadModelService {
     private async invoices(companyId: string, clientId: string, id?: string): Promise<Doc[]> {
         const rows = await this.prisma.invoice.findMany({
             where: { companyId, clientId, ...(id ? { id } : {}) },
-            include: { lineItems: { orderBy: { position: "asc" } } },
+            include: {
+                lineItems: { orderBy: { position: "asc" } },
+                cashMemo: { select: { billNo: true } },
+            },
             orderBy: { date: "desc" },
         });
         return rows.map((r) => ({
@@ -243,6 +246,8 @@ export class ReadModelService {
                 vatAmount: num(r.vatAmount),
                 totalIncludingVat: num(r.totalIncludingVat),
                 outstandingAmount: num(r.outstandingAmount),
+                cashMemoId: r.cashMemoId,
+                cashMemoBillNo: r.cashMemo?.billNo ?? null,
                 status: r.status,
                 isActive: r.status !== "paid" && r.status !== "cancelled",
                 entityStatus: r.entityStatus,
@@ -261,47 +266,6 @@ export class ReadModelService {
             orderBy: { date: "desc" },
         });
         return rows.map((r) => ({ id: r.id, data: this.paymentData(r) }));
-    }
-
-    /**
-     * Invoice lines whose Vehicle No is this vehicle, newest first. Lines keep
-     * the vehicle's name (not its id), so they are matched by name. Lines on
-     * deleted invoices are left out; cancelled invoices stay with their status.
-     */
-    private async vehicleTrips(companyId: string, vehicleId: string): Promise<Doc[]> {
-        const vehicle = await this.prisma.vehicle.findFirst({ where: { id: vehicleId, companyId } });
-        if (!vehicle) return [];
-        const lines = await this.prisma.invoiceLineItem.findMany({
-            where: {
-                vehicleNo: vehicle.name,
-                invoice: { companyId, entityStatus: true },
-            },
-            include: {
-                invoice: {
-                    select: { id: true, clientId: true, taxInvoiceNo: true, date: true, status: true, clientSnapshot: true },
-                },
-            },
-            orderBy: [{ date: "desc" }, { position: "asc" }],
-        });
-        return lines.map((l) => {
-            const client = (l.invoice.clientSnapshot ?? {}) as Record<string, unknown>;
-            return {
-                id: l.id,
-                data: {
-                    invoiceId: l.invoice.id,
-                    clientId: l.invoice.clientId,
-                    clientName: typeof client.name === "string" ? client.name : "",
-                    taxInvoiceNo: l.invoice.taxInvoiceNo,
-                    invoiceDate: iso(l.invoice.date),
-                    status: l.invoice.status,
-                    date: iso(l.date),
-                    position: l.position,
-                    quantity: num(l.quantity),
-                    rate: num(l.rate),
-                    amount: num(l.amount),
-                },
-            };
-        });
     }
 
     private async templates(companyId: string, clientId: string): Promise<Doc[]> {

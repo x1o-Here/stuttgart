@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
+import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { useUpdateClient } from "@/lib/data/clients";
 import {
   ClientFormSections,
@@ -92,7 +93,10 @@ export default function EditClientDialog({
             Edit details
           </Button>
         </DialogTrigger>
-        <DialogContent className={ruledDialogContentClass}>
+        <DialogContent
+          {...keepOpenOnOutsideClick}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow="( Client record · Edit )"
             lead="Edit"

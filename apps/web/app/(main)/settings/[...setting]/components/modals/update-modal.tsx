@@ -4,19 +4,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
   ruledDialogContentClass,
 } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { type CollectionKey, useLookupStore } from "@/stores/use-lookup-store";
 import { type FormSchema, formSchema } from "./create-modal";
 import { LookupFormFields } from "./lookup-form-fields";
@@ -41,7 +38,9 @@ export default function UpdateModal({
       ? "account-types"
       : label === "supplier type"
         ? "supplier-types"
-        : "departments";
+        : label === "employee role"
+          ? "employee-roles"
+          : "departments";
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
@@ -49,6 +48,12 @@ export default function UpdateModal({
       name: initialData.name,
       shortForm: initialData.shortForm,
     },
+  });
+  const guard = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: isSubmitting,
+    open,
+    onOpenChange: setOpen,
   });
 
   useEffect(() => {
@@ -90,12 +95,7 @@ export default function UpdateModal({
   const lower = entityLabel.toLowerCase();
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!isSubmitting) setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
@@ -106,7 +106,10 @@ export default function UpdateModal({
           <Pencil />
         </Button>
       </DialogTrigger>
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-lg`}
+      >
         <RuledDialogHeader
           eyebrow={`( Settings · ${initialData.name} )`}
           lead="Edit"
@@ -128,11 +131,14 @@ export default function UpdateModal({
             form.formState.isDirty ? "Unsaved changes" : "No changes yet"
           }
         >
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" disabled={isSubmitting}>
-              Cancel
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={guard.requestClose}
+          >
+            Cancel
+          </Button>
           <Button
             type="submit"
             form={`update-form-${initialData.id}`}
@@ -142,6 +148,7 @@ export default function UpdateModal({
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

@@ -4,6 +4,7 @@ import type { Company } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit } from "../audit/audit.js";
 import type { AuthUser } from "../auth/index.js";
+import { ensureDriverRole } from "../employees/employee-roles.js";
 
 const toDto = (c: Company): CompanyDto => ({
     id: c.id,
@@ -48,6 +49,7 @@ export class CompaniesService {
         return this.prisma.$transaction(async (tx) => {
             const company = await tx.company.create({ data: this.fields(input) });
             await tx.userCompany.create({ data: { userId: user.uid, companyId: company.id } });
+            await ensureDriverRole(tx, company.id);
             await audit(tx, {
                 userId: user.uid,
                 companyId: company.id,

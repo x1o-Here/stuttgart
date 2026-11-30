@@ -38,6 +38,7 @@ type DraftLine = {
 export async function saveInvoice({
   activeCompany,
   additionalInfo,
+  cashMemoId = null,
   client,
   customColumns,
   deliveryDate,
@@ -53,6 +54,8 @@ export async function saveInvoice({
 }: {
   activeCompany: string;
   additionalInfo: string;
+  /** The draft cash memo this invoice bills (API mode only). */
+  cashMemoId?: string | null;
   client: ClientSnapshot;
   customColumns: TemplateColumn[];
   deliveryDate: string;
@@ -155,6 +158,7 @@ export async function saveInvoice({
       totalAmount: payload.totalAmount,
       vatAmount: payload.vatAmount,
       totalIncludingVat: payload.totalIncludingVat,
+      cashMemoId,
     };
     const saved = isEditing
       ? await ledgerApi.updateInvoice(

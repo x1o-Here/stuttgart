@@ -37,7 +37,9 @@ export default function DeleteModal({
         ? "account-types"
         : label === "supplier type"
           ? "supplier-types"
-          : "departments";
+          : label === "employee role"
+            ? "employee-roles"
+            : "departments";
 
   const handleDelete = async () => {
     if (!activeCompany || !user) return;

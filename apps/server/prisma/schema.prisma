@@ -89,25 +89,29 @@ model User {
   reportsCreated          Report[]          @relation("ReportCreatedBy")
   employeesCreated        Employee[]        @relation("EmployeeCreatedBy")
   employeesUpdated        Employee[]        @relation("EmployeeUpdatedBy")
+  runningChartsCreated    RunningChart[]    @relation("RunningChartCreatedBy")
+  runningChartsUpdated    RunningChart[]    @relation("RunningChartUpdatedBy")
+  cashMemosCreated        CashMemo[]        @relation("CashMemoCreatedBy")
+  cashMemosUpdated        CashMemo[]        @relation("CashMemoUpdatedBy")
 
   @@index([email])
   @@map("users")
 }
 
 model Company {
-  id           String   @id @default(cuid())
-  name         String
-  address      String   @default("")
-  telephoneNo  String   @default("") @map("telephone_no")
-  tin          String   @default("")
+  id            String   @id @default(cuid())
+  name          String
+  address       String   @default("")
+  telephoneNo   String   @default("") @map("telephone_no")
+  tin           String   @default("")
   /// Organization setting: false for companies not registered for VAT
   /// (no VAT on client invoices, no input VAT on supplier invoices).
-  vatRegistered Boolean @default(true) @map("vat_registered")
-  entityStatus Boolean  @default(true) @map("entity_status")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  updatedById  String?  @map("updated_by_id")
-  updatedBy    User?    @relation("CompanyUpdatedBy", fields: [updatedById], references: [id])
+  vatRegistered Boolean  @default(true) @map("vat_registered")
+  entityStatus  Boolean  @default(true) @map("entity_status")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById   String?  @map("updated_by_id")
+  updatedBy     User?    @relation("CompanyUpdatedBy", fields: [updatedById], references: [id])
 
   users            UserCompany[]
   accountTypes     AccountType[]
@@ -124,6 +128,9 @@ model Company {
   spareParts       SparePart[]
   reports          Report[]
   employees        Employee[]
+  employeeRoles    EmployeeRole[]
+  runningCharts    RunningChart[]
+  cashMemos        CashMemo[]
   auditLogs        AuditLog[]
 
   @@map("companies")
@@ -194,18 +201,20 @@ model SupplierType {
 
 /// Fleet. `name` is the vehicle number.
 model Vehicle {
-  id           String        @id @default(cuid())
-  companyId    String        @map("company_id")
-  company      Company       @relation(fields: [companyId], references: [id])
-  name         String
-  shortForm    String        @default("") @map("short_form")
-  description  String        @default("")
-  entityStatus Boolean       @default(true) @map("entity_status")
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  transactions Transaction[]
-  spareParts   SparePart[]
-  account      Account?
+  id            String         @id @default(cuid())
+  companyId     String         @map("company_id")
+  company       Company        @relation(fields: [companyId], references: [id])
+  name          String
+  shortForm     String         @default("") @map("short_form")
+  description   String         @default("")
+  entityStatus  Boolean        @default(true) @map("entity_status")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  transactions  Transaction[]
+  spareParts    SparePart[]
+  account       Account?
+  runningCharts RunningChart[]
+  cashMemos     CashMemo[]
 
   @@unique([companyId, name])
   @@map("vehicles")
@@ -242,10 +251,15 @@ model Account {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  debitTransactions  Transaction[]   @relation("TransactionDebitAccount")
-  creditTransactions Transaction[]   @relation("TransactionCreditAccount")
+  debitTransactions  Transaction[]         @relation("TransactionDebitAccount")
+  creditTransactions Transaction[]         @relation("TransactionCreditAccount")
   vatPayments        VatPayment[]
   reports            ReportAccount[]
+  runningChartsFrom  RunningChart[]        @relation("RunningChartFromAccount")
+  runningChartsTo    RunningChart[]        @relation("RunningChartToAccount")
+  chartAdvancesFrom  RunningChartAdvance[] @relation("RunningChartAdvanceFromAccount")
+  chartExpensesFrom  RunningChartExpense[] @relation("RunningChartExpenseFromAccount")
+  chartExpensesTo    RunningChartExpense[] @relation("RunningChartExpenseToAccount")
 
   @@index([companyId, accountTypeId])
   @@map("accounts")
@@ -281,12 +295,15 @@ model Transaction {
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  invoicePayment  InvoicePayment?
-  supplierPayment SupplierPayment?
-  vatPayment      VatPayment?
+  invoicePayment         InvoicePayment?
+  supplierPayment        SupplierPayment?
+  vatPayment             VatPayment?
   /// The entry posted when a client / supplier invoice is issued.
-  invoice         Invoice?
-  supplierInvoice SupplierInvoice?
+  invoice                Invoice?
+  supplierInvoice        SupplierInvoice?
+  runningChartAdvance    RunningChartAdvance?
+  runningChartExpense    RunningChartExpense? @relation("RunningChartExpenseTransaction")
+  runningChartSettlement RunningChart?
 
   @@index([companyId, date])
   @@index([debitAccountId, date])
@@ -313,6 +330,7 @@ model Client {
   account         Account?
   invoiceTemplate InvoiceTemplate?
   invoices        Invoice[]
+  cashMemos       CashMemo[]
 
   @@index([companyId])
   @@map("clients")
@@ -356,6 +374,10 @@ model Invoice {
   /// issued before invoices were posted, and for zero totals.
   transactionId     String?           @unique @map("transaction_id")
   transaction       Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  /// The cash memo this invoice bills (one invoice per memo). Cleared when
+  /// the invoice is deleted, so the memo goes back to draft.
+  cashMemoId        String?           @unique @map("cash_memo_id")
+  cashMemo          CashMemo?         @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
   date              DateTime          @db.Timestamptz(3)
   deliveryAddress   String            @default("") @map("delivery_address")
   deliveryDate      DateTime?         @map("delivery_date") @db.Timestamptz(3)
@@ -560,24 +582,166 @@ model VatPayment {
 
 /// Each employee gets a ledger account "EMP_<name>" under the system Employee type.
 model Employee {
-  id           String   @id @default(cuid())
-  companyId    String   @map("company_id")
-  company      Company  @relation(fields: [companyId], references: [id])
+  id             String         @id @default(cuid())
+  companyId      String         @map("company_id")
+  company        Company        @relation(fields: [companyId], references: [id])
   /// Employee number as typed (trimmed); unique per company among live employees.
-  employeeNo   String   @map("employee_no")
-  name         String
-  role         String
-  entityStatus Boolean  @default(true) @map("entity_status")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdById  String?  @map("created_by_id")
-  createdBy    User?    @relation("EmployeeCreatedBy", fields: [createdById], references: [id])
-  updatedById  String?  @map("updated_by_id")
-  updatedBy    User?    @relation("EmployeeUpdatedBy", fields: [updatedById], references: [id])
-  account      Account?
+  employeeNo     String         @map("employee_no")
+  name           String
+  role           String
+  entityStatus   Boolean        @default(true) @map("entity_status")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById    String?        @map("created_by_id")
+  createdBy      User?          @relation("EmployeeCreatedBy", fields: [createdById], references: [id])
+  updatedById    String?        @map("updated_by_id")
+  updatedBy      User?          @relation("EmployeeUpdatedBy", fields: [updatedById], references: [id])
+  account        Account?
+  drivenCharts   RunningChart[] @relation("RunningChartDriver")
+  assistedCharts RunningChart[] @relation("RunningChartAssistant")
 
   @@unique([companyId, employeeNo], where: raw("entity_status"))
   @@map("employees")
+}
+
+/// Lookup list of employee roles. "Driver" is a system row every company has.
+/// Employees store the role's name.
+model EmployeeRole {
+  id           String   @id @default(cuid())
+  companyId    String   @map("company_id")
+  company      Company  @relation(fields: [companyId], references: [id])
+  name         String
+  shortForm    String   @default("") @map("short_form")
+  isSystem     Boolean  @default(false) @map("is_system")
+  entityStatus Boolean  @default(true) @map("entity_status")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([companyId, name])
+  @@map("employee_roles")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Running charts: one vehicle's trip log, fuel and the driver's cash.
+// ─────────────────────────────────────────────────────────────────────────
+
+model RunningChart {
+  id                      String                @id @default(cuid())
+  companyId               String                @map("company_id")
+  company                 Company               @relation(fields: [companyId], references: [id])
+  /// Shown as 4 digits; unique per company among live charts.
+  serialNo                Int                   @map("serial_no")
+  startDate               DateTime              @map("start_date") @db.Timestamptz(3)
+  vehicleId               String                @map("vehicle_id")
+  vehicle                 Vehicle               @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  driverId                String                @map("driver_id")
+  driver                  Employee              @relation("RunningChartDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  assistantId             String?               @map("assistant_id")
+  assistant               Employee?             @relation("RunningChartAssistant", fields: [assistantId], references: [id], onDelete: Restrict)
+  /// Advances move from this account (default Petty Cash (Main)) to toAccount (default the vehicle's account).
+  fromAccountId           String                @map("from_account_id")
+  fromAccount             Account               @relation("RunningChartFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccountId             String                @map("to_account_id")
+  toAccount               Account               @relation("RunningChartToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  fuelLossLitres          Decimal?              @map("fuel_loss_litres") @db.Decimal(10, 2)
+  fuelLossAmount          Decimal?              @map("fuel_loss_amount") @db.Decimal(14, 2)
+  /// Settles the driver's balance: leftover back to fromAccount, or a top-up from it. Null when it nets to zero.
+  settlementTransactionId String?               @unique @map("settlement_transaction_id")
+  settlementTransaction   Transaction?          @relation(fields: [settlementTransactionId], references: [id], onDelete: SetNull)
+  entityStatus            Boolean               @default(true) @map("entity_status")
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById             String?               @map("created_by_id")
+  createdBy               User?                 @relation("RunningChartCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById             String?               @map("updated_by_id")
+  updatedBy               User?                 @relation("RunningChartUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  trips                   RunningChartTrip[]
+  fuel                    RunningChartFuel[]
+  advances                RunningChartAdvance[]
+  expenses                RunningChartExpense[]
+
+  @@unique([companyId, serialNo], where: raw("entity_status"))
+  @@index([vehicleId, startDate])
+  @@map("running_charts")
+}
+
+model RunningChartTrip {
+  id         String       @id @default(cuid())
+  chartId    String       @map("chart_id")
+  chart      RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  tripNo     Int          @map("trip_no")
+  date       DateTime     @db.Timestamptz(3)
+  company    String
+  start      String
+  end        String
+  weightTons Decimal?     @map("weight_tons") @db.Decimal(10, 3)
+  billNo     String       @default("") @map("bill_no")
+  crnNo      String       @default("") @map("crn_no")
+  startMeter Int          @map("start_meter")
+  endMeter   Int          @map("end_meter")
+  /// Set while the trip is on a cash memo ("assigned"); null = "draft".
+  cashMemoId String?      @map("cash_memo_id")
+  cashMemo   CashMemo?    @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
+
+  @@unique([chartId, tripNo])
+  @@index([cashMemoId])
+  @@map("running_chart_trips")
+}
+
+model RunningChartFuel {
+  id           String       @id @default(cuid())
+  chartId      String       @map("chart_id")
+  chart        RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  position     Int
+  date         DateTime     @db.Timestamptz(3)
+  litres       Decimal      @db.Decimal(10, 2)
+  rupees       Decimal?     @db.Decimal(14, 2)
+  meterReading Int?         @map("meter_reading")
+
+  @@index([chartId, position])
+  @@map("running_chart_fuel")
+}
+
+/// Cash given to the driver, into the chart's vehicle account. Each one owns its ledger entry.
+model RunningChartAdvance {
+  id            String       @id @default(cuid())
+  chartId       String       @map("chart_id")
+  chart         RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  position      Int
+  date          DateTime     @db.Timestamptz(3)
+  voucherNo     String       @default("") @map("voucher_no")
+  amount        Decimal      @db.Decimal(14, 2)
+  /// Where the cash came from (default Petty Cash (Main)); it goes to the chart's vehicle account.
+  fromAccountId String       @map("from_account_id")
+  fromAccount   Account      @relation("RunningChartAdvanceFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  transactionId String?      @unique @map("transaction_id")
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([chartId, position])
+  @@map("running_chart_advances")
+}
+
+/// What the driver spent. Each one owns its ledger entry, from its fromAccount
+/// (default the chart's vehicle account) to its toAccount (default Vehicle Expenses).
+model RunningChartExpense {
+  id            String       @id @default(cuid())
+  chartId       String       @map("chart_id")
+  chart         RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  position      Int
+  date          DateTime     @db.Timestamptz(3)
+  description   String
+  amount        Decimal      @db.Decimal(14, 2)
+  isBata        Boolean      @default(false) @map("is_bata")
+  fromAccountId String       @map("from_account_id")
+  fromAccount   Account      @relation("RunningChartExpenseFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccountId   String       @map("to_account_id")
+  toAccount     Account      @relation("RunningChartExpenseToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  /// Null for a zero amount.
+  transactionId String?      @unique @map("transaction_id")
+  transaction   Transaction? @relation("RunningChartExpenseTransaction", fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([chartId, position])
+  @@map("running_chart_expenses")
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -670,4 +834,33 @@ model AuditLog {
   @@index([companyId, createdAt])
   @@index([userId])
   @@map("audit_logs")
+}
+
+/// A bill grouping running-chart trips for one customer and vehicle.
+/// Its rows are the trips pointing at it (RunningChartTrip.cashMemoId).
+model CashMemo {
+  id           String             @id @default(cuid())
+  companyId    String             @map("company_id")
+  company      Company            @relation(fields: [companyId], references: [id])
+  /// Shown as 4 digits; unique per company among live memos.
+  billNo       Int                @map("bill_no")
+  date         DateTime           @db.Timestamptz(3)
+  vehicleId    String             @map("vehicle_id")
+  vehicle      Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  clientId     String             @map("client_id")
+  client       Client             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  entityStatus Boolean            @default(true) @map("entity_status")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String?            @map("created_by_id")
+  createdBy    User?              @relation("CashMemoCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById  String?            @map("updated_by_id")
+  updatedBy    User?              @relation("CashMemoUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  trips        RunningChartTrip[]
+  /// Set once the memo is billed ("invoiced"); null = "draft".
+  invoice      Invoice?
+
+  @@unique([companyId, billNo], where: raw("entity_status"))
+  @@index([companyId, date])
+  @@map("cash_memos")
 }

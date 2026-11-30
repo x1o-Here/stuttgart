@@ -79,7 +79,7 @@ export function isHiddenByDefaultAccountType(
   );
 }
 
-/** Client, Supplier, Vehicle, Employee, Sales and Purchases account types are created and managed by the system. */
+/** Client, Supplier, Vehicle, Employee, Sales, Purchases, Petty Cash and Vehicle Expenses account types are created and managed by the system. */
 export function isSystemAccountTypeName(
   name: string | undefined | null,
 ): boolean {
@@ -89,7 +89,9 @@ export function isSystemAccountTypeName(
     isVehicleAccountTypeName(name) ||
     isEmployeeAccountTypeName(name) ||
     isNamed(name, SALES_ACCOUNT_TYPE_NAME) ||
-    isNamed(name, PURCHASES_ACCOUNT_TYPE_NAME)
+    isNamed(name, PURCHASES_ACCOUNT_TYPE_NAME) ||
+    isNamed(name, PETTY_CASH_ACCOUNT_TYPE_NAME) ||
+    isNamed(name, VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME)
   );
 }
 
@@ -99,3 +101,28 @@ export function isProtectedAccountType(item: {
 }): boolean {
   return item.isSystem === true || isSystemAccountTypeName(item.name);
 }
+
+/** System account type for the company's petty cash account. */
+export const PETTY_CASH_ACCOUNT_TYPE_NAME = "Petty Cash";
+export const PETTY_CASH_ACCOUNT_TYPE_SHORT_FORM = "PC";
+
+/** The company's main petty cash account; running-chart advances come from it and leftovers go back to it. */
+export const PETTY_CASH_ACCOUNT_NAME = "Petty Cash (Main)";
+
+/** Tag on running-chart ledger entries; these entries are changed only through their running chart. */
+export const RUNNING_CHART_TAG = "running-chart";
+
+/** System account type and account that running-chart expenses go to by default. */
+export const VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME = "Vehicle Expenses";
+export const VEHICLE_EXPENSES_ACCOUNT_TYPE_SHORT_FORM = "VE";
+export const VEHICLE_EXPENSES_ACCOUNT_NAME = "Vehicle Expenses";
+
+/** The system employee role; employees with it can drive or assist on running charts. */
+export const DRIVER_ROLE_NAME = "Driver";
+
+export function isDriverRole(role: string | undefined | null): boolean {
+  return isNamed(role, DRIVER_ROLE_NAME);
+}
+
+/** Description of the expense row every running chart starts with. */
+export const BATA_EXPENSE_DESCRIPTION = "Bata";

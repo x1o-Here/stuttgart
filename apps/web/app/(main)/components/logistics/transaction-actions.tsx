@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FieldGroup } from "@/components/ui/field";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { correctTransaction, deleteTransaction } from "@/lib/data/ledger";
 import { hasRestrictedTags } from "@/lib/helpers/transaction-tags";
 import type { Transaction } from "./columns";
@@ -36,7 +37,6 @@ interface TransactionActionsProps {
 
 export function TransactionActions({ transaction }: TransactionActionsProps) {
   const [openDropdown, setOpenDropdown] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -60,13 +60,17 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   });
 
   const summary = useTransactionSummary({ form });
+  const edit = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: isSubmitting,
+  });
 
   async function onSubmit(data: TransactionFormValues) {
     try {
       setIsSubmitting(true);
       await correctTransaction({ activeCompany, data, transaction, user });
 
-      setEditDialogOpen(false);
+      edit.setOpen(false);
       setOpenDropdown(false);
     } catch (err) {
       console.error("Failed to edit transaction:", err);
@@ -125,7 +129,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
                 debitingAccount: transaction.debitingAccountId || "",
                 amount: transaction.amount || 0,
               });
-              setEditDialogOpen(true);
+              edit.setOpen(true);
               setOpenDropdown(false);
             }}
           >
@@ -146,14 +150,11 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog
-        open={editDialogOpen}
-        onOpenChange={(next) => {
-          if (isSubmitting) return;
-          setEditDialogOpen(next);
-        }}
-      >
-        <DialogContent className={ruledDialogContentClass}>
+      <Dialog open={edit.open} onOpenChange={edit.onOpenChange}>
+        <DialogContent
+          {...edit.contentProps}
+          className={ruledDialogContentClass}
+        >
           <RuledDialogHeader
             eyebrow={`( Correction · V/No ${transaction.voucher ?? "–"} )`}
             lead="Edit"
@@ -174,7 +175,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setEditDialogOpen(false)}
+              onClick={edit.requestClose}
               disabled={isSubmitting}
             >
               Cancel
@@ -188,6 +189,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
             </Button>
           </RuledDialogFooter>
         </DialogContent>
+        <ConfirmationDialog {...edit.confirm} />
       </Dialog>
 
       <ConfirmationDialog

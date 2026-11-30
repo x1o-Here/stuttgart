@@ -37,6 +37,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { roleLabel } from "@/lib/auth/roles";
 import { logPasswordChange, updateUsername } from "@/lib/data/identity";
 import { auth } from "@/lib/firebase/firebase-client";
+import { useLeaveGuard } from "@/stores/use-leave-guard";
 
 /** Same rules the server checks (packages/shared). */
 const usernameSchema = meUpdateSchema;
@@ -103,6 +104,11 @@ export default function ProfilePage() {
   useEffect(() => {
     usernameForm.reset({ username: username || "" });
   }, [username, usernameForm]);
+
+  // Ask before leaving with an unsaved username or password.
+  useLeaveGuard(
+    usernameForm.formState.isDirty || passwordForm.formState.isDirty,
+  );
 
   async function onSaveUsername(data: UsernameForm) {
     if (!user) return;

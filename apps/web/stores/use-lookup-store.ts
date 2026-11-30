@@ -37,13 +37,15 @@ export type CollectionKey =
   | "account-types"
   | "vehicles"
   | "departments"
-  | "supplier-types";
+  | "supplier-types"
+  | "employee-roles";
 
 type CompanyLookupCache = {
   accountTypes: LookupItem[];
   vehicles: LookupItem[];
   departments: LookupItem[];
   supplierTypes: LookupItem[];
+  employeeRoles: LookupItem[];
 };
 
 type LookupState = {
@@ -52,13 +54,14 @@ type LookupState = {
   vehicles: LookupItem[];
   departments: LookupItem[];
   supplierTypes: LookupItem[];
+  employeeRoles: LookupItem[];
   loading: Record<CollectionKey, boolean>;
   error: Record<CollectionKey, string | null>;
   /** In-memory per-company snapshots so switching back doesn't flash empty. */
   cacheByCompany: Record<string, CompanyLookupCache>;
 
   subscribeAll: (companyId: string, userId: string) => () => void;
-  /** API mode: reload all four lists for the company. */
+  /** API mode: reload all lists for the company. */
   refreshFromApi: (companyId: string) => Promise<void>;
 
   createItem: (
@@ -95,12 +98,17 @@ const collectionPath = (companyId: string, key: CollectionKey) =>
 
 const stateKey: Record<
   CollectionKey,
-  "accountTypes" | "vehicles" | "departments" | "supplierTypes"
+  | "accountTypes"
+  | "vehicles"
+  | "departments"
+  | "supplierTypes"
+  | "employeeRoles"
 > = {
   "account-types": "accountTypes",
   vehicles: "vehicles",
   departments: "departments",
   "supplier-types": "supplierTypes",
+  "employee-roles": "employeeRoles",
 };
 
 const humanLabel: Record<CollectionKey, string> = {
@@ -108,6 +116,7 @@ const humanLabel: Record<CollectionKey, string> = {
   vehicles: "Vehicle",
   departments: "Department",
   "supplier-types": "Supplier type",
+  "employee-roles": "Employee role",
 };
 
 function mapDoc(d: {
@@ -131,6 +140,7 @@ const emptyLoading = {
   vehicles: true,
   departments: true,
   "supplier-types": true,
+  "employee-roles": true,
 } as const;
 
 const emptyError = {
@@ -138,6 +148,7 @@ const emptyError = {
   vehicles: null,
   departments: null,
   "supplier-types": null,
+  "employee-roles": null,
 } as const;
 
 // ─── Store ────────────────────────────────────────────────────────────────────
@@ -148,6 +159,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
   vehicles: [],
   departments: [],
   supplierTypes: [],
+  employeeRoles: [],
   loading: { ...emptyLoading },
   error: { ...emptyError },
   cacheByCompany: {},
@@ -158,6 +170,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
       "vehicles",
       "departments",
       "supplier-types",
+      "employee-roles",
     ];
     const cached = get().cacheByCompany[companyId];
 
@@ -169,11 +182,13 @@ export const useLookupStore = create<LookupState>((set, get) => ({
         vehicles: cached.vehicles,
         departments: cached.departments,
         supplierTypes: cached.supplierTypes ?? [],
+        employeeRoles: cached.employeeRoles ?? [],
         loading: {
           "account-types": false,
           vehicles: false,
           departments: false,
           "supplier-types": false,
+          "employee-roles": false,
         },
         error: { ...emptyError },
       });
@@ -184,6 +199,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
         vehicles: [],
         departments: [],
         supplierTypes: [],
+        employeeRoles: [],
         loading: { ...emptyLoading },
         error: { ...emptyError },
       });
@@ -215,13 +231,18 @@ export const useLookupStore = create<LookupState>((set, get) => ({
           set((state) => {
             const nextSlice = { [stateKey[key]]: items } as Pick<
               LookupState,
-              "accountTypes" | "vehicles" | "departments" | "supplierTypes"
+              | "accountTypes"
+              | "vehicles"
+              | "departments"
+              | "supplierTypes"
+              | "employeeRoles"
             >;
             const prevCache = state.cacheByCompany[companyId] ?? {
               accountTypes: state.accountTypes,
               vehicles: state.vehicles,
               departments: state.departments,
               supplierTypes: state.supplierTypes,
+              employeeRoles: state.employeeRoles,
             };
             const nextCacheEntry: CompanyLookupCache = {
               ...prevCache,
@@ -267,6 +288,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
           vehicles: false,
           departments: false,
           "supplier-types": false,
+          "employee-roles": false,
         },
         error: { ...emptyError },
         cacheByCompany: { ...state.cacheByCompany, [companyId]: lists },
@@ -279,12 +301,14 @@ export const useLookupStore = create<LookupState>((set, get) => ({
           vehicles: false,
           departments: false,
           "supplier-types": false,
+          "employee-roles": false,
         },
         error: {
           "account-types": "Failed to fetch account types",
           vehicles: "Failed to fetch vehicles",
           departments: "Failed to fetch departments",
           "supplier-types": "Failed to fetch supplier types",
+          "employee-roles": "Failed to fetch employee roles",
         },
       });
     }

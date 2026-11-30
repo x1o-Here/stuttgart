@@ -2,7 +2,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { formatSequence, invoiceSequence } from "@stuttgart/shared/invoices/invoice-number";
 import { roundMoney } from "@stuttgart/shared/invoices/money";
 import { type ClientInvoiceStatus, deriveStatusFromBalances } from "@stuttgart/shared/invoices/status";
-import type { invoiceInputSchema, invoiceTemplateInputSchema, paymentInputSchema } from "@stuttgart/shared/schemas/ledger";
+import type {
+    InvoiceSummaryDto,
+    invoiceInputSchema,
+    invoiceTemplateInputSchema,
+    paymentInputSchema,
+} from "@stuttgart/shared/schemas/ledger";
 import type { z } from "zod";
 import { Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -53,6 +58,7 @@ export class SalesService {
     createInvoice(companyId: string, user: AuthUser, clientId: string, input: InvoiceBody) {
         return this.withSequenceCheck(input, async (tx) => {
             const client = await this.client(tx, companyId, clientId);
+            await this.checkCashMemo(tx, companyId, clientId, input.cashMemoId);
             const total = await this.checkTotals(tx, companyId, input);
             const invoice = await tx.invoice.create({
                 data: {
@@ -83,6 +89,7 @@ export class SalesService {
         return this.withSequenceCheck(input, async (tx) => {
             const client = await this.client(tx, companyId, clientId);
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
+            await this.checkCashMemo(tx, companyId, clientId, input.cashMemoId, invoiceId);
             const total = await this.checkTotals(tx, companyId, input);
             const paid = await this.paidOn(tx, invoiceId);
             if (total < paid) {
@@ -120,6 +127,24 @@ export class SalesService {
      * The running number for the next invoice: one more than the highest
      * number on a live invoice in any company (deleted invoices free theirs).
      */
+    async listAllInvoices(companyId: string): Promise<InvoiceSummaryDto[]> {
+        const rows = await this.prisma.invoice.findMany({
+            where: { companyId, entityStatus: true },
+            include: { client: { select: { name: true } } },
+            orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        });
+        return rows.map((r) => ({
+            id: r.id,
+            clientId: r.clientId,
+            clientName: r.client.name,
+            taxInvoiceNo: r.taxInvoiceNo,
+            date: r.date.toISOString(),
+            totalIncludingVat: Number(r.totalIncludingVat),
+            outstandingAmount: Number(r.outstandingAmount),
+            status: r.status,
+        }));
+    }
+
     async nextInvoiceSequence(db: Tx | PrismaService = this.prisma) {
         const { _max } = await db.invoice.aggregate({ where: { entityStatus: true }, _max: { sequenceNo: true } });
         return { sequence: (_max.sequenceNo ?? 0) + 1 };
@@ -181,7 +206,14 @@ export class SalesService {
             await unpost(tx, companyId, invoice.transactionId);
             await tx.invoice.update({
                 where: { id: invoiceId },
-                data: { entityStatus: false, status: "cancelled", transactionId: null, updatedById: user.uid },
+                // Clearing the cash memo puts it back to draft.
+                data: {
+                    entityStatus: false,
+                    status: "cancelled",
+                    transactionId: null,
+                    cashMemoId: null,
+                    updatedById: user.uid,
+                },
             });
             await audit(tx, {
                 userId: user.uid,
@@ -381,7 +413,35 @@ export class SalesService {
             totalAmount: money(input.totalAmount),
             vatAmount: money(input.vatAmount),
             totalIncludingVat: money(input.totalIncludingVat),
+            cashMemoId: input.cashMemoId,
         };
+    }
+
+    /**
+     * An invoice may bill one cash memo: a live memo of the same client that
+     * no other invoice bills yet (editing an invoice may keep its own memo).
+     */
+    private async checkCashMemo(
+        tx: Tx,
+        companyId: string,
+        clientId: string,
+        cashMemoId: string | null,
+        invoiceId?: string,
+    ) {
+        if (!cashMemoId) return;
+        const memo = await tx.cashMemo.findFirst({
+            where: { id: cashMemoId, companyId, entityStatus: true },
+            include: { invoice: { select: { id: true, taxInvoiceNo: true } } },
+        });
+        if (!memo) throw new BadRequestException("Cash memo not found.");
+        if (memo.clientId !== clientId) {
+            throw new BadRequestException("That cash memo is for another customer.");
+        }
+        if (memo.invoice && memo.invoice.id !== invoiceId) {
+            throw new ConflictException(
+                `Cash memo ${formatSequence(memo.billNo)} is already on invoice ${memo.invoice.taxInvoiceNo}.`,
+            );
+        }
     }
 
     private async replaceLines(tx: Tx, invoiceId: string, input: InvoiceBody) {

@@ -10,6 +10,7 @@ import { getActiveSidebarRoute } from "@/lib/active-route";
 import { isTechnician, type Role, roleLabel } from "@/lib/auth/roles";
 import { auth } from "@/lib/firebase/firebase-client";
 import { cn } from "@/lib/utils";
+import { guardedNavigate, leavePage } from "@/stores/use-leave-guard";
 import { Sidebar, SidebarContent, SidebarHeader } from "../custom/ui/sidebar";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
@@ -94,7 +95,9 @@ export default function AppSidebar() {
                     ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
                     : "text-muted-foreground hover:bg-card hover:text-foreground",
                 )}
-                onClick={() => router.push("/settings")}
+                onClick={() =>
+                  guardedNavigate(() => leavePage(router, "/settings"))
+                }
               >
                 <Settings />
                 <span>Settings</span>
@@ -104,7 +107,7 @@ export default function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               className="h-9 cursor-pointer rounded-md px-2 text-muted-foreground hover:bg-danger-soft hover:text-destructive"
-              onClick={handleLogout}
+              onClick={() => guardedNavigate(() => void handleLogout())}
             >
               <LogOut />
               <span>Log out</span>

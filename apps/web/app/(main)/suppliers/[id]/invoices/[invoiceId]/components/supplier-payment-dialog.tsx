@@ -3,6 +3,7 @@
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { InvoicePayment } from "@/app/(main)/clients/[id]/invoice-model";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -24,6 +25,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
+import { useDirty } from "@/hooks/use-dirty";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import {
   isSupplierAccountTypeName,
   isSystemAccountTypeName,
@@ -101,6 +104,29 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
     setError(null);
   }
 
+  const isDirty = useDirty(
+    { day: date?.toDateString(), description, chequeNo, amount, fromId },
+    {
+      day: (payment?.date.getTime() ? payment.date : new Date()).toDateString(),
+      description:
+        payment?.description ?? `Payment for invoice ${invoice.taxInvoiceNo}`,
+      chequeNo: payment?.chequeNo ?? "",
+      amount: payment
+        ? String(payment.amount)
+        : String(invoice.outstandingAmount),
+      fromId: payment?.debitingAccountId ?? "",
+    },
+  );
+  const guard = useGuardedDialog({
+    isDirty,
+    busy: saving,
+    open,
+    onOpenChange: (next) => {
+      if (next) reset();
+      setOpen(next);
+    },
+  });
+
   async function handleSave() {
     if (!activeCompany || !user) return;
     if (!date) return setError("Payment date is required.");
@@ -161,14 +187,7 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (saving) return;
-        if (next) reset();
-        setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         {isEditing ? (
           <Button
@@ -186,7 +205,10 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className={ruledDialogContentClass}>
+      <DialogContent
+        {...guard.contentProps}
+        className={ruledDialogContentClass}
+      >
         <RuledDialogHeader
           eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo} )`}
           lead={isEditing ? "Edit" : "Record a"}
@@ -300,7 +322,7 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
           <Button
             variant="ghost"
             disabled={saving}
-            onClick={() => setOpen(false)}
+            onClick={guard.requestClose}
           >
             Cancel
           </Button>
@@ -309,6 +331,7 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

@@ -11,6 +11,7 @@ import {
   Truck,
   UserCog,
   Users,
+  Wallet,
   Warehouse,
 } from "lucide-react";
 import type { SidebarRouteKey } from "@/lib/active-route";
@@ -55,6 +56,12 @@ const MainSidebarContent: SidebarItem[] = [
     title: "Fleet",
     href: "/fleet",
     icon: Truck,
+  },
+  {
+    key: "finances" as SidebarRouteKey,
+    title: "Finances",
+    href: "/finances",
+    icon: Wallet,
   },
   {
     key: "inventory" as SidebarRouteKey,

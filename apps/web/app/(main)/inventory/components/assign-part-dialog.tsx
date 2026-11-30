@@ -2,6 +2,7 @@
 
 import { Check, Plus, Truck } from "lucide-react";
 import { useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -16,13 +17,9 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import {
   assignPart,
   InventoryError,
@@ -67,26 +64,32 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
     }
   }
 
+  const guard = useGuardedDialog({
+    isDirty: vehicleId !== null,
+    busy: saving,
+    open,
+    onOpenChange: (next) => {
+      setOpen(next);
+      if (next) {
+        setVehicleId(null);
+        setError(null);
+        setQuery("");
+      }
+    },
+  });
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (saving) return;
-        setOpen(next);
-        if (next) {
-          setVehicleId(null);
-          setError(null);
-          setQuery("");
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Truck />
           Assign
         </Button>
       </DialogTrigger>
-      <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
+      <DialogContent
+        {...guard.contentProps}
+        className={`${ruledDialogContentClass} sm:max-w-lg`}
+      >
         <RuledDialogHeader
           eyebrow={`( Inventory · ${part.partId} )`}
           lead="Assign to a"
@@ -177,11 +180,14 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
               : "Pick a vehicle"
           }
         >
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" disabled={saving}>
-              Cancel
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={guard.requestClose}
+          >
+            Cancel
+          </Button>
           <Button
             disabled={saving || !vehicle}
             onClick={() => void handleAssign()}
@@ -190,6 +196,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

@@ -2,6 +2,7 @@
 
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -24,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import type { Account } from "@/hooks/use-accounts";
+import { useDirty } from "@/hooks/use-dirty";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import {
   isClientAccountTypeName,
@@ -237,6 +240,36 @@ export default function InvoicePaymentDialog({
     }
   }
 
+  const isDirty = useDirty(
+    { date, description, chequeNo, amount, creditingAccountId },
+    payment
+      ? {
+          date: toDateInput(payment.date),
+          description:
+            payment.description ||
+            defaultInvoicePaymentDescription(invoice.taxInvoiceNo),
+          chequeNo: payment.chequeNo || "",
+          amount: String(payment.amount),
+          creditingAccountId: payment.creditingAccountId,
+        }
+      : {
+          date: todayValue(),
+          description: defaultInvoicePaymentDescription(invoice.taxInvoiceNo),
+          chequeNo: "",
+          amount: "",
+          creditingAccountId: "",
+        },
+  );
+  const guard = useGuardedDialog({
+    isDirty,
+    busy: saving,
+    open,
+    onOpenChange: setOpen,
+    onDiscard: () => {
+      if (!isEditing) resetForm();
+    },
+  });
+
   const money = (value: number) =>
     value.toLocaleString("en-US", {
       minimumFractionDigits: 2,
@@ -252,14 +285,7 @@ export default function InvoicePaymentDialog({
       : `Outstanding LKR ${money(outstanding)}`;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (saving) return;
-        setOpen(next);
-        if (!next && !isEditing) resetForm();
-      }}
-    >
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       {isEditing ? (
         <DialogTrigger asChild>
           <Button
@@ -283,7 +309,10 @@ export default function InvoicePaymentDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className={ruledDialogContentClass}>
+      <DialogContent
+        {...guard.contentProps}
+        className={ruledDialogContentClass}
+      >
         <RuledDialogHeader
           eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo || "–"} )`}
           lead={isEditing ? "Edit" : "Record a"}
@@ -421,7 +450,7 @@ export default function InvoicePaymentDialog({
           <Button
             variant="ghost"
             disabled={saving}
-            onClick={() => setOpen(false)}
+            onClick={guard.requestClose}
           >
             Cancel
           </Button>
@@ -430,6 +459,7 @@ export default function InvoicePaymentDialog({
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }

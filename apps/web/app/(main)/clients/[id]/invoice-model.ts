@@ -360,6 +360,9 @@ export type ClientInvoiceDocument = {
   totalIncludingVat: number;
   outstandingAmount: number;
   status: InvoiceStatus;
+  /** The cash memo this invoice bills, if any. */
+  cashMemoId: string | null;
+  cashMemoBillNo: number | null;
 };
 
 export type InvoicePayment = {
@@ -756,6 +759,9 @@ export function mapClientInvoiceDocument(
       return resolveOutstandingAmount(data.outstandingAmount, total);
     })(),
     status: (data.status as InvoiceStatus) || "issued",
+    cashMemoId: typeof data.cashMemoId === "string" ? data.cashMemoId : null,
+    cashMemoBillNo:
+      typeof data.cashMemoBillNo === "number" ? data.cashMemoBillNo : null,
   };
 }
 

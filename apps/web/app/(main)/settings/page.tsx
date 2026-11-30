@@ -7,6 +7,7 @@ import {
   Factory,
   type LucideIcon,
   Tags,
+  UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -85,6 +86,7 @@ export default function SettingsPage() {
   const accountTypes = useLookupStore((s) => s.accountTypes);
   const departments = useLookupStore((s) => s.departments);
   const supplierTypes = useLookupStore((s) => s.supplierTypes);
+  const employeeRoles = useLookupStore((s) => s.employeeRoles);
   const loading = useLookupStore((s) => s.loading);
   const {
     company,
@@ -140,6 +142,18 @@ export default function SettingsPage() {
       aside: (
         <EntryCount
           count={loading["supplier-types"] ? null : supplierTypes.length}
+        />
+      ),
+    },
+    {
+      name: "Employee roles",
+      description:
+        "Roles employees can have. Employees with the Driver role can be picked on running charts.",
+      icon: UserCog,
+      href: "/settings/employee-roles",
+      aside: (
+        <EntryCount
+          count={loading["employee-roles"] ? null : employeeRoles.length}
         />
       ),
     },

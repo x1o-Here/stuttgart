@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { useAuth } from "@/contexts/auth-context";
+import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { addTransaction } from "@/lib/data/ledger";
 import {
   TransactionFormSections,
@@ -22,7 +24,6 @@ import {
 } from "./transaction-form-fields";
 
 export function AddTransactionDialog() {
-  const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { user, activeCompany } = useAuth();
@@ -42,6 +43,11 @@ export function AddTransactionDialog() {
     mode: "onSubmit",
     reValidateMode: "onSubmit",
   });
+  const guard = useGuardedDialog({
+    isDirty: form.formState.isDirty,
+    busy: isSubmitting,
+    onDiscard: () => form.reset(),
+  });
 
   async function onSubmit(data: TransactionFormValues) {
     try {
@@ -49,7 +55,7 @@ export function AddTransactionDialog() {
       await addTransaction({ activeCompany, data, user });
 
       form.reset();
-      setOpen(false);
+      guard.setOpen(false);
     } catch (err) {
       console.error("Transaction failed:", err);
     } finally {
@@ -57,22 +63,10 @@ export function AddTransactionDialog() {
     }
   }
 
-  function handleCancel() {
-    if (isSubmitting) return;
-    form.reset();
-    setOpen(false);
-  }
-
   const summary = useTransactionSummary({ form });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (isSubmitting) return;
-        setOpen(next);
-      }}
-    >
+    <Dialog open={guard.open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <Plus />
@@ -80,7 +74,10 @@ export function AddTransactionDialog() {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className={ruledDialogContentClass}>
+      <DialogContent
+        {...guard.contentProps}
+        className={ruledDialogContentClass}
+      >
         <RuledDialogHeader
           eyebrow="( New entry · Ledger )"
           lead="Record a"
@@ -98,7 +95,7 @@ export function AddTransactionDialog() {
           <Button
             type="button"
             variant="ghost"
-            onClick={handleCancel}
+            onClick={guard.requestClose}
             disabled={isSubmitting}
           >
             Cancel
@@ -112,6 +109,7 @@ export function AddTransactionDialog() {
           </Button>
         </RuledDialogFooter>
       </DialogContent>
+      <ConfirmationDialog {...guard.confirm} />
     </Dialog>
   );
 }
