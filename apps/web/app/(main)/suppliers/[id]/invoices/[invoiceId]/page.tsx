@@ -2,7 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type * as React from "react";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -55,6 +55,9 @@ function Money({ value, strong }: { value: number; strong?: boolean }) {
 
 export default function SupplierInvoicePage() {
   const { id, invoiceId } = useParams<{ id: string; invoiceId: string }>();
+  const router = useRouter();
+  // Set by the new-invoice form: ask for a payment once, then drop it.
+  const askToPay = useSearchParams().get("pay") === "1";
   const { supplier, loading } = useSupplier(id);
   const { invoice, loading: invoiceLoading } = useSupplierInvoice(
     id,
@@ -229,7 +232,14 @@ export default function SupplierInvoicePage() {
       <section className="flex min-h-[16rem] flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
           <TableCaption label="Payments" count={payments.length} />
-          <SupplierPaymentDialog supplier={supplier} invoice={invoice} />
+          <SupplierPaymentDialog
+            supplier={supplier}
+            invoice={invoice}
+            autoOpen={askToPay && invoice.outstandingAmount > 0}
+            onAutoOpened={() =>
+              router.replace(`/suppliers/${id}/invoices/${invoiceId}`)
+            }
+          />
         </div>
         {paymentsLoading ? (
           <div className="px-4 pb-4">

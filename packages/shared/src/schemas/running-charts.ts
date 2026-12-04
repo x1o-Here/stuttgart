@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RunningChartStatus, TripStatus } from "../running-charts/status.js";
+import { computeChartTotals } from "../running-charts/totals.js";
 
 /** Dates travel as ISO strings or "YYYY-MM-DD"; both become Date. */
 const dateField = z.coerce.date({ error: "Enter a valid date" });
@@ -73,10 +74,19 @@ export const runningChartInputSchema = z
     fuelLossAmount: nonNegative.nullish().transform((v) => v ?? null),
     advances: z.array(runningChartAdvanceSchema).default([]),
     expenses: z.array(runningChartExpenseSchema).default([]),
+    /**
+     * Where the driver's balance is settled: credited with a leftover, debited
+     * for a shortfall. Required when the balance isn't zero; there's no default.
+     */
+    settlementAccountId: z.string().nullish().transform((v) => v || null),
   })
   .refine((c) => !c.assistantId || c.assistantId !== c.driverId, {
     message: "The assistant can't be the driver",
     path: ["assistantId"],
+  })
+  .refine((c) => c.settlementAccountId !== null || computeChartTotals(c).balance === 0, {
+    message: "Pick the account to settle the driver's balance with",
+    path: ["settlementAccountId"],
   });
 export type RunningChartInput = z.input<typeof runningChartInputSchema>;
 export type RunningChartParsed = z.output<typeof runningChartInputSchema>;
@@ -131,12 +141,15 @@ export type RunningChartDto = {
   driverName: string;
   assistantId: string | null;
   assistantName: string | null;
-  /** Petty Cash (Main): where the leftover is returned (or a shortfall paid from). */
+  /** Petty Cash (Main): where advances come from by default. */
   pettyCashAccountId: string;
   pettyCashAccountName: string;
   /** The vehicle's account: advances go in, expenses come out. */
   vehicleAccountId: string;
   vehicleAccountName: string;
+  /** Where the driver's balance was settled; null when it netted to zero. */
+  settlementAccountId: string | null;
+  settlementAccountName: string | null;
   status: RunningChartStatus;
   fuelLossLitres: number | null;
   fuelLossAmount: number | null;

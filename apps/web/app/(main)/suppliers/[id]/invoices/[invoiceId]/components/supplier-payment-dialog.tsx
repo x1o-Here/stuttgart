@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowRight, Pencil, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { InvoicePayment } from "@/app/(main)/clients/[id]/invoice-model";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -15,21 +16,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import {
+  isCashAccountTypeName,
   isSupplierAccountTypeName,
-  isSystemAccountTypeName,
 } from "@/lib/constants/client-account";
 import { roundMoney } from "@/lib/invoices/money";
 import {
@@ -49,10 +43,20 @@ type Props = {
   invoice: SupplierInvoice;
   /** Omit to record a new payment. */
   payment?: InvoicePayment;
+  /** Opens by itself once, right after the invoice is added. */
+  autoOpen?: boolean;
+  /** Called once the dialog has opened by itself. */
+  onAutoOpened?: () => void;
 };
 
 /** Records (or edits) a payment from one of our accounts to the supplier. */
-export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
+export function SupplierPaymentDialog({
+  supplier,
+  invoice,
+  payment,
+  autoOpen = false,
+  onAutoOpened,
+}: Props) {
   const isEditing = !!payment;
   const { user, activeCompany } = useAuth();
   const { accounts, loading: accountsLoading } = useAccountsContext();
@@ -80,9 +84,12 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
   const fromAccounts = useMemo(
     () =>
       accounts.filter(
-        (account) => !isSystemAccountTypeName(account.accountType),
+        (account) =>
+          isCashAccountTypeName(account.accountType) ||
+          // An older payment may come from another account; keep it pickable.
+          account.id === payment?.debitingAccountId,
       ),
-    [accounts],
+    [accounts, payment?.debitingAccountId],
   );
 
   const available = roundMoney(
@@ -117,12 +124,26 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
       fromId: payment?.debitingAccountId ?? "",
     },
   );
+  // Right after the invoice is added: ask for the payment, full amount by default.
+  const [justAdded, setJustAdded] = useState(false);
+  const autoOpened = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open once, with the invoice as it is then
+  useEffect(() => {
+    if (!autoOpen || isEditing || autoOpened.current) return;
+    autoOpened.current = true;
+    reset();
+    setJustAdded(true);
+    setOpen(true);
+    onAutoOpened?.();
+  }, [autoOpen, isEditing]);
+
   const guard = useGuardedDialog({
     isDirty,
     busy: saving,
     open,
     onOpenChange: (next) => {
       if (next) reset();
+      else setJustAdded(false);
       setOpen(next);
     },
   });
@@ -174,6 +195,7 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
           : undefined,
       );
       setOpen(false);
+      setJustAdded(false);
     } catch (err) {
       console.error("Failed to save supplier payment", err);
       setError(
@@ -211,9 +233,13 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
       >
         <RuledDialogHeader
           eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo} )`}
-          lead={isEditing ? "Edit" : "Record a"}
-          title="payment."
-          description={`Outstanding on this invoice: LKR ${money(invoice.outstandingAmount)}.`}
+          lead={isEditing ? "Edit" : justAdded ? "Pay" : "Record a"}
+          title={justAdded ? "this invoice?" : "payment."}
+          description={
+            justAdded
+              ? `Invoice added. Record what you paid now: the full LKR ${money(invoice.outstandingAmount)}, or less for a partial payment.`
+              : `Outstanding on this invoice: LKR ${money(invoice.outstandingAmount)}.`
+          }
         />
 
         <RuledDialogSection label="01 / Details">
@@ -246,26 +272,15 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
               <Label>From (debiting)</Label>
-              <Select
+              <AccountSelect
                 value={fromId}
                 onValueChange={setFromId}
+                accounts={fromAccounts}
                 disabled={accountsLoading}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={
-                      accountsLoading ? "Loading accounts…" : "Select account"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {fromAccounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  accountsLoading ? "Loading accounts…" : "Select account"
+                }
+              />
             </div>
             <div
               aria-hidden="true"
@@ -324,7 +339,7 @@ export function SupplierPaymentDialog({ supplier, invoice, payment }: Props) {
             disabled={saving}
             onClick={guard.requestClose}
           >
-            Cancel
+            {justAdded ? "Not now" : "Cancel"}
           </Button>
           <Button disabled={saving} onClick={() => void handleSave()}>
             {saving ? "Saving…" : isEditing ? "Save changes" : "Record payment"}

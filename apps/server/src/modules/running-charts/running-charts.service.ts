@@ -7,12 +7,13 @@
  *                                                       (default Petty Cash (Main))
  *   Each expense        credit its to account           debit the vehicle account
  *                       (default Vehicle Expenses)
- *   Leftover returned   credit Petty Cash (Main)        debit the vehicle account
- *   Shortfall paid      credit the vehicle account      debit Petty Cash (Main)
+ *   Leftover returned   credit the settlement account   debit the vehicle account
+ *   Shortfall paid      credit the vehicle account      debit the settlement account
  *
- * So the vehicle account always nets to zero. On the chart row, fromAccount
- * is Petty Cash (Main) and toAccount is the vehicle account. Fuel is
- * recorded only.
+ * The settlement account is picked on save (no default). So the vehicle
+ * account always nets to zero. On the chart row, fromAccount is Petty Cash
+ * (Main), the advances' default, and toAccount is the vehicle account. Fuel
+ * is recorded only.
  */
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import {
@@ -51,6 +52,7 @@ const FULL = {
     assistant: { select: { name: true } },
     fromAccount: { select: { name: true } },
     toAccount: { select: { name: true } },
+    settlementAccount: { select: { name: true } },
     trips: { orderBy: { tripNo: "asc" }, include: { cashMemo: { select: { billNo: true } } } },
     fuel: { orderBy: { position: "asc" } },
     advances: { orderBy: { position: "asc" }, include: { fromAccount: { select: { name: true } } } },
@@ -251,7 +253,7 @@ export class RunningChartsService {
         }
 
         const { balance } = computeChartTotals(input);
-        if (balance === 0) return;
+        if (balance === 0 || !refs.settlementAccountId) return;
         const returned = balance > 0;
         const settlement = await post(tx, {
             companyId,
@@ -260,8 +262,8 @@ export class RunningChartsService {
             description: returned
                 ? `Running chart ${serial} – balance returned by ${refs.driverName} (${refs.vehicleName})`
                 : `Running chart ${serial} – shortfall paid to ${refs.driverName} (${refs.vehicleName})`,
-            creditAccountId: returned ? refs.pettyCashAccountId : refs.vehicleAccountId,
-            debitAccountId: returned ? refs.vehicleAccountId : refs.pettyCashAccountId,
+            creditAccountId: returned ? refs.settlementAccountId : refs.vehicleAccountId,
+            debitAccountId: returned ? refs.vehicleAccountId : refs.settlementAccountId,
             vehicleId: input.vehicleId,
             tags,
         });
@@ -348,7 +350,16 @@ export class RunningChartsService {
             }
             return to;
         });
-        const ids = new Set([...advanceFrom, ...expenseTo]);
+        // Only a chart with a balance is settled; a stale pick is dropped.
+        const settled = computeChartTotals(input).balance !== 0;
+        const settlementAccountId = settled ? input.settlementAccountId : null;
+        if (settled && !settlementAccountId) {
+            throw new BadRequestException("Pick the account to settle the driver's balance with.");
+        }
+        if (settlementAccountId === vehicleAccountId) {
+            throw new BadRequestException("The balance can't be settled to the vehicle's own account.");
+        }
+        const ids = new Set([...advanceFrom, ...expenseTo, ...(settlementAccountId ? [settlementAccountId] : [])]);
         const found = await tx.account.count({ where: { id: { in: [...ids] }, companyId, entityStatus: true } });
         if (found !== ids.size) throw new BadRequestException("An account on this chart doesn't exist.");
         return {
@@ -356,6 +367,7 @@ export class RunningChartsService {
             driverName: driver.name,
             pettyCashAccountId,
             vehicleAccountId,
+            settlementAccountId,
             advanceFrom,
             expenseTo,
         };
@@ -483,6 +495,8 @@ type Refs = {
     driverName: string;
     pettyCashAccountId: string;
     vehicleAccountId: string;
+    /** Credited with a leftover or debited for a shortfall; null when the balance is zero. */
+    settlementAccountId: string | null;
     /** Resolved from account of each advance, in input order. */
     advanceFrom: string[];
     /** Resolved to account of each expense, in input order. */
@@ -498,6 +512,7 @@ function chartFields(input: RunningChartParsed, refs: Refs) {
         assistantId: input.assistantId,
         fromAccountId: refs.pettyCashAccountId,
         toAccountId: refs.vehicleAccountId,
+        settlementAccountId: refs.settlementAccountId,
         fuelLossLitres: input.fuelLossLitres,
         fuelLossAmount: input.fuelLossAmount,
         settlementTransactionId: null,
@@ -533,6 +548,8 @@ function toDto(chart: FullChart): RunningChartDto {
         pettyCashAccountName: chart.fromAccount.name,
         vehicleAccountId: chart.toAccountId,
         vehicleAccountName: chart.toAccount.name,
+        settlementAccountId: chart.settlementAccountId,
+        settlementAccountName: chart.settlementAccount?.name ?? null,
         fuelLossLitres: n(chart.fuelLossLitres),
         fuelLossAmount: n(chart.fuelLossAmount),
         status: chartStatus(chart.trips),

@@ -4,6 +4,7 @@ import { CircleX, Download, Filter, Save, Search, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AccountSelect } from "@/components/shared/account-select";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TransactionTypeFilterSelect } from "@/components/shared/transaction-type-filter-select";
@@ -453,19 +454,15 @@ function CustomReportPageContent() {
                 />
               </div>
 
-              <Select value={accountFilter} onValueChange={setAccountFilter}>
-                <SelectTrigger className="w-full bg-card sm:w-44">
-                  <SelectValue placeholder="Account" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All accounts</SelectItem>
-                  {selectedAccounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <AccountSelect
+                value={accountFilter}
+                onValueChange={setAccountFilter}
+                accounts={selectedAccounts}
+                allOption={{ value: "all", label: "All accounts" }}
+                placeholder="Account"
+                className="bg-card sm:w-44"
+                aria-label="Account"
+              />
 
               <TransactionTypeFilterSelect
                 value={typeFilter}

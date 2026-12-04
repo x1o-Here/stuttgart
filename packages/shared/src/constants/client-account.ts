@@ -106,6 +106,14 @@ export function isProtectedAccountType(item: {
 export const PETTY_CASH_ACCOUNT_TYPE_NAME = "Petty Cash";
 export const PETTY_CASH_ACCOUNT_TYPE_SHORT_FORM = "PC";
 
+/** User-made account type for cash in hand. */
+export const CASH_ACCOUNT_TYPE_NAME = "Cash";
+
+/** Cash and Petty Cash: the accounts money is paid from or received into. */
+export function isCashAccountTypeName(name: string | undefined | null): boolean {
+  return isNamed(name, CASH_ACCOUNT_TYPE_NAME) || isNamed(name, PETTY_CASH_ACCOUNT_TYPE_NAME);
+}
+
 /** The company's main petty cash account; running-chart advances come from it and leftovers go back to it. */
 export const PETTY_CASH_ACCOUNT_NAME = "Petty Cash (Main)";
 

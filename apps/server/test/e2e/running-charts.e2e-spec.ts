@@ -4,8 +4,9 @@ import { as, balance, brokenBalances, CO, createApp, ids, OTHER_CO, seed } from 
 
 /**
  * Running charts: advances move petty cash → vehicle account, each expense
- * moves vehicle account → Vehicle Expenses, and the leftover goes back (or a
- * shortfall is topped up), so the vehicle account nets to zero.
+ * moves vehicle account → Vehicle Expenses, and the leftover goes back to the
+ * picked settlement account (or a shortfall is paid from it), so the vehicle
+ * account nets to zero.
  */
 describe("running charts", () => {
     let app: INestApplication;
@@ -13,6 +14,7 @@ describe("running charts", () => {
     const base = (co = CO) => `/companies/${co}/running-charts`;
     let driverId: string;
     let assistantId: string;
+    const SETTLE = "acc-driver-float";
 
     const body = (over: object = {}) => ({
         serialNo: 1,
@@ -35,6 +37,7 @@ describe("running charts", () => {
             { date: "2026-11-02", description: "Bata", amount: 4000, isBata: true },
             { date: "2026-11-02", description: "Tolls", amount: 8000 },
         ],
+        settlementAccountId: SETTLE,
         ...over,
     });
 
@@ -48,6 +51,7 @@ describe("running charts", () => {
     afterAll(async () => app.close());
     beforeEach(async () => {
         await seed(db);
+        await db.account.create({ data: { id: SETTLE, companyId: CO, name: "Driver Float", accountTypeId: ids.bankType } });
         const api = as(app, ids.general);
         driverId = (await api.post(`/companies/${CO}/employees`, { employeeNo: "E1", name: "Nimal", role: "Driver" })).body.id;
         assistantId = (await api.post(`/companies/${CO}/employees`, { employeeNo: "E2", name: "Kamal", role: "driver" })).body.id;
@@ -63,13 +67,16 @@ describe("running charts", () => {
             assistantName: "Kamal",
             pettyCashAccountName: "Petty Cash (Main)",
             vehicleAccountName: "Vehicle (WP-1234)",
+            settlementAccountId: SETTLE,
+            settlementAccountName: "Driver Float",
             fuelLossLitres: 2,
         });
         expect(res.body.trips.map((t: { tripNo: number }) => t.tripNo)).toEqual([1, 2]);
         expect(res.body.expenses[0]).toMatchObject({ description: "Bata", isBata: true, toAccountName: "Vehicle Expenses" });
         expect(res.body.advances[0]).toMatchObject({ voucherNo: "101", fromAccountName: "Petty Cash (Main)" });
 
-        expect(await bal(pettyCash())).toBe(-12000); // 15,000 out, 3,000 back
+        expect(await bal(pettyCash())).toBe(-15000); // both advances
+        expect(await balance(db, SETTLE)).toBe(3000); // the leftover, not back to petty cash
         expect(await bal(vehicleAccount())).toBe(0); // 15,000 in, 12,000 spent, 3,000 back
         expect(await bal(vehicleExpenses())).toBe(12000);
         const entries = await chartEntries();
@@ -84,10 +91,11 @@ describe("running charts", () => {
         ]);
     });
 
-    it("tops up a shortfall from petty cash", async () => {
+    it("pays a shortfall from the settlement account", async () => {
         const res = await as(app, ids.general).post(base(), body({ advances: [{ date: "2026-11-01", voucherNo: "", amount: 10000 }] }));
         expect(res.status).toBe(201);
-        expect(await bal(pettyCash())).toBe(-12000);
+        expect(await bal(pettyCash())).toBe(-10000);
+        expect(await balance(db, SETTLE)).toBe(-2000);
         expect(await bal(vehicleAccount())).toBe(0);
         expect(await chartEntries()).toHaveLength(4);
     });
@@ -105,7 +113,8 @@ describe("running charts", () => {
         expect(res.status).toBe(201);
         expect(res.body.expenses[0]).toMatchObject({ description: "Driver allowance", isBata: true });
         expect(await balance(db, ids.cash)).toBe(500);
-        expect(await bal(pettyCash())).toBe(-500); // 15,000 out, 14,500 back
+        expect(await bal(pettyCash())).toBe(-15000);
+        expect(await balance(db, SETTLE)).toBe(14500);
         expect(await bal(vehicleAccount())).toBe(0);
         expect(await chartEntries()).toHaveLength(4);
         expect(await brokenBalances(db)).toEqual([]);
@@ -134,8 +143,9 @@ describe("running charts", () => {
         expect(await balance(db, ids.bank)).toBe(1000 - 10000);
         expect(await balance(db, ids.cash)).toBe(8000);
         expect(await bal(vehicleExpenses())).toBe(4000);
-        // The 3,000 left over always goes back to Petty Cash (Main).
-        expect(await bal(pettyCash())).toBe(-5000 + 3000);
+        // The 3,000 left over goes to the picked account.
+        expect(await bal(pettyCash())).toBe(-5000);
+        expect(await balance(db, SETTLE)).toBe(3000);
         expect(await bal(vehicleAccount())).toBe(0);
         expect(await brokenBalances(db)).toEqual([]);
     });
@@ -160,15 +170,36 @@ describe("running charts", () => {
         expect(updated.status).toBe(200);
         expect(updated.body.expenses).toHaveLength(1);
         expect(await chartEntries()).toHaveLength(4);
-        expect(await bal(pettyCash())).toBe(-5000);
+        expect(await bal(pettyCash())).toBe(-15000);
+        expect(await balance(db, SETTLE)).toBe(10000);
         expect(await bal(vehicleAccount())).toBe(0);
         expect(await bal(vehicleExpenses())).toBe(5000);
 
         expect((await api.post(`${base()}/${id}/delete`)).status).toBe(201);
         expect(await chartEntries()).toHaveLength(0);
         expect(await bal(pettyCash())).toBe(0);
+        expect(await balance(db, SETTLE)).toBe(0);
         expect(await bal(vehicleExpenses())).toBe(0);
         expect((await api.get(`${base()}/${id}`)).status).toBe(404);
+        expect(await brokenBalances(db)).toEqual([]);
+    });
+
+    it("needs a settlement account only when there's a balance", async () => {
+        const api = as(app, ids.general);
+        const missing = await api.post(base(), body({ settlementAccountId: null }));
+        expect(missing.status).toBe(400);
+        expect(JSON.stringify(missing.body.message)).toMatch(/settle the driver's balance/);
+        const { vehicleAccountId } = (await api.get(`${base()}/form-defaults?vehicleId=${ids.vehicle}`)).body;
+        expect((await api.post(base(), body({ settlementAccountId: vehicleAccountId }))).status).toBe(400);
+        expect((await api.post(base(), body({ settlementAccountId: ids.otherCoAccount }))).status).toBe(400);
+        expect(await db.runningChart.count()).toBe(0);
+
+        // Advances equal expenses: nothing to settle, and a stray pick is dropped.
+        const even = await api.post(base(), body({ advances: [{ date: "2026-11-01", amount: 12000 }] }));
+        expect(even.status).toBe(201);
+        expect(even.body).toMatchObject({ settlementAccountId: null, settlementAccountName: null });
+        expect(await chartEntries()).toHaveLength(3);
+        expect(await balance(db, SETTLE)).toBe(0);
         expect(await brokenBalances(db)).toEqual([]);
     });
 

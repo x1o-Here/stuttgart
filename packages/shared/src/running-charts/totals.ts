@@ -16,8 +16,8 @@ export type RunningChartTotals = {
   totalAdvances: number;
   totalExpenses: number;
   /**
-   * Advances − expenses. Positive: returned to Petty Cash (Main) from the
-   * vehicle account. Negative: paid from Petty Cash (Main) to the vehicle account.
+   * Advances − expenses. Positive: returned from the vehicle account to the
+   * chart's settlement account. Negative: paid from it to the vehicle account.
    */
   balance: number;
 };

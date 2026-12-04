@@ -4,6 +4,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import z from "zod";
+import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
@@ -240,26 +241,14 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                 <FieldLabel htmlFor="debitingAccount">
                   From (debiting)
                 </FieldLabel>
-                <Select
+                <AccountSelect
+                  id="debitingAccount"
                   name={field.name}
                   value={field.value}
                   onValueChange={field.onChange}
-                >
-                  <SelectTrigger
-                    id="debitingAccount"
-                    className="w-full"
-                    aria-invalid={fieldState.invalid}
-                  >
-                    <SelectValue placeholder="Select an account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {account.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  accounts={accounts}
+                  aria-invalid={fieldState.invalid}
+                />
                 {fieldState.invalid && (
                   <FieldError errors={[fieldState.error]} />
                 )}
@@ -280,26 +269,14 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                 <FieldLabel htmlFor="creditingAccount">
                   To (crediting)
                 </FieldLabel>
-                <Select
+                <AccountSelect
+                  id="creditingAccount"
                   name={field.name}
                   value={field.value}
                   onValueChange={field.onChange}
-                >
-                  <SelectTrigger
-                    id="creditingAccount"
-                    className="w-full"
-                    aria-invalid={fieldState.invalid}
-                  >
-                    <SelectValue placeholder="Select an account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {account.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  accounts={accounts}
+                  aria-invalid={fieldState.invalid}
+                />
                 {fieldState.invalid && (
                   <FieldError errors={[fieldState.error]} />
                 )}

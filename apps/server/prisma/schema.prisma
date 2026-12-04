@@ -251,15 +251,16 @@ model Account {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  debitTransactions  Transaction[]         @relation("TransactionDebitAccount")
-  creditTransactions Transaction[]         @relation("TransactionCreditAccount")
-  vatPayments        VatPayment[]
-  reports            ReportAccount[]
-  runningChartsFrom  RunningChart[]        @relation("RunningChartFromAccount")
-  runningChartsTo    RunningChart[]        @relation("RunningChartToAccount")
-  chartAdvancesFrom  RunningChartAdvance[] @relation("RunningChartAdvanceFromAccount")
-  chartExpensesFrom  RunningChartExpense[] @relation("RunningChartExpenseFromAccount")
-  chartExpensesTo    RunningChartExpense[] @relation("RunningChartExpenseToAccount")
+  debitTransactions    Transaction[]         @relation("TransactionDebitAccount")
+  creditTransactions   Transaction[]         @relation("TransactionCreditAccount")
+  vatPayments          VatPayment[]
+  reports              ReportAccount[]
+  runningChartsFrom    RunningChart[]        @relation("RunningChartFromAccount")
+  runningChartsTo      RunningChart[]        @relation("RunningChartToAccount")
+  runningChartsSettled RunningChart[]        @relation("RunningChartSettlementAccount")
+  chartAdvancesFrom    RunningChartAdvance[] @relation("RunningChartAdvanceFromAccount")
+  chartExpensesFrom    RunningChartExpense[] @relation("RunningChartExpenseFromAccount")
+  chartExpensesTo      RunningChartExpense[] @relation("RunningChartExpenseToAccount")
 
   @@index([companyId, accountTypeId])
   @@map("accounts")
@@ -645,7 +646,11 @@ model RunningChart {
   toAccount               Account               @relation("RunningChartToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
   fuelLossLitres          Decimal?              @map("fuel_loss_litres") @db.Decimal(10, 2)
   fuelLossAmount          Decimal?              @map("fuel_loss_amount") @db.Decimal(14, 2)
-  /// Settles the driver's balance: leftover back to fromAccount, or a top-up from it. Null when it nets to zero.
+  /// Where the driver's balance is settled, picked on save: credited with a
+  /// leftover, debited for a shortfall. Null when the balance nets to zero.
+  settlementAccountId     String?               @map("settlement_account_id")
+  settlementAccount       Account?              @relation("RunningChartSettlementAccount", fields: [settlementAccountId], references: [id], onDelete: Restrict)
+  /// Settles the driver's balance against settlementAccount. Null when it nets to zero.
   settlementTransactionId String?               @unique @map("settlement_transaction_id")
   settlementTransaction   Transaction?          @relation(fields: [settlementTransactionId], references: [id], onDelete: SetNull)
   entityStatus            Boolean               @default(true) @map("entity_status")
@@ -662,6 +667,7 @@ model RunningChart {
 
   @@unique([companyId, serialNo], where: raw("entity_status"))
   @@index([vehicleId, startDate])
+  @@index([settlementAccountId])
   @@map("running_charts")
 }
 
