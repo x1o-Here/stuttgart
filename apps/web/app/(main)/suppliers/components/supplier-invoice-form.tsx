@@ -153,7 +153,8 @@ export function SupplierInvoiceForm({
           supplier,
           input,
         );
-        leavePage(router, `/suppliers/${supplier.id}/invoices/${id}`);
+        // ?pay=1: the invoice page asks for a payment straight away.
+        leavePage(router, `/suppliers/${supplier.id}/invoices/${id}?pay=1`);
       }
     } catch (err) {
       console.error("Failed to save supplier invoice", err);

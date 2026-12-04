@@ -3,6 +3,7 @@
 import { ArrowRight, Landmark } from "lucide-react";
 import { useMemo, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -14,18 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
-import { isSystemAccountTypeName } from "@/lib/constants/client-account";
+import { isCashAccountTypeName } from "@/lib/constants/client-account";
 import { roundMoney } from "@/lib/invoices/money";
 import { recordVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import type { VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -49,7 +43,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
 
   // Pay from our own accounts (cash, bank…), not client/supplier accounts.
   const payingAccounts = useMemo(
-    () => accounts.filter((a) => !isSystemAccountTypeName(a.accountType)),
+    () => accounts.filter((a) => isCashAccountTypeName(a.accountType)),
     [accounts],
   );
   const account = payingAccounts.find((a) => a.id === accountId);
@@ -165,26 +159,15 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
               <Label>From (debiting)</Label>
-              <Select
+              <AccountSelect
                 value={accountId}
                 onValueChange={setAccountId}
+                accounts={payingAccounts}
                 disabled={accountsLoading}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={
-                      accountsLoading ? "Loading accounts…" : "Select account"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {payingAccounts.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  accountsLoading ? "Loading accounts…" : "Select account"
+                }
+              />
             </div>
             <div
               aria-hidden="true"

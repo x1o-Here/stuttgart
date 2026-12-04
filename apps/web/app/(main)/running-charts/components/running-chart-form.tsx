@@ -1,6 +1,11 @@
 "use client";
 
-import { isDriverRole } from "@stuttgart/shared/constants/client-account";
+import {
+  isCashAccountTypeName,
+  isClientAccountTypeName,
+  isDriverRole,
+  isVehicleAccountTypeName,
+} from "@stuttgart/shared/constants/client-account";
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import {
   computeChartTotals,
@@ -9,6 +14,11 @@ import {
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import {
+  type AccountOption,
+  AccountSelect,
+} from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
@@ -125,6 +135,9 @@ const newFuel = (date: string): FuelRow => ({
   rupees: "",
   meterReading: "",
 });
+/** Fuel is optional: a row left empty is ignored rather than rejected. */
+const isBlankFuel = (f: FuelRow) =>
+  !f.litres.trim() && !f.rupees.trim() && !f.meterReading.trim();
 const newAdvance = (date: string): AdvanceRow => ({
   id: uid(),
   date,
@@ -266,6 +279,13 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         ];
   });
 
+  // ── settlement ── picked in the dialog on save; no default account.
+  const [settlementAccountId, setSettlementAccountId] = useState(
+    () => chart?.settlementAccountId ?? "",
+  );
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [settleError, setSettleError] = useState("");
+
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -384,6 +404,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
       if (e < s) return `End meter is less than start meter in ${row}.`;
     }
     for (const [i, f] of fuel.entries()) {
+      if (isBlankFuel(f)) continue;
       const row = `fuel row ${i + 1}`;
       if (!f.date || !(num(f.litres) > 0)) {
         return `Enter the date and litres for ${row}.`;
@@ -434,12 +455,14 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         startMeter: Number(t.startMeter),
         endMeter: Number(t.endMeter),
       })),
-      fuel: fuel.map((f) => ({
-        date: f.date,
-        litres: Number(f.litres),
-        rupees: opt(f.rupees),
-        meterReading: opt(f.meterReading),
-      })),
+      fuel: fuel
+        .filter((f) => !isBlankFuel(f))
+        .map((f) => ({
+          date: f.date,
+          litres: Number(f.litres),
+          rupees: opt(f.rupees),
+          meterReading: opt(f.meterReading),
+        })),
       fuelLossLitres: opt(fuelLossLitres),
       fuelLossAmount: opt(fuelLossAmount),
       advances: advances.map((a) => ({
@@ -458,23 +481,37 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
     };
   }
 
-  async function save() {
+  /** Save button: a chart with a balance first asks where to settle it. */
+  function requestSave() {
     if (!activeCompany) return;
     const problem = validate();
     if (problem) {
       setError(problem);
       return;
     }
+    setError("");
+    if (totals.balance === 0) {
+      void save(null);
+    } else {
+      setSettleError("");
+      setSettleOpen(true);
+    }
+  }
+
+  async function save(settleTo: string | null) {
+    if (!activeCompany) return;
+    const report = settleTo ? setSettleError : setError;
     try {
       setSaving(true);
-      setError("");
+      report("");
+      const input = { ...toInput(), settlementAccountId: settleTo };
       const saved = chart
-        ? await updateRunningChart(activeCompany, chart.id, toInput())
-        : await createRunningChart(activeCompany, toInput());
+        ? await updateRunningChart(activeCompany, chart.id, input)
+        : await createRunningChart(activeCompany, input);
       leavePage(router, `/running-charts/${saved.id}`);
     } catch (saveError) {
       console.error("Failed to save running chart", saveError);
-      setError(
+      report(
         saveError instanceof ApiError
           ? saveError.message
           : "Failed to save the running chart.",
@@ -490,8 +527,25 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
       : "/";
   const vehicleAccountName =
     accountName(vehicleAccountId) || "the vehicle account";
-  /** Accounts the driver's cash can come from or be charged to. */
   const otherAccounts = accounts.filter((a) => a.id !== vehicleAccountId);
+  /** Advances come from, and the balance settles against, cash only. */
+  const cashAccounts = otherAccounts.filter((a) =>
+    isCashAccountTypeName(a.accountType),
+  );
+  /** Expenses can go anywhere but a vehicle or client account. */
+  const expenseAccounts = otherAccounts.filter(
+    (a) =>
+      !isVehicleAccountTypeName(a.accountType) &&
+      !isClientAccountTypeName(a.accountType),
+  );
+  /** A saved row may point outside today's list; keep that account pickable. */
+  const keeping = (list: typeof accounts, id: string) =>
+    !id || list.some((a) => a.id === id)
+      ? list
+      : [...list, ...otherAccounts.filter((a) => a.id === id)];
+  const returned = totals.balance > 0;
+  const driverName =
+    employees.find((e) => e.id === driverId)?.name ?? "The driver";
 
   /** A row's date picker; picking a date stops it following the start date. */
   const dateCell = (
@@ -960,7 +1014,10 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         <AccountPicker
                           label="From account"
                           value={a.fromAccountId || pettyCashId}
-                          accounts={otherAccounts}
+                          accounts={keeping(
+                            cashAccounts,
+                            a.fromAccountId || pettyCashId,
+                          )}
                           onChange={(fromAccountId) => set({ fromAccountId })}
                         />
                       </div>
@@ -1024,7 +1081,10 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         <AccountPicker
                           label="To account"
                           value={e.toAccountId || expensesAccountId}
-                          accounts={otherAccounts}
+                          accounts={keeping(
+                            expenseAccounts,
+                            e.toAccountId || expensesAccountId,
+                          )}
                           onChange={(toAccountId) => set({ toAccountId })}
                         />
                       </div>
@@ -1061,9 +1121,9 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
             </div>
             <p className="px-4 py-2 text-xs text-muted-foreground">
               {totals.balance > 0
-                ? `Returned from ${vehicleAccountName} to Petty Cash (Main) on save.`
+                ? `Returned from ${vehicleAccountName} to the account you pick when you save.`
                 : totals.balance < 0
-                  ? `Paid from Petty Cash (Main) to ${vehicleAccountName} on save.`
+                  ? `Paid to ${vehicleAccountName} from the account you pick when you save.`
                   : "Nothing to settle."}
             </p>
           </dl>
@@ -1089,7 +1149,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           >
             Cancel
           </Button>
-          <Button type="button" disabled={saving} onClick={() => void save()}>
+          <Button type="button" disabled={saving} onClick={requestSave}>
             {saving
               ? "Saving…"
               : isEditing
@@ -1098,6 +1158,48 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           </Button>
         </div>
       </div>
+
+      <ConfirmationDialog
+        open={settleOpen}
+        onOpenChange={(next) => {
+          if (saving) return;
+          setSettleOpen(next);
+        }}
+        onConfirm={() => void save(settlementAccountId)}
+        keepOpen
+        pending={saving}
+        destructive={false}
+        confirmDisabled={!settlementAccountId}
+        eyebrow={`( Settle · Running chart ${serialNo} )`}
+        lead={returned ? "Return" : "Pay"}
+        title={`LKR ${formatMoney(Math.abs(totals.balance))}`}
+        description={
+          returned
+            ? `${driverName} has LKR ${formatMoney(totals.balance)} left over. Which account takes it back? It's credited, and ${vehicleAccountName} is debited.`
+            : `${driverName} is short LKR ${formatMoney(-totals.balance)}. Which account pays it? It's debited, and ${vehicleAccountName} is credited.`
+        }
+        confirmLabel={
+          saving
+            ? "Saving…"
+            : isEditing
+              ? "Save changes"
+              : "Create running chart"
+        }
+        cancelLabel="Back"
+      >
+        <div className="flex flex-col gap-2">
+          <Label>{returned ? "Return to account" : "Pay from account"}</Label>
+          <AccountPicker
+            label={returned ? "Return to account" : "Pay from account"}
+            value={settlementAccountId}
+            accounts={cashAccounts}
+            onChange={setSettlementAccountId}
+          />
+          {settleError ? (
+            <p className="text-sm text-destructive">{settleError}</p>
+          ) : null}
+        </div>
+      </ConfirmationDialog>
     </div>
   );
 }
@@ -1129,27 +1231,17 @@ function AccountPicker({
   label,
 }: {
   value: string;
-  accounts: { id: string; name: string; accountType?: string }[];
+  accounts: AccountOption[];
   onChange: (id: string) => void;
   /** Accessible name when there's no visible label. */
   label?: string;
 }) {
-  const sorted = [...accounts].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full" aria-label={label}>
-        <SelectValue placeholder="Select account" />
-      </SelectTrigger>
-      <SelectContent>
-        {sorted.map((a) => (
-          <SelectItem key={a.id} value={a.id}>
-            {a.name}
-            {a.accountType ? (
-              <span className="text-muted-foreground"> · {a.accountType}</span>
-            ) : null}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <AccountSelect
+      value={value}
+      onValueChange={onChange}
+      accounts={accounts}
+      aria-label={label}
+    />
   );
 }

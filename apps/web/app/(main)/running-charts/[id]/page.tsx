@@ -303,9 +303,9 @@ export default function RunningChartPage() {
           <div className="flex items-baseline justify-between gap-4 bg-surface-muted px-4 py-3">
             <dt className="font-medium">
               {totals.balance > 0
-                ? `Returned to ${chart.pettyCashAccountName}`
+                ? `Returned to ${chart.settlementAccountName ?? "—"}`
                 : totals.balance < 0
-                  ? `Paid from ${chart.pettyCashAccountName}`
+                  ? `Paid from ${chart.settlementAccountName ?? "—"}`
                   : "Settled"}
             </dt>
             <dd className="flex items-baseline gap-2">

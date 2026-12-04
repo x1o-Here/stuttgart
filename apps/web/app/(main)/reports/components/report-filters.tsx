@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { AccountSelect } from "@/components/shared/account-select";
 import {
   Select,
   SelectContent,
@@ -61,19 +62,14 @@ export default function ReportFilters() {
         </SelectContent>
       </Select>
 
-      <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-        <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Account">
-          <SelectValue placeholder="Select account" />
-        </SelectTrigger>
-        <SelectContent position="popper" side="bottom">
-          <SelectItem value="all">All accounts</SelectItem>
-          {accounts.map((acc) => (
-            <SelectItem key={acc.id} value={acc.id}>
-              {acc.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <AccountSelect
+        value={selectedAccountId}
+        onValueChange={setSelectedAccountId}
+        accounts={accounts}
+        allOption={{ value: "all", label: "All accounts" }}
+        className="bg-card sm:w-56"
+        aria-label="Account"
+      />
     </div>
   );
 }

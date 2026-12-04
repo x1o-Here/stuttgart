@@ -3,6 +3,7 @@
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import {
   RuledDialogFooter,
@@ -14,13 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
@@ -29,8 +23,8 @@ import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import {
+  isCashAccountTypeName,
   isClientAccountTypeName,
-  isSystemAccountTypeName,
 } from "@/lib/constants/client-account";
 import { saveInvoicePayment } from "@/lib/data/ledger";
 import {
@@ -126,9 +120,12 @@ export default function InvoicePaymentDialog({
   const toAccounts = useMemo(
     () =>
       activeAccounts.filter(
-        (account) => !isSystemAccountTypeName(account.accountType),
+        (account) =>
+          isCashAccountTypeName(account.accountType) ||
+          // An older payment may sit in another account; keep it pickable.
+          account.id === payment?.creditingAccountId,
       ),
-    [activeAccounts],
+    [activeAccounts, payment?.creditingAccountId],
   );
 
   useEffect(() => {
@@ -371,26 +368,15 @@ export default function InvoicePaymentDialog({
             </div>
             <div className="flex min-w-0 flex-col gap-2">
               <Label>To (crediting)</Label>
-              <Select
+              <AccountSelect
                 value={creditingAccountId}
                 onValueChange={setCreditingAccountId}
+                accounts={toAccounts}
                 disabled={accountsLoading}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={
-                      accountsLoading ? "Loading accounts..." : "Select account"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {toAccounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  accountsLoading ? "Loading accounts..." : "Select account"
+                }
+              />
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:col-span-2">
