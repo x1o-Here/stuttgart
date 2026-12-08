@@ -239,7 +239,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
                 <FieldLabel htmlFor="debitingAccount">
-                  From (debiting)
+                  Payments Account
                 </FieldLabel>
                 <AccountSelect
                   id="debitingAccount"
@@ -267,7 +267,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
                 <FieldLabel htmlFor="creditingAccount">
-                  To (crediting)
+                  Receipts Account
                 </FieldLabel>
                 <AccountSelect
                   id="creditingAccount"
