@@ -220,7 +220,7 @@ export class ReadModelService {
             where: { companyId, clientId, ...(id ? { id } : {}) },
             include: {
                 lineItems: { orderBy: { position: "asc" } },
-                cashMemo: { select: { billNo: true } },
+                cashMemos: { select: { id: true, billNo: true }, orderBy: { billNo: "asc" } },
             },
             orderBy: { date: "desc" },
         });
@@ -246,8 +246,7 @@ export class ReadModelService {
                 vatAmount: num(r.vatAmount),
                 totalIncludingVat: num(r.totalIncludingVat),
                 outstandingAmount: num(r.outstandingAmount),
-                cashMemoId: r.cashMemoId,
-                cashMemoBillNo: r.cashMemo?.billNo ?? null,
+                cashMemos: r.cashMemos,
                 status: r.status,
                 isActive: r.status !== "paid" && r.status !== "cancelled",
                 entityStatus: r.entityStatus,

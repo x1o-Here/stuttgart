@@ -360,9 +360,8 @@ export type ClientInvoiceDocument = {
   totalIncludingVat: number;
   outstandingAmount: number;
   status: InvoiceStatus;
-  /** The cash memo this invoice bills, if any. */
-  cashMemoId: string | null;
-  cashMemoBillNo: number | null;
+  /** The cash memos this invoice bills (none, one or many). */
+  cashMemos: { id: string; billNo: number }[];
 };
 
 export type InvoicePayment = {
@@ -759,9 +758,14 @@ export function mapClientInvoiceDocument(
       return resolveOutstandingAmount(data.outstandingAmount, total);
     })(),
     status: (data.status as InvoiceStatus) || "issued",
-    cashMemoId: typeof data.cashMemoId === "string" ? data.cashMemoId : null,
-    cashMemoBillNo:
-      typeof data.cashMemoBillNo === "number" ? data.cashMemoBillNo : null,
+    cashMemos: Array.isArray(data.cashMemos)
+      ? (data.cashMemos as unknown[]).flatMap((memo) => {
+          const m = memo as { id?: unknown; billNo?: unknown };
+          return typeof m.id === "string" && typeof m.billNo === "number"
+            ? [{ id: m.id, billNo: m.billNo }]
+            : [];
+        })
+      : [],
   };
 }
 
