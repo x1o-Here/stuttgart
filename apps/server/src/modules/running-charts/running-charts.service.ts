@@ -7,13 +7,15 @@
  *                                                       (default Petty Cash (Main))
  *   Each expense        credit its to account           debit the vehicle account
  *                       (default Vehicle Expenses)
+ *   Each fuel (rupees)  credit the Fuel account         debit its from account
+ *                                                       (default Petty Cash (Main))
  *   Leftover returned   credit the settlement account   debit the vehicle account
  *   Shortfall paid      credit the vehicle account      debit the settlement account
  *
  * The settlement account is picked on save (no default). So the vehicle
  * account always nets to zero. On the chart row, fromAccount is Petty Cash
  * (Main), the advances' default, and toAccount is the vehicle account. Fuel
- * is recorded only.
+ * never passes through the vehicle account, so it doesn't change the driver's balance.
  */
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import {
@@ -26,6 +28,7 @@ import {
     VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME,
     VEHICLE_EXPENSES_ACCOUNT_TYPE_SHORT_FORM,
     VEHICLE_ACCOUNT_TYPE_SHORT_FORM,
+    FUEL_ACCOUNT_NAME,
     vehicleAccountName,
 } from "@stuttgart/shared/constants/client-account";
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
@@ -54,7 +57,7 @@ const FULL = {
     toAccount: { select: { name: true } },
     settlementAccount: { select: { name: true } },
     trips: { orderBy: { tripNo: "asc" }, include: { cashMemo: { select: { billNo: true } } } },
-    fuel: { orderBy: { position: "asc" } },
+    fuel: { orderBy: { position: "asc" }, include: { fromAccount: { select: { name: true } } } },
     advances: { orderBy: { position: "asc" }, include: { fromAccount: { select: { name: true } } } },
     expenses: { orderBy: { position: "asc" }, include: { toAccount: { select: { name: true } } } },
 } satisfies Prisma.RunningChartInclude;
@@ -129,6 +132,8 @@ export class RunningChartsService {
         return this.prisma.$transaction(async (tx) => {
             const pettyCashAccountId = await this.pettyCashAccountId(tx, companyId, user);
             const vehicleExpensesAccountId = await this.vehicleExpensesAccountId(tx, companyId, user);
+            const fuelAccountId = await this.fuelAccountId(tx, companyId, user);
+            const fuelAccount = await tx.account.findUniqueOrThrow({ where: { id: fuelAccountId }, select: { name: true } });
             const vehicleAccountId = vehicleId
                 ? await this.vehicleAccountId(tx, companyId, await this.vehicle(tx, companyId, vehicleId))
                 : null;
@@ -137,6 +142,8 @@ export class RunningChartsService {
                 pettyCashAccountId,
                 vehicleAccountId,
                 vehicleExpensesAccountId,
+                fuelAccountId,
+                fuelAccountName: fuelAccount.name,
             };
         });
     }
@@ -236,6 +243,22 @@ export class RunningChartsService {
             await tx.runningChartAdvance.update({ where: { id: advance.id }, data: { transactionId: row.id } });
         }
 
+        const fuel = await tx.runningChartFuel.findMany({ where: { chartId }, orderBy: { position: "asc" } });
+        for (const f of fuel) {
+            if (!(Number(f.rupees) > 0)) continue;
+            const row = await post(tx, {
+                companyId,
+                date: f.date,
+                amount: Number(f.rupees),
+                description: `Running chart ${serial} – fuel ${Number(f.litres)} L (${refs.vehicleName})`,
+                creditAccountId: refs.fuelAccountId as string,
+                debitAccountId: f.fromAccountId,
+                vehicleId: input.vehicleId,
+                tags,
+            });
+            await tx.runningChartFuel.update({ where: { id: f.id }, data: { transactionId: row.id } });
+        }
+
         const expenses = await tx.runningChartExpense.findMany({ where: { chartId }, orderBy: { position: "asc" } });
         for (const expense of expenses) {
             if (!(Number(expense.amount) > 0)) continue;
@@ -271,6 +294,7 @@ export class RunningChartsService {
     }
 
     private async unpostEntries(tx: Tx, companyId: string, chart: FullChart) {
+        for (const f of chart.fuel) await unpost(tx, companyId, f.transactionId);
         for (const advance of chart.advances) await unpost(tx, companyId, advance.transactionId);
         for (const expense of chart.expenses) await unpost(tx, companyId, expense.transactionId);
         await unpost(tx, companyId, chart.settlementTransactionId);
@@ -307,7 +331,9 @@ export class RunningChartsService {
     }
 
     private async writeLines(tx: Tx, chartId: string, input: RunningChartParsed, refs: Refs) {
-        await tx.runningChartFuel.createMany({ data: input.fuel.map((f, position) => ({ chartId, position, ...f })) });
+        await tx.runningChartFuel.createMany({
+            data: input.fuel.map((f, position) => ({ chartId, position, ...f, fromAccountId: refs.fuelFrom[position] })),
+        });
         await tx.runningChartAdvance.createMany({
             data: input.advances.map((a, position) => ({
                 chartId,
@@ -340,6 +366,20 @@ export class RunningChartsService {
             }
             return from;
         });
+        // The Fuel account is only needed (and created) when some fuel has rupees.
+        const fuelAccountId = input.fuel.some((f) => (f.rupees ?? 0) > 0)
+            ? await this.fuelAccountId(tx, companyId, user)
+            : null;
+        const fuelFrom = input.fuel.map((f, i) => {
+            const from = f.fromAccountId ?? pettyCashAccountId;
+            if (from === vehicleAccountId) {
+                throw new BadRequestException(`Fuel row ${i + 1} can't be paid from the vehicle's own account.`);
+            }
+            if (fuelAccountId && from === fuelAccountId) {
+                throw new BadRequestException(`Fuel row ${i + 1} can't be paid from the Fuel account itself.`);
+            }
+            return from;
+        });
         const expensesDefault = input.expenses.some((e) => !e.toAccountId)
             ? await this.vehicleExpensesAccountId(tx, companyId, user)
             : null;
@@ -359,7 +399,7 @@ export class RunningChartsService {
         if (settlementAccountId === vehicleAccountId) {
             throw new BadRequestException("The balance can't be settled to the vehicle's own account.");
         }
-        const ids = new Set([...advanceFrom, ...expenseTo, ...(settlementAccountId ? [settlementAccountId] : [])]);
+        const ids = new Set([...fuelFrom, ...advanceFrom, ...expenseTo, ...(settlementAccountId ? [settlementAccountId] : [])]);
         const found = await tx.account.count({ where: { id: { in: [...ids] }, companyId, entityStatus: true } });
         if (found !== ids.size) throw new BadRequestException("An account on this chart doesn't exist.");
         return {
@@ -368,6 +408,8 @@ export class RunningChartsService {
             pettyCashAccountId,
             vehicleAccountId,
             settlementAccountId,
+            fuelAccountId,
+            fuelFrom,
             advanceFrom,
             expenseTo,
         };
@@ -413,6 +455,14 @@ export class RunningChartsService {
     private vehicleExpensesAccountId(tx: Tx, companyId: string, user: AuthUser) {
         return this.namedSystemAccountId(tx, companyId, user, {
             name: VEHICLE_EXPENSES_ACCOUNT_NAME,
+            typeName: VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME,
+            typeShortForm: VEHICLE_EXPENSES_ACCOUNT_TYPE_SHORT_FORM,
+        });
+    }
+
+    private fuelAccountId(tx: Tx, companyId: string, user: AuthUser) {
+        return this.namedSystemAccountId(tx, companyId, user, {
+            name: FUEL_ACCOUNT_NAME,
             typeName: VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME,
             typeShortForm: VEHICLE_EXPENSES_ACCOUNT_TYPE_SHORT_FORM,
         });
@@ -497,6 +547,10 @@ type Refs = {
     vehicleAccountId: string;
     /** Credited with a leftover or debited for a shortfall; null when the balance is zero. */
     settlementAccountId: string | null;
+    /** Where fuel is paid into; null when no fuel row has rupees. */
+    fuelAccountId: string | null;
+    /** Resolved from account of each fuel row, in input order. */
+    fuelFrom: string[];
     /** Resolved from account of each advance, in input order. */
     advanceFrom: string[];
     /** Resolved to account of each expense, in input order. */
@@ -559,6 +613,8 @@ function toDto(chart: FullChart): RunningChartDto {
             litres: Number(f.litres),
             rupees: n(f.rupees),
             meterReading: f.meterReading,
+            fromAccountId: f.fromAccountId,
+            fromAccountName: f.fromAccount.name,
         })),
         advances: chart.advances.map((a) => ({
             date: iso(a.date),

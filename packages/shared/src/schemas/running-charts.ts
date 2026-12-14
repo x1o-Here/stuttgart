@@ -37,6 +37,8 @@ export const runningChartFuelSchema = z.object({
   litres: positive,
   rupees: optional(nonNegative),
   meterReading: optional(meter),
+  /** Who paid; default Petty Cash (Main). The rupees always go to the Fuel account. */
+  fromAccountId: z.string().nullish().transform((v) => v || null),
 });
 
 export const runningChartAdvanceSchema = z.object({
@@ -113,6 +115,8 @@ export type RunningChartFuelDto = {
   litres: number;
   rupees: number | null;
   meterReading: number | null;
+  fromAccountId: string;
+  fromAccountName: string;
 };
 export type RunningChartAdvanceDto = {
   date: string;
@@ -192,4 +196,7 @@ export type RunningChartFormDefaultsDto = {
   vehicleAccountId: string | null;
   /** Where expenses go by default. */
   vehicleExpensesAccountId: string;
+  /** Where fuel is paid into. */
+  fuelAccountId: string;
+  fuelAccountName: string;
 };

@@ -87,6 +87,8 @@ type FuelRow = Dated & {
   litres: string;
   rupees: string;
   meterReading: string;
+  /** "" = the default (Petty Cash (Main)). The rupees go to the Fuel account. */
+  fromAccountId: string;
 };
 type AdvanceRow = Dated & {
   id: string;
@@ -134,6 +136,7 @@ const newFuel = (date: string): FuelRow => ({
   litres: "",
   rupees: "",
   meterReading: "",
+  fromAccountId: "",
 });
 /** Fuel is optional: a row left empty is ignored rather than rejected. */
 const isBlankFuel = (f: FuelRow) =>
@@ -229,6 +232,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           litres: str(f.litres),
           rupees: str(f.rupees),
           meterReading: str(f.meterReading),
+          fromAccountId: f.fromAccountId,
         }))
       : [newFuel(todayValue())],
   );
@@ -260,6 +264,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
     () => chart?.vehicleAccountId ?? "",
   );
   const [expensesAccountId, setExpensesAccountId] = useState("");
+  const [fuelAccount, setFuelAccount] = useState({ id: "", name: "Fuel" });
   const [expenses, setExpenses] = useState<ExpenseRow[]>(() => {
     const rows =
       chart?.expenses.map((e) => ({
@@ -298,6 +303,10 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         if (cancelled) return;
         setPettyCashId(defaults.pettyCashAccountId);
         setExpensesAccountId(defaults.vehicleExpensesAccountId);
+        setFuelAccount({
+          id: defaults.fuelAccountId,
+          name: defaults.fuelAccountName,
+        });
         setVehicleAccountId(defaults.vehicleAccountId ?? "");
         if (!isEditing) setNextSerial(defaults.nextSerialNo);
       })
@@ -462,6 +471,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           litres: Number(f.litres),
           rupees: opt(f.rupees),
           meterReading: opt(f.meterReading),
+          fromAccountId: f.fromAccountId || null,
         })),
       fuelLossLitres: opt(fuelLossLitres),
       fuelLossAmount: opt(fuelLossAmount),
@@ -537,6 +547,10 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
     (a) =>
       !isVehicleAccountTypeName(a.accountType) &&
       !isClientAccountTypeName(a.accountType),
+  );
+  /** Fuel can be paid from anything but a vehicle, client or the Fuel account itself. */
+  const fuelFromAccounts = expenseAccounts.filter(
+    (a) => a.id !== fuelAccount.id,
   );
   /** A saved row may point outside today's list; keep that account pickable. */
   const keeping = (list: typeof accounts, id: string) =>
@@ -849,6 +863,9 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                 <th className={TH}>Litres</th>
                 <th className={TH}>Rupees</th>
                 <th className={TH}>Meter reading</th>
+                <th className={`${TH} border-l`}>
+                  From account → {fuelAccount.name}
+                </th>
                 <th className="w-12 border-b pr-4 md:pr-6" />
               </tr>
             </thead>
@@ -856,7 +873,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
               {fuel.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="border-b px-4 py-4 text-muted-foreground md:px-6"
                   >
                     No fuel recorded.
@@ -898,6 +915,19 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         value={f.meterReading}
                         onChange={(e) => set({ meterReading: e.target.value })}
                       />
+                    </td>
+                    <td className={`${TD} border-l bg-surface-muted/50`}>
+                      <div className="w-56">
+                        <AccountPicker
+                          label="Fuel paid from"
+                          value={f.fromAccountId || pettyCashId}
+                          accounts={keeping(
+                            fuelFromAccounts,
+                            f.fromAccountId || pettyCashId,
+                          )}
+                          onChange={(fromAccountId) => set({ fromAccountId })}
+                        />
+                      </div>
                     </td>
                     <td className="py-2 pr-4 md:pr-6">
                       {removeButton(() => removeRow(setFuel, f.id))}
