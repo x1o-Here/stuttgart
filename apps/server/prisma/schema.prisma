@@ -259,6 +259,7 @@ model Account {
   runningChartsTo      RunningChart[]        @relation("RunningChartToAccount")
   runningChartsSettled RunningChart[]        @relation("RunningChartSettlementAccount")
   chartAdvancesFrom    RunningChartAdvance[] @relation("RunningChartAdvanceFromAccount")
+  chartFuelFrom        RunningChartFuel[]    @relation("RunningChartFuelFromAccount")
   chartExpensesFrom    RunningChartExpense[] @relation("RunningChartExpenseFromAccount")
   chartExpensesTo      RunningChartExpense[] @relation("RunningChartExpenseToAccount")
 
@@ -304,6 +305,7 @@ model Transaction {
   supplierInvoice        SupplierInvoice?
   runningChartAdvance    RunningChartAdvance?
   runningChartExpense    RunningChartExpense? @relation("RunningChartExpenseTransaction")
+  runningChartFuel       RunningChartFuel?    @relation("RunningChartFuelTransaction")
   runningChartSettlement RunningChart?
 
   @@index([companyId, date])
@@ -375,10 +377,6 @@ model Invoice {
   /// issued before invoices were posted, and for zero totals.
   transactionId     String?           @unique @map("transaction_id")
   transaction       Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
-  /// The cash memo this invoice bills (one invoice per memo). Cleared when
-  /// the invoice is deleted, so the memo goes back to draft.
-  cashMemoId        String?           @unique @map("cash_memo_id")
-  cashMemo          CashMemo?         @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
   date              DateTime          @db.Timestamptz(3)
   deliveryAddress   String            @default("") @map("delivery_address")
   deliveryDate      DateTime?         @map("delivery_date") @db.Timestamptz(3)
@@ -402,6 +400,8 @@ model Invoice {
   updatedBy         User?             @relation("InvoiceUpdatedBy", fields: [updatedById], references: [id])
   lineItems         InvoiceLineItem[]
   payments          InvoicePayment[]
+  /// The cash memos this invoice bills (none, one or many).
+  cashMemos         CashMemo[]
 
   @@unique([sequenceNo], where: raw("entity_status"))
   @@index([companyId, taxInvoiceNo])
@@ -694,15 +694,22 @@ model RunningChartTrip {
   @@map("running_chart_trips")
 }
 
+/// Fuel bought for the chart. One with rupees owns its ledger entry, from its
+/// fromAccount (default Petty Cash (Main)) to the Fuel account.
 model RunningChartFuel {
-  id           String       @id @default(cuid())
-  chartId      String       @map("chart_id")
-  chart        RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
-  position     Int
-  date         DateTime     @db.Timestamptz(3)
-  litres       Decimal      @db.Decimal(10, 2)
-  rupees       Decimal?     @db.Decimal(14, 2)
-  meterReading Int?         @map("meter_reading")
+  id            String       @id @default(cuid())
+  chartId       String       @map("chart_id")
+  chart         RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  position      Int
+  date          DateTime     @db.Timestamptz(3)
+  litres        Decimal      @db.Decimal(10, 2)
+  rupees        Decimal?     @db.Decimal(14, 2)
+  meterReading  Int?         @map("meter_reading")
+  fromAccountId String       @map("from_account_id")
+  fromAccount   Account      @relation("RunningChartFuelFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  /// Null when there are no rupees to post.
+  transactionId String?      @unique @map("transaction_id")
+  transaction   Transaction? @relation("RunningChartFuelTransaction", fields: [transactionId], references: [id], onDelete: SetNull)
 
   @@index([chartId, position])
   @@map("running_chart_fuel")
@@ -863,10 +870,14 @@ model CashMemo {
   updatedById  String?            @map("updated_by_id")
   updatedBy    User?              @relation("CashMemoUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   trips        RunningChartTrip[]
-  /// Set once the memo is billed ("invoiced"); null = "draft".
-  invoice      Invoice?
+  /// The invoice billing this memo ("invoiced"); null = "draft". An invoice
+  /// may bill any number of memos, a memo is on at most one invoice. Cleared
+  /// when the invoice is deleted, so the memo goes back to draft.
+  invoiceId    String?            @map("invoice_id")
+  invoice      Invoice?           @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@unique([companyId, billNo], where: raw("entity_status"))
   @@index([companyId, date])
+  @@index([invoiceId])
   @@map("cash_memos")
 }

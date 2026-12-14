@@ -185,12 +185,13 @@ export default function RunningChartPage() {
 
       <Section label="03 / Fuel">
         <Table
-          head={["Date", "Litres", "Rupees", "Meter reading"]}
+          head={["Date", "Litres", "Rupees", "Meter reading", "Paid from"]}
           rows={chart.fuel.map((f) => [
             formatDate(f.date),
             formatNumber(f.litres),
             blank(f.rupees, formatMoney),
             blank(f.meterReading, String),
+            f.fromAccountName,
           ])}
           numeric={[1, 2, 3]}
           empty="No fuel recorded."

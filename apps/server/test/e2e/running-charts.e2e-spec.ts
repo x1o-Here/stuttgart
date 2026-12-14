@@ -26,7 +26,8 @@ describe("running charts", () => {
             { date: "2026-11-01", company: "ACME", start: "Colombo", end: "Kandy", weightTons: 12.5, billNo: "B1", crnNo: "C1", startMeter: 1000, endMeter: 1120 },
             { date: "2026-11-02", company: "ACME", start: "Kandy", end: "Colombo", weightTons: 10, billNo: "B2", crnNo: "C2", startMeter: 1120, endMeter: 1240 },
         ],
-        fuel: [{ date: "2026-11-01", litres: 60, rupees: 21000, meterReading: 1000 }],
+        // No rupees here, so the base chart posts advances and expenses only; see the fuel tests.
+        fuel: [{ date: "2026-11-01", litres: 60, meterReading: 1000 }],
         fuelLossLitres: 2,
         fuelLossAmount: 700,
         advances: [
@@ -148,6 +149,51 @@ describe("running charts", () => {
         expect(await balance(db, SETTLE)).toBe(3000);
         expect(await bal(vehicleAccount())).toBe(0);
         expect(await brokenBalances(db)).toEqual([]);
+    });
+
+    it("posts each fuel row with rupees from its account to the Fuel account, outside the driver's balance", async () => {
+        const api = as(app, ids.general);
+        const fuel = [
+            { date: "2026-11-01", litres: 60, rupees: 21000, meterReading: 1000 },
+            { date: "2026-11-02", litres: 20, rupees: 7000, fromAccountId: ids.bank },
+            { date: "2026-11-02", litres: 5 }, // no rupees: recorded only
+        ];
+        const res = await api.post(base(), body({ fuel }));
+        expect(res.status).toBe(201);
+        expect(res.body.fuel.map((f: { fromAccountName: string }) => f.fromAccountName)).toEqual([
+            "Petty Cash (Main)",
+            "Bank",
+            "Petty Cash (Main)",
+        ]);
+        const fuelAccount = () => db.account.findFirstOrThrow({ where: { companyId: CO, name: "Fuel" } });
+        expect(await bal(fuelAccount())).toBe(28000);
+        expect(await bal(pettyCash())).toBe(-15000 - 21000);
+        expect(await balance(db, ids.bank)).toBe(1000 - 7000);
+        // Fuel doesn't touch the vehicle account or the driver's leftover.
+        expect(await bal(vehicleAccount())).toBe(0);
+        expect(await balance(db, SETTLE)).toBe(3000);
+        expect(await db.transaction.count({ where: { creditAccountId: (await fuelAccount()).id } })).toBe(2);
+
+        const defaults = (await api.get(`${base()}/form-defaults`)).body;
+        expect(defaults).toMatchObject({ fuelAccountId: (await fuelAccount()).id, fuelAccountName: "Fuel" });
+
+        // Re-saving re-posts without duplicates; deleting reverses fuel too.
+        expect((await api.patch(`${base()}/${res.body.id}`, body({ fuel }))).status).toBe(200);
+        expect(await bal(fuelAccount())).toBe(28000);
+        expect((await api.post(`${base()}/${res.body.id}/delete`)).status).toBe(201);
+        expect(await bal(fuelAccount())).toBe(0);
+        expect(await balance(db, ids.bank)).toBe(1000);
+        expect(await brokenBalances(db)).toEqual([]);
+    });
+
+    it("won't pay fuel from the vehicle's own account or the Fuel account", async () => {
+        const api = as(app, ids.general);
+        const { vehicleAccountId, fuelAccountId } = (await api.get(`${base()}/form-defaults?vehicleId=${ids.vehicle}`)).body;
+        for (const fromAccountId of [vehicleAccountId, fuelAccountId, ids.otherCoAccount]) {
+            const res = await api.post(base(), body({ fuel: [{ date: "2026-11-01", litres: 10, rupees: 3500, fromAccountId }] }));
+            expect(res.status).toBe(400);
+        }
+        expect(await db.runningChart.count()).toBe(0);
     });
 
     it("saves blank optional trip and fuel fields", async () => {

@@ -12,15 +12,9 @@ import CalendarPopover from "@/components/shared/calendar-popover";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
@@ -54,6 +48,8 @@ type DraftLine = {
   rate: string;
   amount: string;
   customValues: Record<string, string>;
+  /** Set on rows filled from a cash memo's trips, so unticking the memo removes them. */
+  memoId?: string;
 };
 
 type CreateInvoiceFormProps = {
@@ -108,7 +104,17 @@ function lineFromInvoice(
   };
 }
 
-const NO_MEMO = "__none";
+/** A row nothing has been typed into (the starting row of a new invoice). */
+function isBlankLine(line: DraftLine) {
+  return (
+    !line.memoId &&
+    !line.vehicleNo.trim() &&
+    !line.description.trim() &&
+    !line.rate.trim() &&
+    !line.amount.trim() &&
+    Object.values(line.customValues).every((value) => !value.trim())
+  );
+}
 
 function newLine(columns: TemplateColumn[]): DraftLine {
   return {
@@ -200,10 +206,13 @@ export default function CreateInvoiceForm({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // The cash memo this invoice bills (optional). Picking one fills the rows
-  // from its trips; editing rows afterwards never changes the memo.
-  const [cashMemoId, setCashMemoId] = useState(() => invoice?.cashMemoId ?? "");
-  const [memoLoading, setMemoLoading] = useState(false);
+  // The cash memos this invoice bills: none, one or many. Ticking a memo adds
+  // a row per trip; unticking it removes those rows. Editing rows afterwards
+  // never changes which memos are billed.
+  const [cashMemoIds, setCashMemoIds] = useState<string[]>(
+    () => invoice?.cashMemos.map((memo) => memo.id) ?? [],
+  );
+  const [memoLoading, setMemoLoading] = useState<string | null>(null);
   const { data: draftMemos = [] } = useCashMemos(activeCompany ?? "", {
     clientId: client.id,
     status: "draft",
@@ -213,43 +222,53 @@ export default function CreateInvoiceForm({
       id: m.id,
       label: `${formatSequence(m.billNo)} · ${m.vehicleName} · ${m.tripCount} ${m.tripCount === 1 ? "trip" : "trips"}`,
     }));
-    // An edited invoice keeps offering its own (already invoiced) memo.
-    if (invoice?.cashMemoId && invoice.cashMemoBillNo !== null) {
-      if (!options.some((o) => o.id === invoice.cashMemoId)) {
+    // An edited invoice keeps offering its own (already invoiced) memos.
+    for (const memo of invoice?.cashMemos ?? []) {
+      if (!options.some((o) => o.id === memo.id)) {
         options.unshift({
-          id: invoice.cashMemoId,
-          label: `${formatSequence(invoice.cashMemoBillNo)} · this invoice`,
+          id: memo.id,
+          label: `${formatSequence(memo.billNo)} · this invoice`,
         });
       }
     }
     return options;
   }, [draftMemos, invoice]);
 
-  async function pickCashMemo(id: string) {
-    if (id === NO_MEMO) {
-      setCashMemoId("");
+  async function toggleCashMemo(id: string, checked: boolean) {
+    if (!checked) {
+      setCashMemoIds((current) => current.filter((memoId) => memoId !== id));
+      setLines((current) => {
+        const kept = current.filter((line) => line.memoId !== id);
+        return kept.length > 0 ? kept : [newLine(template.columns)];
+      });
       return;
     }
     if (!activeCompany) return;
-    setCashMemoId(id);
     try {
-      setMemoLoading(true);
+      setMemoLoading(id);
       const memo = await fetchCashMemo(activeCompany, id);
-      // One row per trip: date, vehicle and route; everything else empty.
-      setLines(
-        memo.trips.map((trip) => ({
-          ...newLine(template.columns),
-          date: toDateInput(new Date(trip.date)),
-          vehicleNo: memo.vehicleName,
-          description: `${trip.start} → ${trip.end}`,
-          quantity: "",
-        })),
+      setCashMemoIds((current) =>
+        current.includes(id) ? current : [...current, id],
       );
+      // One row per trip: date, vehicle and route; everything else empty.
+      const memoLines = memo.trips.map((trip) => ({
+        ...newLine(template.columns),
+        date: toDateInput(new Date(trip.date)),
+        vehicleNo: memo.vehicleName,
+        description: `${trip.start} → ${trip.end}`,
+        quantity: "",
+        memoId: id,
+      }));
+      // Blank rows (nothing typed in) make way for the memo's trips.
+      setLines((current) => [
+        ...current.filter((line) => line.memoId !== id && !isBlankLine(line)),
+        ...memoLines,
+      ]);
     } catch (memoError) {
       console.error("Failed to load the cash memo", memoError);
       setError("Couldn't load the cash memo's trips.");
     } finally {
-      setMemoLoading(false);
+      setMemoLoading(null);
     }
   }
 
@@ -262,7 +281,7 @@ export default function CreateInvoiceForm({
       deliveryDate,
       placeOfSupply,
       additionalInfo,
-      cashMemoId,
+      cashMemoIds,
       lines,
     }),
   );
@@ -390,7 +409,7 @@ export default function CreateInvoiceForm({
       setError("");
       const savedId = await saveInvoice({
         activeCompany,
-        cashMemoId: cashMemoId || null,
+        cashMemoIds,
         additionalInfo,
         client,
         customColumns,
@@ -628,28 +647,42 @@ export default function CreateInvoiceForm({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Cash memo</Label>
-          <Select
-            value={cashMemoId || NO_MEMO}
-            onValueChange={(id) => void pickCashMemo(id)}
-            disabled={memoLoading}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="None" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_MEMO}>None</SelectItem>
-              {memoOptions.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  <span className="font-mono">{m.label}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>Cash memos</Label>
+          {memoOptions.length === 0 ? (
+            <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
+              No draft memos for this client.
+            </p>
+          ) : (
+            <div className="flex max-h-40 flex-col divide-y overflow-y-auto rounded-md border">
+              {memoOptions.map((m) => {
+                const inputId = `invoice-memo-${m.id}`;
+                return (
+                  <div key={m.id} className="flex items-center gap-2 px-3 py-2">
+                    <Checkbox
+                      id={inputId}
+                      checked={cashMemoIds.includes(m.id)}
+                      disabled={memoLoading !== null}
+                      onCheckedChange={(checked) =>
+                        void toggleCashMemo(m.id, checked === true)
+                      }
+                    />
+                    <Label
+                      htmlFor={inputId}
+                      className="font-mono text-sm font-normal"
+                    >
+                      {m.label}
+                    </Label>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
             {memoLoading
-              ? "Filling rows from the memo's trips…"
-              : "Draft memos of this client. Picking one replaces the rows below."}
+              ? "Adding rows from the memo's trips…"
+              : cashMemoIds.length === 0
+                ? "Optional. Tick any number of draft memos to add their trips as rows."
+                : `${cashMemoIds.length} ${cashMemoIds.length === 1 ? "memo" : "memos"} on this invoice.`}
           </p>
         </div>
         <div className="flex flex-col gap-2">

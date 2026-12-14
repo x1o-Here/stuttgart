@@ -181,7 +181,7 @@ describe("cash memos", () => {
     });
 
     describe("on invoices", () => {
-        const invoiceBody = (cashMemoId: string | null, no = "INV-0001") => ({
+        const invoiceBody = (cashMemoIds: string[], no = "INV-0001") => ({
             taxInvoiceNo: no,
             date: "2026-11-06",
             delivery: { date: "2026-11-06", address: "", reference: "" },
@@ -191,7 +191,7 @@ describe("cash memos", () => {
             totalAmount: 100,
             vatAmount: 18,
             totalIncludingVat: 118,
-            cashMemoId,
+            cashMemoIds,
         });
         const invoices = () => `/companies/${CO}/clients/${clientId}/invoices`;
 
@@ -201,22 +201,46 @@ describe("cash memos", () => {
             const draft = await api.get(`${memos}?clientId=${clientId}&status=draft`);
             expect(draft.body.map((m: { id: string }) => m.id)).toEqual([memoId]);
 
-            const inv = await api.post(invoices(), invoiceBody(memoId));
+            const inv = await api.post(invoices(), invoiceBody([memoId]));
             expect(inv.status).toBe(201);
             const billed = (await api.get(`${memos}/${memoId}`)).body;
             expect(billed).toMatchObject({ status: "invoiced", invoice: { id: inv.body.id, taxInvoiceNo: "INV-0001" } });
             expect((await api.get(`${memos}?clientId=${clientId}&status=draft`)).body).toEqual([]);
 
             // One invoice per memo; the memo is locked while invoiced.
-            expect((await api.post(invoices(), invoiceBody(memoId, "INV-0002"))).status).toBe(409);
+            expect((await api.post(invoices(), invoiceBody([memoId], "INV-0002"))).status).toBe(409);
             expect((await api.patch(`${memos}/${memoId}`, memo())).status).toBe(400);
             expect((await api.post(`${memos}/${memoId}/delete`)).status).toBe(400);
             // Editing the invoice keeps its own memo.
-            expect((await api.put(`${invoices()}/${inv.body.id}`, invoiceBody(memoId))).status).toBe(200);
+            expect((await api.put(`${invoices()}/${inv.body.id}`, invoiceBody([memoId]))).status).toBe(200);
 
             expect((await api.delete(`${invoices()}/${inv.body.id}`)).status).toBe(200);
             expect((await api.get(`${memos}/${memoId}`)).body).toMatchObject({ status: "draft", invoice: null });
             expect((await api.post(`${memos}/${memoId}/delete`)).status).toBe(201);
+        });
+
+        it("bills several memos on one invoice, and drops a memo back to draft on edit", async () => {
+            const api = as(app, ids.general);
+            const first = (await api.post(memos, memo())).body.id;
+            const second = (await api.post(memos, memo({ billNo: 2, tripIds: [tripIds[1]] }))).body.id;
+
+            const inv = await api.post(invoices(), invoiceBody([first, second]));
+            expect(inv.status).toBe(201);
+            for (const id of [first, second]) {
+                expect((await api.get(`${memos}/${id}`)).body).toMatchObject({ status: "invoiced", invoice: { id: inv.body.id } });
+            }
+            const read = await api.get(`/companies/${CO}/docs/clients/${clientId}/invoices/${inv.body.id}`);
+            expect(read.body.doc.data.cashMemos).toEqual([
+                { id: first, billNo: 1 },
+                { id: second, billNo: 2 },
+            ]);
+
+            expect((await api.put(`${invoices()}/${inv.body.id}`, invoiceBody([second]))).status).toBe(200);
+            expect((await api.get(`${memos}/${first}`)).body).toMatchObject({ status: "draft", invoice: null });
+            expect((await api.get(`${memos}/${second}`)).body).toMatchObject({ status: "invoiced" });
+
+            expect((await api.delete(`${invoices()}/${inv.body.id}`)).status).toBe(200);
+            expect((await api.get(`${memos}/${second}`)).body).toMatchObject({ status: "draft", invoice: null });
         });
 
         it("only takes a memo of the same client", async () => {
@@ -225,7 +249,7 @@ describe("cash memos", () => {
             const other = (await api.post(`/companies/${CO}/clients`, { name: "Client Two", address: "Kandy", vatNo: "V1", contactNo: "077" }))
                 .body.id;
             const res = await api.post(`/companies/${CO}/clients/${other}/invoices`, {
-                ...invoiceBody(memoId),
+                ...invoiceBody([memoId]),
                 client: { id: other, name: "Client Two" },
             });
             expect(res.status).toBe(400);
@@ -233,7 +257,7 @@ describe("cash memos", () => {
         });
 
         it("still allows invoices without a memo", async () => {
-            expect((await as(app, ids.general).post(invoices(), invoiceBody(null))).status).toBe(201);
+            expect((await as(app, ids.general).post(invoices(), invoiceBody([]))).status).toBe(201);
         });
     });
 });

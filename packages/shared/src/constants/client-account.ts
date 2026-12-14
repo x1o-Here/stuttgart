@@ -125,6 +125,9 @@ export const VEHICLE_EXPENSES_ACCOUNT_TYPE_NAME = "Vehicle Expenses";
 export const VEHICLE_EXPENSES_ACCOUNT_TYPE_SHORT_FORM = "VE";
 export const VEHICLE_EXPENSES_ACCOUNT_NAME = "Vehicle Expenses";
 
+/** Account that running-chart fuel is paid into (under the Vehicle Expenses type). */
+export const FUEL_ACCOUNT_NAME = "Fuel";
+
 /** The system employee role; employees with it can drive or assist on running charts. */
 export const DRIVER_ROLE_NAME = "Driver";
 

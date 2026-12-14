@@ -58,7 +58,7 @@ export class SalesService {
     createInvoice(companyId: string, user: AuthUser, clientId: string, input: InvoiceBody) {
         return this.withSequenceCheck(input, async (tx) => {
             const client = await this.client(tx, companyId, clientId);
-            await this.checkCashMemo(tx, companyId, clientId, input.cashMemoId);
+            await this.checkCashMemos(tx, companyId, clientId, input.cashMemoIds);
             const total = await this.checkTotals(tx, companyId, input);
             const invoice = await tx.invoice.create({
                 data: {
@@ -71,6 +71,7 @@ export class SalesService {
                 },
             });
             await this.replaceLines(tx, invoice.id, input);
+            await this.linkCashMemos(tx, invoice.id, input.cashMemoIds);
             const transactionId = await this.postEntry(tx, invoice, client.name);
             if (transactionId) await tx.invoice.update({ where: { id: invoice.id }, data: { transactionId } });
             await audit(tx, {
@@ -89,7 +90,7 @@ export class SalesService {
         return this.withSequenceCheck(input, async (tx) => {
             const client = await this.client(tx, companyId, clientId);
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
-            await this.checkCashMemo(tx, companyId, clientId, input.cashMemoId, invoiceId);
+            await this.checkCashMemos(tx, companyId, clientId, input.cashMemoIds, invoiceId);
             const total = await this.checkTotals(tx, companyId, input);
             const paid = await this.paidOn(tx, invoiceId);
             if (total < paid) {
@@ -108,6 +109,7 @@ export class SalesService {
                 },
             });
             await this.replaceLines(tx, invoiceId, input);
+            await this.linkCashMemos(tx, invoiceId, input.cashMemoIds);
             if (invoice.transactionId) {
                 const transactionId = await this.postEntry(tx, updated, client.name);
                 await tx.invoice.update({ where: { id: invoiceId }, data: { transactionId } });
@@ -206,15 +208,15 @@ export class SalesService {
             await unpost(tx, companyId, invoice.transactionId);
             await tx.invoice.update({
                 where: { id: invoiceId },
-                // Clearing the cash memo puts it back to draft.
                 data: {
                     entityStatus: false,
                     status: "cancelled",
                     transactionId: null,
-                    cashMemoId: null,
                     updatedById: user.uid,
                 },
             });
+            // Unlinking the cash memos puts them back to draft.
+            await this.linkCashMemos(tx, invoiceId, []);
             await audit(tx, {
                 userId: user.uid,
                 companyId,
@@ -413,34 +415,46 @@ export class SalesService {
             totalAmount: money(input.totalAmount),
             vatAmount: money(input.vatAmount),
             totalIncludingVat: money(input.totalIncludingVat),
-            cashMemoId: input.cashMemoId,
         };
     }
 
     /**
-     * An invoice may bill one cash memo: a live memo of the same client that
-     * no other invoice bills yet (editing an invoice may keep its own memo).
+     * An invoice may bill any number of cash memos: live memos of the same
+     * client that no other invoice bills yet (editing an invoice may keep its own).
      */
-    private async checkCashMemo(
+    private async checkCashMemos(
         tx: Tx,
         companyId: string,
         clientId: string,
-        cashMemoId: string | null,
+        cashMemoIds: string[],
         invoiceId?: string,
     ) {
-        if (!cashMemoId) return;
-        const memo = await tx.cashMemo.findFirst({
-            where: { id: cashMemoId, companyId, entityStatus: true },
+        if (cashMemoIds.length === 0) return;
+        const memos = await tx.cashMemo.findMany({
+            where: { id: { in: cashMemoIds }, companyId, entityStatus: true },
             include: { invoice: { select: { id: true, taxInvoiceNo: true } } },
         });
-        if (!memo) throw new BadRequestException("Cash memo not found.");
-        if (memo.clientId !== clientId) {
-            throw new BadRequestException("That cash memo is for another customer.");
+        if (memos.length !== cashMemoIds.length) throw new BadRequestException("Cash memo not found.");
+        for (const memo of memos) {
+            if (memo.clientId !== clientId) {
+                throw new BadRequestException(`Cash memo ${formatSequence(memo.billNo)} is for another customer.`);
+            }
+            if (memo.invoice && memo.invoice.id !== invoiceId) {
+                throw new ConflictException(
+                    `Cash memo ${formatSequence(memo.billNo)} is already on invoice ${memo.invoice.taxInvoiceNo}.`,
+                );
+            }
         }
-        if (memo.invoice && memo.invoice.id !== invoiceId) {
-            throw new ConflictException(
-                `Cash memo ${formatSequence(memo.billNo)} is already on invoice ${memo.invoice.taxInvoiceNo}.`,
-            );
+    }
+
+    /** Makes `cashMemoIds` exactly the memos this invoice bills; memos dropped go back to draft. */
+    private async linkCashMemos(tx: Tx, invoiceId: string, cashMemoIds: string[]) {
+        await tx.cashMemo.updateMany({
+            where: { invoiceId, id: { notIn: cashMemoIds } },
+            data: { invoiceId: null },
+        });
+        if (cashMemoIds.length > 0) {
+            await tx.cashMemo.updateMany({ where: { id: { in: cashMemoIds } }, data: { invoiceId } });
         }
     }
 
