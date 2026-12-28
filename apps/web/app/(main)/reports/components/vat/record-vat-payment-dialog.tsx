@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Landmark } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
@@ -19,7 +19,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
-import { isCashAccountTypeName } from "@/lib/constants/client-account";
 import { roundMoney } from "@/lib/invoices/money";
 import { recordVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import type { VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -41,12 +40,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Pay from our own accounts (cash, bank…), not client/supplier accounts.
-  const payingAccounts = useMemo(
-    () => accounts.filter((a) => isCashAccountTypeName(a.accountType)),
-    [accounts],
-  );
-  const account = payingAccounts.find((a) => a.id === accountId);
+  const account = accounts.find((a) => a.id === accountId);
   const amountValue = roundMoney(Number(amount));
 
   async function handleSave() {
@@ -162,7 +156,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
               <AccountSelect
                 value={accountId}
                 onValueChange={setAccountId}
-                accounts={payingAccounts}
+                accounts={accounts}
                 disabled={accountsLoading}
                 placeholder={
                   accountsLoading ? "Loading accounts…" : "Select account"

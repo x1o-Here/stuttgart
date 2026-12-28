@@ -39,6 +39,9 @@ import {
 } from "../invoice-model";
 import { VehiclePicker } from "./vehicle-picker";
 
+/** For lines with no vehicle ("-") or several ("Mix"). */
+const VEHICLE_DEFAULT_OPTIONS = ["-", "Mix"] as const;
+
 type DraftLine = {
   id: string;
   date: string;
@@ -448,6 +451,7 @@ export default function CreateInvoiceForm({
         <VehiclePicker
           value={value}
           vehicles={vehicles}
+          defaultOptions={VEHICLE_DEFAULT_OPTIONS}
           onChange={(next) => updateCustomValue(line.id, column.key, next)}
         />
       );
@@ -507,6 +511,7 @@ export default function CreateInvoiceForm({
           <VehiclePicker
             value={line.vehicleNo}
             vehicles={vehicles}
+            defaultOptions={VEHICLE_DEFAULT_OPTIONS}
             onChange={(vehicleNo) => updateLine(line.id, { vehicleNo })}
           />
         );

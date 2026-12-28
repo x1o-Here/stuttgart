@@ -21,10 +21,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
-import {
-  isCashAccountTypeName,
-  isSupplierAccountTypeName,
-} from "@/lib/constants/client-account";
+import { isSupplierAccountTypeName } from "@/lib/constants/client-account";
 import { roundMoney } from "@/lib/invoices/money";
 import {
   SupplierInvoiceError,
@@ -80,16 +77,10 @@ export function SupplierPaymentDialog({
       ),
     [accounts, supplier],
   );
-  // Pay from our own accounts (cash, bank…), not client/supplier accounts.
+  // Any account can pay, except the supplier's own (the "to" side).
   const fromAccounts = useMemo(
-    () =>
-      accounts.filter(
-        (account) =>
-          isCashAccountTypeName(account.accountType) ||
-          // An older payment may come from another account; keep it pickable.
-          account.id === payment?.debitingAccountId,
-      ),
-    [accounts, payment?.debitingAccountId],
+    () => accounts.filter((account) => account.id !== supplierAccount?.id),
+    [accounts, supplierAccount?.id],
   );
 
   const available = roundMoney(
