@@ -27,7 +27,11 @@ type VehiclePickerProps = {
   onChange: (name: string) => void;
   vehicles: { id: string; name: string; description?: string }[];
   placeholder?: string;
+  /** Fixed choices listed above the vehicles, for lines without a single vehicle. */
+  defaultOptions?: readonly string[];
 };
+
+const NO_OPTIONS: readonly string[] = [];
 
 /**
  * Type-to-search vehicle number. When nothing matches, says so and offers
@@ -38,6 +42,7 @@ export function VehiclePicker({
   onChange,
   vehicles,
   placeholder = "Vehicle",
+  defaultOptions = NO_OPTIONS,
 }: VehiclePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -54,6 +59,9 @@ export function VehiclePicker({
   }, [query, vehicles]);
 
   const typed = query.trim();
+  const fixedMatches = defaultOptions.filter((option) =>
+    option.toLowerCase().includes(typed.toLowerCase()),
+  );
 
   function select(name: string) {
     onChange(name);
@@ -98,6 +106,21 @@ export function VehiclePicker({
               className="font-mono"
             />
             <CommandList className="max-h-60">
+              {fixedMatches.map((option) => (
+                <CommandItem
+                  key={option}
+                  value={`default:${option}`}
+                  onSelect={() => select(option)}
+                >
+                  <Check
+                    className={cn(
+                      "size-4",
+                      option === value ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  <span className="font-mono">{option}</span>
+                </CommandItem>
+              ))}
               {matches.map((vehicle) => (
                 <CommandItem
                   key={vehicle.id}
@@ -121,7 +144,7 @@ export function VehiclePicker({
                 </CommandItem>
               ))}
             </CommandList>
-            {matches.length === 0 ? (
+            {matches.length === 0 && !(typed && fixedMatches.length > 0) ? (
               <div className="flex flex-col gap-2 p-3 text-sm">
                 <p className="text-muted-foreground">
                   {typed ? (
