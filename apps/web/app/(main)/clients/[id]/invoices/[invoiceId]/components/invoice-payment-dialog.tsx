@@ -22,10 +22,7 @@ import type { Account } from "@/hooks/use-accounts";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
-import {
-  isCashAccountTypeName,
-  isClientAccountTypeName,
-} from "@/lib/constants/client-account";
+import { isClientAccountTypeName } from "@/lib/constants/client-account";
 import { saveInvoicePayment } from "@/lib/data/ledger";
 import {
   type ClientInvoiceDocument,
@@ -116,16 +113,10 @@ export default function InvoicePaymentDialog({
     () => findClientAccount(activeAccounts, clientId, invoice.client.name),
     [activeAccounts, clientId, invoice.client.name],
   );
-  // Receive into our own accounts (cash, bank…), not client/supplier/system accounts.
+  // Any account can receive the payment, except the client's own (the "from" side).
   const toAccounts = useMemo(
-    () =>
-      activeAccounts.filter(
-        (account) =>
-          isCashAccountTypeName(account.accountType) ||
-          // An older payment may sit in another account; keep it pickable.
-          account.id === payment?.creditingAccountId,
-      ),
-    [activeAccounts, payment?.creditingAccountId],
+    () => activeAccounts.filter((account) => account.id !== clientAccount?.id),
+    [activeAccounts, clientAccount?.id],
   );
 
   useEffect(() => {

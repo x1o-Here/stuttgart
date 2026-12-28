@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  isCashAccountTypeName,
-  isClientAccountTypeName,
-  isDriverRole,
-  isVehicleAccountTypeName,
-} from "@stuttgart/shared/constants/client-account";
+import { isDriverRole } from "@stuttgart/shared/constants/client-account";
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import {
   computeChartTotals,
@@ -537,26 +532,10 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
       : "/";
   const vehicleAccountName =
     accountName(vehicleAccountId) || "the vehicle account";
+  /** Every picker offers all accounts but the vehicle's own, the other side of each entry. */
   const otherAccounts = accounts.filter((a) => a.id !== vehicleAccountId);
-  /** Advances come from, and the balance settles against, cash only. */
-  const cashAccounts = otherAccounts.filter((a) =>
-    isCashAccountTypeName(a.accountType),
-  );
-  /** Expenses can go anywhere but a vehicle or client account. */
-  const expenseAccounts = otherAccounts.filter(
-    (a) =>
-      !isVehicleAccountTypeName(a.accountType) &&
-      !isClientAccountTypeName(a.accountType),
-  );
-  /** Fuel can be paid from anything but a vehicle, client or the Fuel account itself. */
-  const fuelFromAccounts = expenseAccounts.filter(
-    (a) => a.id !== fuelAccount.id,
-  );
-  /** A saved row may point outside today's list; keep that account pickable. */
-  const keeping = (list: typeof accounts, id: string) =>
-    !id || list.some((a) => a.id === id)
-      ? list
-      : [...list, ...otherAccounts.filter((a) => a.id === id)];
+  /** Fuel is paid into the Fuel account, so it can't be paid from it too. */
+  const fuelFromAccounts = otherAccounts.filter((a) => a.id !== fuelAccount.id);
   const returned = totals.balance > 0;
   const driverName =
     employees.find((e) => e.id === driverId)?.name ?? "The driver";
@@ -921,10 +900,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         <AccountPicker
                           label="Fuel paid from"
                           value={f.fromAccountId || pettyCashId}
-                          accounts={keeping(
-                            fuelFromAccounts,
-                            f.fromAccountId || pettyCashId,
-                          )}
+                          accounts={fuelFromAccounts}
                           onChange={(fromAccountId) => set({ fromAccountId })}
                         />
                       </div>
@@ -1044,10 +1020,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         <AccountPicker
                           label="From account"
                           value={a.fromAccountId || pettyCashId}
-                          accounts={keeping(
-                            cashAccounts,
-                            a.fromAccountId || pettyCashId,
-                          )}
+                          accounts={otherAccounts}
                           onChange={(fromAccountId) => set({ fromAccountId })}
                         />
                       </div>
@@ -1111,10 +1084,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                         <AccountPicker
                           label="To account"
                           value={e.toAccountId || expensesAccountId}
-                          accounts={keeping(
-                            expenseAccounts,
-                            e.toAccountId || expensesAccountId,
-                          )}
+                          accounts={otherAccounts}
                           onChange={(toAccountId) => set({ toAccountId })}
                         />
                       </div>
@@ -1222,7 +1192,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           <AccountPicker
             label={returned ? "Return to account" : "Pay from account"}
             value={settlementAccountId}
-            accounts={cashAccounts}
+            accounts={otherAccounts}
             onChange={setSettlementAccountId}
           />
           {settleError ? (
