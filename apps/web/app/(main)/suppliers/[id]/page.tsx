@@ -280,7 +280,7 @@ export default function SupplierDetailPage() {
             <Button asChild>
               <Link href={`/suppliers/${supplier.id}/invoices/new`}>
                 <FilePlus2 />
-                New invoice
+                New supplier invoice
               </Link>
             </Button>
           </>

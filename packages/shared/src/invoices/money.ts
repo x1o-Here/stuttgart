@@ -32,23 +32,31 @@ export function splitVatInclusive(
   return { billAmount, vatAmount: roundMoney(total - billAmount), total };
 }
 
-/** Tax invoice numbers: exactly 15 of A–Z, 0–9, "-" or "/". */
+/**
+ * A supplier's tax invoice number is recorded as printed. Most have 15
+ * characters, so any other length gets a warning but can still be saved.
+ */
 export const TAX_INVOICE_NO_LENGTH = 15;
-export const TAX_INVOICE_NO_PATTERN = /^[A-Z0-9/-]{15}$/;
+export const TAX_INVOICE_NO_MAX_LENGTH = 50;
 
+/** Capital letters and single spaces, so the same number is never saved twice. */
 export function normalizeTaxInvoiceNo(value: string) {
-  return value.trim().toUpperCase();
+  return value.trim().replace(/\s+/g, " ").toUpperCase();
 }
 
 /** Returns an error message, or null when the number is valid. */
 export function validateTaxInvoiceNo(value: string): string | null {
   const normalized = normalizeTaxInvoiceNo(value);
   if (!normalized) return "Tax invoice no is required.";
-  if (/[^A-Z0-9/-]/.test(normalized)) {
-    return "Use only letters, digits, - or /.";
-  }
-  if (normalized.length !== TAX_INVOICE_NO_LENGTH) {
-    return `Must be exactly ${TAX_INVOICE_NO_LENGTH} characters (now ${normalized.length}).`;
+  if (normalized.length > TAX_INVOICE_NO_MAX_LENGTH) {
+    return `Use ${TAX_INVOICE_NO_MAX_LENGTH} characters or fewer.`;
   }
   return null;
+}
+
+/** Something to check before saving, or null. Never stops the save. */
+export function taxInvoiceNoWarning(value: string): string | null {
+  const { length } = normalizeTaxInvoiceNo(value);
+  if (!length || length === TAX_INVOICE_NO_LENGTH) return null;
+  return `Tax invoice numbers usually have ${TAX_INVOICE_NO_LENGTH} characters; this has ${length}. If it matches the paper, you can save it.`;
 }

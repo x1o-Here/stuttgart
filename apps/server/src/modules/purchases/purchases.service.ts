@@ -150,7 +150,7 @@ export class PurchasesService {
                 userId: user.uid,
                 companyId,
                 action: "create",
-                description: `Supplier invoice ${taxNo} submitted for ${supplier.name}`,
+                description: `Supplier invoice ${taxNo} recorded for ${supplier.name}`,
                 entityId: invoice.id,
             });
             return { id: invoice.id };

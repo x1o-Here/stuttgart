@@ -234,7 +234,7 @@ export function SupplierPaymentDialog({
           title={justAdded ? "this invoice?" : "payment."}
           description={
             justAdded
-              ? `Invoice created. Enter what you paid now: the full LKR ${money(invoice.outstandingAmount)}, or less to pay part of it.`
+              ? `Invoice saved. Enter what you paid now: the full LKR ${money(invoice.outstandingAmount)}, or less to pay part of it.`
               : `Outstanding on this invoice: LKR ${money(invoice.outstandingAmount)}.`
           }
         />

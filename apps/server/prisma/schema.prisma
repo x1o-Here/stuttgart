@@ -530,7 +530,7 @@ model SupplierInvoice {
   company           Company               @relation(fields: [companyId], references: [id])
   supplierId        String                @map("supplier_id")
   supplier          Supplier              @relation(fields: [supplierId], references: [id])
-  /// Normalized (trimmed, upper-case), exactly 15 characters.
+  /// As printed by the supplier, normalized (single spaces, upper-case).
   taxInvoiceNo      String                @map("tax_invoice_no")
   /// Ledger entry: debit the supplier's account, credit Purchases. Null for
   /// invoices recorded before invoices were posted, and for zero totals.

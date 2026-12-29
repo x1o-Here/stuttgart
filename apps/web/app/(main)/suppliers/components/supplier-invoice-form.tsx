@@ -22,7 +22,8 @@ import {
   normalizeTaxInvoiceNo,
   roundMoney,
   splitVatInclusive,
-  TAX_INVOICE_NO_LENGTH,
+  TAX_INVOICE_NO_MAX_LENGTH,
+  taxInvoiceNoWarning,
   VAT_RATE,
   validateTaxInvoiceNo,
 } from "@/lib/invoices/money";
@@ -57,7 +58,7 @@ const newLine = (): LineDraft => ({
   quantity: "1",
 });
 
-/** Full-page form to submit or edit a supplier's tax invoice. */
+/** Full-page form to record or edit a supplier's tax invoice. */
 export function SupplierInvoiceForm({
   supplier,
   invoice,
@@ -107,6 +108,8 @@ export function SupplierInvoiceForm({
   );
   const normalizedTaxNo = normalizeTaxInvoiceNo(taxNo);
   const taxError = validateTaxInvoiceNo(taxNo);
+  // The length only matters on tax invoices, so only when VAT applies.
+  const taxWarning = vatRegistered ? taxInvoiceNoWarning(taxNo) : null;
   const backHref = isEditing
     ? `/suppliers/${supplier.id}/invoices/${invoice.id}`
     : `/suppliers/${supplier.id}`;
@@ -181,7 +184,7 @@ export function SupplierInvoiceForm({
         );
         // ?pay=1: the invoice page asks for a payment straight away.
         leavePage(router, `/suppliers/${supplier.id}/invoices/${id}?pay=1`);
-        notifySuccess(`Invoice created · ${normalizedTaxNo}`);
+        notifySuccess(`Supplier invoice saved · ${normalizedTaxNo}`);
       }
     } catch (err) {
       console.error("Failed to save supplier invoice", err);
@@ -214,7 +217,7 @@ export function SupplierInvoiceForm({
         }}
         eyebrow={`${supplier.name} · Purchase invoice`}
         lead={isEditing ? "Edit" : "New"}
-        title="tax invoice."
+        title="supplier invoice."
         description={
           isEditing && paid > 0
             ? `LKR ${money(paid)} already paid. The total can’t go below it.`
@@ -230,32 +233,18 @@ export function SupplierInvoiceForm({
           data-problem={problem("taxNo") ? "" : undefined}
           className="flex flex-col gap-2"
         >
-          <div className="flex items-baseline justify-between gap-2">
-            <Label htmlFor="tax-invoice-no">Tax invoice no</Label>
-            <span
-              className={cn(
-                "font-mono text-xs tabular-nums",
-                normalizedTaxNo.length === TAX_INVOICE_NO_LENGTH
-                  ? "text-success"
-                  : "text-muted-foreground",
-              )}
-            >
-              {normalizedTaxNo.length} / {TAX_INVOICE_NO_LENGTH}
-            </span>
-          </div>
+          <Label htmlFor="tax-invoice-no">Tax invoice no</Label>
           <Input
             id="tax-invoice-no"
             value={taxNo}
-            maxLength={TAX_INVOICE_NO_LENGTH}
+            maxLength={TAX_INVOICE_NO_MAX_LENGTH}
             autoComplete="off"
             spellCheck={false}
             placeholder="e.g. INV/2026-000123"
             aria-invalid={taxTouched && !!taxError}
             aria-describedby="tax-invoice-no-help"
             className="font-mono uppercase"
-            onChange={(event) =>
-              setTaxNo(event.target.value.toUpperCase().replace(/\s/g, ""))
-            }
+            onChange={(event) => setTaxNo(event.target.value)}
             onBlur={() => setTaxTouched(true)}
           />
           <p
@@ -264,12 +253,16 @@ export function SupplierInvoiceForm({
               "text-xs",
               taxTouched && taxError
                 ? "text-destructive"
-                : "text-muted-foreground",
+                : taxTouched && taxWarning
+                  ? "text-warning"
+                  : "text-muted-foreground",
             )}
           >
             {taxTouched && taxError
               ? taxError
-              : "Exactly 15 characters: letters, digits, - or /. Must be unique across all suppliers."}
+              : taxTouched && taxWarning
+                ? taxWarning
+                : "Enter it as printed. The same number can’t be used twice, even for another supplier."}
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -449,13 +442,7 @@ export function SupplierInvoiceForm({
             disabled={saving}
             onClick={() => void handleSubmit()}
           >
-            {saving
-              ? isEditing
-                ? "Saving…"
-                : "Submitting…"
-              : isEditing
-                ? "Save changes"
-                : "Create invoice"}
+            {saving ? "Saving…" : isEditing ? "Save changes" : "Save invoice"}
           </Button>
         </div>
       </div>

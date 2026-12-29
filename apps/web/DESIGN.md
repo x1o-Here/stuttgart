@@ -106,7 +106,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 - From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); Documents (the menu item for journey records, invoices and cash memos, at `/finances`); company, never "workspace"; TIN; Phone; Opening balance; Fitted (parts).
 - Journey record for the whole thing, Running chart for the sheet, Trip for one row.
 - Invoices: Unpaid, Partly paid, Paid. There is no due date, so nothing is ever "Overdue". VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
-- "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment or an edit.
+- "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment, a supplier invoice or an edit.
 
 **Dates**: always `formatDate` ("29 Dec 2026") or `formatDateTime` from `lib/helpers/format-date.ts`, never `toLocaleDateString`. Searches over dates use `dateSearchText`.
 
@@ -173,7 +173,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 **VAT-inclusive amounts** (`lib/invoices/money.ts`)
 - When someone enters a total *including* VAT, show the split live beneath it: **Bill amount** and **VAT (18%)** in a two-cell `surface-muted` grid.
 - Use `splitVatInclusive(total)`, where VAT = total − bill, so the parts always add back to the total.
-- Tax invoice numbers use `validateTaxInvoiceNo`: exactly 15 characters, A–Z, 0–9, `-` or `/`, stored upper-case. Show a live `n / 15` counter next to the label that turns `text-success` at 15.
+- A supplier's tax invoice number is recorded as printed: any characters, up to 50 (`validateTaxInvoiceNo`), stored upper-case with single spaces. When it isn't 15 long, `taxInvoiceNoWarning` shows a `text-warning` note under the box; it never stops the save.
 
 **VAT tab** (Reports → VAT, `app/(main)/reports/components/vat`)
 - Quarters follow the Sri Lankan tax year: 1 April start, Q1 Apr–Jun (`lib/vat/quarters.ts`).

@@ -108,7 +108,8 @@ export const supplierInputSchema = z.object({
   address: z.string().trim().min(1, "Address is required"),
   /** Supplier type *name*. */
   supplierType: z.string().min(1, "Supplier type is required"),
-  contactNo: z.string().trim().min(1, "Phone is required"),
+  /** Optional; every other field is required. */
+  contactNo: z.string().trim(),
 });
 export type SupplierInput = z.infer<typeof supplierInputSchema>;
 

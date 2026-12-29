@@ -188,7 +188,7 @@ export async function createSupplierInvoice(
       companyId,
       userId,
       "create",
-      `Supplier invoice ${taxNo} submitted for ${supplier.name}`,
+      `Supplier invoice ${taxNo} recorded for ${supplier.name}`,
     );
   });
   return ref.id;

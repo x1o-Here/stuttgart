@@ -4,7 +4,7 @@ Where the app is confusing, gets in the way, or leaves people guessing: wording,
 
 - **Date:** 29 December 2026, on `core/revamp-ux` at `1021d3d`
 - **Method:** a review of the labels, fields, checks and messages in the code, plus the main screens viewed with sample data. No users were interviewed, so severity is a judgement. Confirm the top items with the people who enter data every day.
-- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12 and I14 to I17 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
+- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12, I14 to I17, S1, S3 and S5 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
 
 **Severity**
 
@@ -26,7 +26,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | 4 | "Receipts Account" is where the money leaves from. It reads the wrong way round. | [T1](#4-recording-transactions) |
 | 5 | A running chart can't be saved until you delete an empty advance row and type 0 for Bata. | [R1, R2](#8-running-charts-trips) |
 | 6 | A user's role or companies can't be changed after the invite. | [U1](#11-users-employees-and-sign-in) |
-| 7 | Supplier invoice numbers must be exactly 15 characters, but the page says to copy the number as printed. | [S1](#7-suppliers-and-supplier-invoices) |
+| 7 | **Fixed.** Supplier invoice numbers must be exactly 15 characters, but the page says to copy the number as printed. | [S1](#7-suppliers-and-supplier-invoices) |
 | 8 | **Fixed.** When a list fails to load, it looks empty, or shows zero outstanding. | [X3](#2-problems-found-across-the-whole-app) |
 | 9 | **Fixed.** Every client invoice asks for cheques to "D.M.K TRANSPORT (PVT) LTD", whichever company issued it. | [I2](#6-clients-and-client-invoices) |
 | 10 | Sign-in has no "Forgot password", and blames the password for every failure. | [U2, U3](#11-users-employees-and-sign-in) |
@@ -138,11 +138,11 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| S1 | High | The page says "Record the supplier's invoice exactly as printed", but the number must be exactly 15 characters. | Any other number must be padded or cut, so it no longer matches the paper. | Accept the number as printed. If 15 characters matters for tax, warn and still allow saving. | `suppliers/components/supplier-invoice-form.tsx:183`, `:231` |
+| S1 | High · **Fixed** | The page says "Record the supplier's invoice exactly as printed", but the number must be exactly 15 characters. | Any other number must be padded or cut, so it no longer matches the paper. | Accept the number as printed. If 15 characters matters for tax, warn and still allow saving. **Decided:** accept up to 50 characters as printed. Other lengths than 15 show a note, for VAT-registered companies only. | `suppliers/components/supplier-invoice-form.tsx:183`, `:231` |
 | S2 | Medium | The number must be unique across all suppliers. | Two suppliers can use the same number, and the second can't be saved. | Require it to be unique per supplier. | `suppliers/components/supplier-invoice-form.tsx:231` |
-| S3 | Medium | TIN, address, type and contact number are all required. | A one-off purchase needs details nobody has. | Require only name and type. | `packages/shared/src/schemas/ledger.ts:99` |
+| S3 | Medium · **Fixed** | TIN, address, type and contact number are all required. | A one-off purchase needs details nobody has. | Require only name and type. **Decided:** only the phone is optional. | `packages/shared/src/schemas/ledger.ts:99` |
 | S4 | Medium | Items have a description and quantity but no price, next to one total. | It looks as if the prices were forgotten. | Say "Prices aren't needed. Only the total is recorded." | `suppliers/components/supplier-invoice-form.tsx` |
-| S5 | Low | The buttons say "Submit a tax invoice" and "Submit invoice". | "Submit" sounds like sending it for approval. | "Add supplier invoice" and "Save invoice". | `suppliers/components/supplier-invoice-form.tsx:178`, `:405` |
+| S5 | Low · **Fixed** | The buttons say "Submit a tax invoice" and "Submit invoice". | "Submit" sounds like sending it for approval. | "Add supplier invoice" and "Save invoice". **Decided:** "New supplier invoice", because "New …" opens every form, and "Save invoice". | `suppliers/components/supplier-invoice-form.tsx:178`, `:405` |
 
 ---
 
@@ -218,15 +218,15 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 ## 13. Suggested order of work
 
-1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), R1, R2, S1, G1. Most are small changes in one place.
+1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), R1, R2, ~~S1~~ (done), G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
-3. **Unblock people:** U1, U2, U3, ~~I3~~ (done), S3, F1.
+3. **Unblock people:** U1, U2, U3, ~~I3, S3~~ (done), F1.
 4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), ~~I4, I9~~ (done).
 5. **Polish:** the remaining Medium and Low items.
 
 ## 14. Questions only you can answer
 
-- Must supplier tax invoice numbers really be 15 characters, and is that a tax rule? (S1, S2)
+- Are 15 characters a tax rule for supplier invoice numbers? Other lengths now show a note but can be saved. (S1)
 - ~~Was the lock on paid client invoices intentional? (I1)~~ Yes, and a manager can now open it.
 - Does fuel loss affect the accounts or the driver's pay? (R11)
 - Should technicians be able to remove parts? (F1)
