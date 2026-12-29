@@ -29,11 +29,6 @@ export function formatNumber(value: number, digits = 2) {
   return value.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
-export function formatDate(value: string | Date) {
-  const date = typeof value === "string" ? new Date(value) : value;
-  return Number.isNaN(date.getTime()) ? "–" : date.toLocaleDateString();
-}
-
 export const TH =
   "border-b px-2 py-2 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 md:first:pl-6";
 export const TD = "px-2 py-2 first:pl-4 md:first:pl-6";

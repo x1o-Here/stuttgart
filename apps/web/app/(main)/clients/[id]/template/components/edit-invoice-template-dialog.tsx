@@ -36,6 +36,8 @@ import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { saveTemplate as saveInvoiceTemplate } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   createCustomColumnKey,
   DEFAULT_AMOUNT_FORMULA,
@@ -302,9 +304,15 @@ export default function EditInvoiceTemplateDialog({
         user,
       });
       setOpen(false);
+      notifySuccess(`Invoice template saved · ${clientName}`);
     } catch (saveError) {
       console.error("Failed to save invoice template", saveError);
-      setError("Failed to save the invoice template.");
+      setError(
+        errorMessage(
+          saveError,
+          "Couldn’t save the invoice template. Please try again.",
+        ),
+      );
     } finally {
       setSaving(false);
     }

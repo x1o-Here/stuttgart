@@ -3,6 +3,7 @@
 import type { ColumnDef, FilterFnOption } from "@tanstack/react-table";
 import { MoveDownRight, MoveUpRight } from "lucide-react";
 import { TruncatedText } from "@/components/shared/truncated-text";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 import { tagsColumnFilterFn } from "@/lib/helpers/transaction-tags";
 
@@ -47,7 +48,7 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
       const date = toDate(row.getValue("date"));
       return (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {date ? date.toLocaleDateString() : "-"}
+          {date ? formatDate(date) : "-"}
         </span>
       );
     },

@@ -12,12 +12,6 @@ import CompaniesTable from "./components/companies-table";
 import CompanyFormDialog from "./components/company-form-dialog";
 import UsersTable from "./components/users-table";
 
-const TAB_COPY: Record<string, { lead: string; title: string }> = {
-  users: { lead: "Team and", title: "access." },
-  companies: { lead: "Companies and", title: "suppliers." },
-  "audit-logs": { lead: "Audit", title: "log." },
-};
-
 export default function UserManagementPage() {
   const { role, loading } = useAuth();
   const router = useRouter();
@@ -43,14 +37,11 @@ export default function UserManagementPage() {
     return null;
   }
 
-  const copy = TAB_COPY[tab] ?? TAB_COPY.users;
-
   return (
     <div className="page page-fill">
       <PageHeader
-        eyebrow={`Administration · ${role === "admin" ? "Admin" : "Manager"}`}
-        lead={copy.lead}
-        title={copy.title}
+        eyebrow="Administration"
+        title="Users"
         actions={
           tab === "users" ? (
             <AddUserDialog

@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -28,6 +29,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { useSpareParts } from "@/hooks/use-spare-parts";
 import { canEditInventory, isTechnician } from "@/lib/auth/roles";
+import { formatDate } from "@/lib/helpers/format-date";
 import type { SparePart, SparePartStatus } from "@/lib/inventory/spare-parts";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { AssignPartDialog } from "./components/assign-part-dialog";
@@ -152,9 +154,7 @@ export default function InventoryPage() {
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.createdAt
-              ? row.original.createdAt.toLocaleDateString()
-              : "–"}
+            {row.original.createdAt ? formatDate(row.original.createdAt) : "–"}
           </span>
         ),
       },
@@ -191,13 +191,14 @@ export default function InventoryPage() {
   return (
     <div className="page page-fill">
       <PageHeader
-        eyebrow="Operations · Inventory"
-        lead="Spare parts"
-        title="inventory."
+        eyebrow="Operations"
+        title="Inventory"
         description={
           loading
             ? "Loading parts…"
-            : `${counts.inStock} in stock · ${counts.assigned} assigned`
+            : error
+              ? "Not loaded"
+              : `${counts.inStock} in stock · ${counts.assigned} assigned`
         }
         actions={<PartDialog />}
       />
@@ -211,9 +212,7 @@ export default function InventoryPage() {
           />
         </div>
       ) : error ? (
-        <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
+        <LoadError what="spare parts" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 px-4 py-3">

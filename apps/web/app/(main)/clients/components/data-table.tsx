@@ -60,7 +60,11 @@ export default function ClientsDataTable<TValue>({
 
       <RuledTable
         table={table}
-        emptyMessage="No clients match this search."
+        emptyMessage={
+          data.length
+            ? "No clients match this search."
+            : "No clients yet. Add the first one from the header."
+        }
         onRowClick={(client) => router.push(`/clients/${client.id}`)}
       />
     </div>

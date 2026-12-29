@@ -13,7 +13,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { useActiveCompany } from "@/hooks/use-active-company";
-import { useLookupStore } from "@/stores/use-lookup-store";
+import {
+  type CollectionKey,
+  useLookupFailed,
+  useLookupStore,
+} from "@/stores/use-lookup-store";
 
 type SettingCard = {
   name: string;
@@ -82,10 +86,14 @@ export default function SettingsPage() {
   const departments = useLookupStore((s) => s.departments);
   const supplierTypes = useLookupStore((s) => s.supplierTypes);
   const employeeRoles = useLookupStore((s) => s.employeeRoles);
-  const loading = useLookupStore((s) => s.loading);
+  const listsLoading = useLookupStore((s) => s.loading);
+  const listsFailed = useLookupFailed("account-types");
+  /** Counts that haven't loaded show "–", never zero. */
+  const unknown = (key: CollectionKey) => listsFailed || listsLoading[key];
   const {
     company,
     loading: companyLoading,
+    error: companyError,
     vatRegistered,
   } = useActiveCompany();
 
@@ -99,7 +107,11 @@ export default function SettingsPage() {
       href: "/settings/organization",
       aside: (
         <span className="shrink-0 font-mono text-xs text-muted-foreground">
-          {companyLoading ? "–" : vatRegistered ? "VAT registered" : "No VAT"}
+          {companyLoading || companyError
+            ? "–"
+            : vatRegistered
+              ? "VAT registered"
+              : "No VAT"}
         </span>
       ),
     },
@@ -114,7 +126,7 @@ export default function SettingsPage() {
       href: "/settings/account-types",
       aside: (
         <EntryCount
-          count={loading["account-types"] ? null : accountTypes.length}
+          count={unknown("account-types") ? null : accountTypes.length}
         />
       ),
     },
@@ -125,7 +137,9 @@ export default function SettingsPage() {
       icon: Building,
       href: "/settings/departments",
       aside: (
-        <EntryCount count={loading.departments ? null : departments.length} />
+        <EntryCount
+          count={unknown("departments") ? null : departments.length}
+        />
       ),
     },
     {
@@ -136,7 +150,7 @@ export default function SettingsPage() {
       href: "/settings/supplier-types",
       aside: (
         <EntryCount
-          count={loading["supplier-types"] ? null : supplierTypes.length}
+          count={unknown("supplier-types") ? null : supplierTypes.length}
         />
       ),
     },
@@ -148,7 +162,7 @@ export default function SettingsPage() {
       href: "/settings/employee-roles",
       aside: (
         <EntryCount
-          count={loading["employee-roles"] ? null : employeeRoles.length}
+          count={unknown("employee-roles") ? null : employeeRoles.length}
         />
       ),
     },
@@ -157,9 +171,8 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Administration · Settings"
-        lead="System"
-        title="settings."
+        eyebrow="Administration"
+        title="Settings"
         description="Organization options and lookup lists"
       />
       <SettingsGroup

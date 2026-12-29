@@ -13,7 +13,7 @@ function money(value: number) {
 }
 
 export default function ReportsSummaryCards() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
 
   const stats = useMemo(() => {
@@ -104,10 +104,10 @@ export default function ReportsSummaryCards() {
           </TruncatedText>
           <TruncatedText
             className={`font-mono text-2xl font-light tabular-nums ${
-              loading ? "text-muted-foreground" : card.tone
+              loading || error ? "text-muted-foreground" : card.tone
             }`}
           >
-            {loading ? "–" : card.value}
+            {loading || error ? "–" : card.value}
           </TruncatedText>
         </div>
       ))}

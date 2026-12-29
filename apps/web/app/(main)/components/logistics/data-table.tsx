@@ -21,6 +21,7 @@ import {
 import { TransactionsSortPopover } from "@/components/shared/transactions-sort-popover";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
+import { dateSearchText } from "@/lib/helpers/format-date";
 import TransactionsDepartmentFilter from "./transactions-department-filter";
 import { TransactionsTagFilter } from "./transactions-tag-filter";
 import TransactionsVehicleFilter from "./transactions-vehicle-filter";
@@ -43,10 +44,7 @@ const fuzzyFilter = (
 
       // Dates
       if (cellValue instanceof Date) {
-        return cellValue
-          .toLocaleDateString()
-          .toLowerCase()
-          .includes(searchValue);
+        return dateSearchText(cellValue).includes(searchValue);
       }
 
       // Numbers

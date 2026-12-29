@@ -5,6 +5,7 @@ import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   deletePart,
   InventoryError,
@@ -25,6 +26,7 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
     try {
       await deletePart(activeCompany, user.uid, part.id);
       setOpen(false);
+      notifySuccess(`Part deleted · ${part.partId}`);
     } catch (err) {
       console.error("Failed to delete spare part", err);
       setError(

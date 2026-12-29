@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import { useAuth } from "@/contexts/auth-context";
@@ -11,6 +12,7 @@ import ClientsDataTable from "./components/data-table";
 export default function ClientsPage() {
   const { activeCompany } = useAuth();
   const { data, isError } = useClients(activeCompany);
+  const failed = data === undefined && isError;
   const loading = data === undefined && !isError;
   const clientsWithStats = data ?? [];
 
@@ -25,23 +27,28 @@ export default function ClientsPage() {
   return (
     <div className="page page-fill">
       <PageHeader
-        eyebrow="Sales · Clients"
-        lead="Clients and"
-        title="receivables."
+        eyebrow="Finance"
+        title="Clients"
         description={
           loading
             ? "Loading clients…"
-            : `${activeCount} active · ${clientsWithStats.length} in total`
+            : failed
+              ? "Not loaded"
+              : `${activeCount} active · ${clientsWithStats.length} in total`
         }
         actions={
           <>
             <HeaderFigure
               label="Outstanding"
               unit="LKR"
-              value={totalOutstanding.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              value={
+                data === undefined
+                  ? "–"
+                  : totalOutstanding.toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })
+              }
             />
             <AddClientDialog />
           </>
@@ -56,6 +63,8 @@ export default function ClientsPage() {
             rows={5}
           />
         </div>
+      ) : failed ? (
+        <LoadError what="clients" />
       ) : (
         <ClientsDataTable columns={clientsColumns} data={clientsWithStats} />
       )}

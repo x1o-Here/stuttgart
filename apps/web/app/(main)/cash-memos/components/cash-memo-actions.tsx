@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { deleteCashMemo } from "@/lib/data/cash-memos";
+import { notifySuccess } from "@/lib/helpers/notify";
 
 type MemoRef = { id: string; billNo: number; status?: CashMemoStatus };
 
@@ -38,6 +39,7 @@ export function DeleteCashMemoDialog({
       await deleteCashMemo(activeCompany, memo.id);
       onOpenChange(false);
       onDeleted?.();
+      notifySuccess(`Cash memo deleted · ${billNo}`);
     } catch (deleteError) {
       console.error("Failed to delete cash memo", deleteError);
       setError(

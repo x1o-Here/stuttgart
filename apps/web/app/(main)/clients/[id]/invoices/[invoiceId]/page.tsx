@@ -4,12 +4,14 @@ import { FileText, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { onLiveCollection, onLiveDoc } from "@/lib/data/live";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
   invoiceStatusLabel,
   invoiceStatusVariant,
@@ -37,11 +39,14 @@ export default function ClientInvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [paymentsFailed, setPaymentsFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !clientId || !invoiceId) return;
 
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId, "invoices", invoiceId],
@@ -62,8 +67,7 @@ export default function ClientInvoiceDetailPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice:", error);
-        setNotFound(true);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId, invoiceId]);
@@ -76,6 +80,7 @@ export default function ClientInvoiceDetailPage() {
     }
 
     setPaymentsLoading(true);
+    setPaymentsFailed(false);
     return onLiveCollection(
       "ledger",
       [
@@ -101,7 +106,7 @@ export default function ClientInvoiceDetailPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice payments:", error);
-        setPaymentsLoading(false);
+        setPaymentsFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
@@ -114,6 +119,19 @@ export default function ClientInvoiceDetailPage() {
   );
 
   const locked = invoice?.status === "paid" || invoice?.status === "cancelled";
+
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this invoice"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -157,7 +175,7 @@ export default function ClientInvoiceDetailPage() {
         title={invoice.taxInvoiceNo || "Untitled"}
         description={
           invoice.date.getTime()
-            ? `Dated ${invoice.date.toLocaleDateString()}`
+            ? `Dated ${formatDate(invoice.date)}`
             : undefined
         }
         actions={
@@ -199,6 +217,7 @@ export default function ClientInvoiceDetailPage() {
         invoice={invoice}
         payments={payments}
         loading={paymentsLoading}
+        failed={paymentsLoading && paymentsFailed}
       />
     </div>
   );

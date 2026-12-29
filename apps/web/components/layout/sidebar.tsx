@@ -30,6 +30,7 @@ import { visibleSidebarGroups } from "@/data/sidebar-items";
 import { getActiveSidebarRoute } from "@/lib/active-route";
 import { roleLabel } from "@/lib/auth/roles";
 import { auth } from "@/lib/firebase/firebase-client";
+import { notifyError } from "@/lib/helpers/notify";
 import { guardedNavigate, leavePage } from "@/stores/use-leave-guard";
 
 /** Records belong to one company, so these paths can't survive a switch. */
@@ -122,6 +123,7 @@ function UserMenu() {
       await signOut(auth);
     } catch (error) {
       console.error("Failed to log out", error);
+      notifyError("Couldn’t sign you out. Please try again.");
     }
   }
 

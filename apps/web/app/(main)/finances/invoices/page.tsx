@@ -14,31 +14,27 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useCompanyInvoices } from "@/lib/data/invoices";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
   invoiceStatusLabel,
   invoiceStatusVariant,
 } from "../../clients/[id]/components/invoices-columns";
-import {
-  formatDate,
-  formatMoney,
-} from "../../running-charts/components/chart-format";
+import { formatMoney } from "../../running-charts/components/chart-format";
 import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
 
 export default function FinanceInvoicesPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: invoices = [],
-    isLoading,
-    error,
-  } = useCompanyInvoices(activeCompany ?? "");
+  const { data, isLoading, error } = useCompanyInvoices(activeCompany ?? "");
+  const invoices = data ?? [];
 
   return (
     <FinanceSection
       label="Invoices"
       count={invoices.length}
       loading={isLoading}
-      error={error}
+      // A failed refresh keeps the list already on screen.
+      error={data === undefined ? error : null}
       empty="No invoices yet. Create them from a client's page."
     >
       <Table>

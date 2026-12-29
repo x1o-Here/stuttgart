@@ -1,3 +1,4 @@
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { TableCaption } from "@/components/shared/ruled-table";
 
@@ -26,7 +27,10 @@ export function FinanceSection({
   return (
     <section className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <TableCaption label={label} count={loading ? undefined : count} />
+        <TableCaption
+          label={label}
+          count={loading || error ? undefined : count}
+        />
         {action}
       </div>
       {loading ? (
@@ -37,9 +41,7 @@ export function FinanceSection({
           />
         </div>
       ) : error ? (
-        <p className="border-t px-4 py-6 text-sm text-destructive">
-          Failed to load {label.toLowerCase()}.
-        </p>
+        <LoadError what={label.toLowerCase()} className="border-t" />
       ) : count === 0 ? (
         <p className="border-t px-4 py-6 text-sm text-muted-foreground">
           {empty}

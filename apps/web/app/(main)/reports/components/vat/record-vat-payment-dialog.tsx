@@ -4,7 +4,10 @@ import { ArrowRight, Landmark } from "lucide-react";
 import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -19,6 +22,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { roundMoney } from "@/lib/invoices/money";
 import { recordVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import type { VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -45,6 +49,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
 
   async function handleSave() {
     if (!activeCompany || !user) return;
+    if (hasUnreadableDate()) return;
     if (!date) return setError("Payment date is required.");
     if (!account) return setError("Choose the account the VAT is paid from.");
     setSaving(true);
@@ -59,6 +64,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
         account: { id: account.id, name: account.name },
       });
       setOpen(false);
+      notifySuccess(`VAT payment recorded · ${lkr(amountValue)}`);
     } catch (err) {
       console.error("Failed to record VAT payment", err);
       setError(
@@ -120,7 +126,9 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             <CalendarPopover value={date} onChange={setDate} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="vat-reference">Reference</Label>
+            <Label htmlFor="vat-reference">
+              Reference <OptionalMark />
+            </Label>
             <Input
               id="vat-reference"
               placeholder="e.g. IRD receipt no"

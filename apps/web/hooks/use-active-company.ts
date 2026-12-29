@@ -13,6 +13,7 @@ export function useActiveCompany() {
   const { activeCompany } = useAuth();
   const [company, setCompany] = useState<CompanyRecord | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) {
@@ -21,6 +22,7 @@ export function useActiveCompany() {
       return;
     }
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany],
@@ -37,14 +39,16 @@ export function useActiveCompany() {
       },
       (error) => {
         console.error("Failed to load the active company:", error);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany]);
 
   return {
     company,
-    loading,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
     vatRegistered: company?.vatRegistered ?? true,
   };
 }

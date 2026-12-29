@@ -6,6 +6,8 @@ import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { deleteInvoicePayment } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   type ClientInvoiceDocument,
   type InvoicePayment,
@@ -31,12 +33,14 @@ export default function DeleteInvoicePaymentDialog({
   const { activeCompany, user } = useAuth();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleDelete() {
     if (!activeCompany || !user) return;
 
     try {
       setDeleting(true);
+      setError("");
       await deleteInvoicePayment({
         activeCompany,
         clientId,
@@ -46,8 +50,12 @@ export default function DeleteInvoicePaymentDialog({
         user,
       });
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to delete invoice payment", error);
+      notifySuccess(`Payment deleted · LKR ${amountLabel}`);
+    } catch (err) {
+      console.error("Failed to delete invoice payment", err);
+      setError(
+        errorMessage(err, "Couldn’t delete the payment. Please try again."),
+      );
     } finally {
       setDeleting(false);
     }
@@ -62,7 +70,9 @@ export default function DeleteInvoicePaymentDialog({
     <ConfirmationDialog
       open={open}
       onOpenChange={(next) => {
-        if (!deleting) setOpen(next);
+        if (deleting) return;
+        setError("");
+        setOpen(next);
       }}
       trigger={
         <Button
@@ -84,6 +94,7 @@ export default function DeleteInvoicePaymentDialog({
       cancelLabel="Keep it"
       pending={deleting}
       keepOpen
+      error={error}
       onConfirm={() => void handleDelete()}
     />
   );

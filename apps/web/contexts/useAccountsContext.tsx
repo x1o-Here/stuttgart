@@ -1,23 +1,19 @@
 "use client";
 
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useMemo,
-} from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import {
   type Account,
   mergeAccountsWithTransactions,
-  useAccountTransactionsMap,
   useAccountsMeta,
+  useAccountTransactionsMap,
 } from "@/hooks/use-accounts";
 
 interface AccountsContextValue {
   accounts: Account[];
   loading: boolean;
-  error: string | null;
+  /** The accounts (or their transactions) could not be loaded. */
+  error: boolean;
 }
 
 const AccountsContext = createContext<AccountsContextValue | undefined>(
@@ -34,7 +30,9 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AccountsContext.Provider value={value}>{children}</AccountsContext.Provider>
+    <AccountsContext.Provider value={value}>
+      {children}
+    </AccountsContext.Provider>
   );
 }
 
@@ -59,10 +57,11 @@ export function AccountsLedgerProvider({
     return parent.accounts.some((a) => a.id === mode) ? [mode] : [];
   }, [mode, parent.accounts]);
 
-  const { txByAccount, loading: txLoading } = useAccountTransactionsMap(
-    activeCompany || undefined,
-    accountIds,
-  );
+  const {
+    txByAccount,
+    loading: txLoading,
+    error: txError,
+  } = useAccountTransactionsMap(activeCompany || undefined, accountIds);
 
   const accounts = useMemo(() => {
     if (mode === "all") {
@@ -82,13 +81,22 @@ export function AccountsLedgerProvider({
     () => ({
       accounts,
       loading: parent.loading || (accountIds.length > 0 && txLoading),
-      error: parent.error,
+      error: parent.error || (accountIds.length > 0 && txError),
     }),
-    [accounts, parent.loading, parent.error, accountIds.length, txLoading],
+    [
+      accounts,
+      parent.loading,
+      parent.error,
+      accountIds.length,
+      txLoading,
+      txError,
+    ],
   );
 
   return (
-    <AccountsContext.Provider value={value}>{children}</AccountsContext.Provider>
+    <AccountsContext.Provider value={value}>
+      {children}
+    </AccountsContext.Provider>
   );
 }
 

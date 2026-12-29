@@ -16,6 +16,8 @@ import { FieldGroup } from "@/components/ui/field";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { addTransaction } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import {
   TransactionFormSections,
   type TransactionFormValues,
@@ -25,6 +27,7 @@ import {
 
 export function AddTransactionDialog() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const { user, activeCompany } = useAuth();
 
@@ -41,23 +44,30 @@ export function AddTransactionDialog() {
       vehicle: "",
     },
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
   const guard = useGuardedDialog({
     isDirty: form.formState.isDirty,
     busy: isSubmitting,
-    onDiscard: () => form.reset(),
+    onDiscard: () => {
+      form.reset();
+      setError("");
+    },
   });
 
   async function onSubmit(data: TransactionFormValues) {
     try {
       setIsSubmitting(true);
+      setError("");
       await addTransaction({ activeCompany, data, user });
 
       form.reset();
       guard.setOpen(false);
+      notifySuccess(`Transaction recorded · ${lkr(data.amount)}`);
     } catch (err) {
       console.error("Transaction failed:", err);
+      setError(
+        errorMessage(err, "Couldn’t record the transaction. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -91,6 +101,7 @@ export function AddTransactionDialog() {
         </form>
         <RuledDialogFooter
           summary={summary ?? "Choose both accounts and an amount"}
+          error={error}
         >
           <Button
             type="button"

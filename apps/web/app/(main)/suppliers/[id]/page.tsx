@@ -14,6 +14,7 @@ import { ArrowUpRight, FilePlus2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -28,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useSupplier, useSupplierInvoices } from "@/hooks/use-suppliers";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
   SUPPLIER_INVOICE_STATUS_META,
   type SupplierInvoice,
@@ -62,9 +64,12 @@ export default function SupplierDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const supplierId = params.id;
-  const { supplier, loading } = useSupplier(supplierId);
-  const { invoices, loading: invoicesLoading } =
-    useSupplierInvoices(supplierId);
+  const { supplier, loading, error } = useSupplier(supplierId);
+  const {
+    invoices,
+    loading: invoicesLoading,
+    error: invoicesError,
+  } = useSupplierInvoices(supplierId);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | SupplierInvoiceStatus>("all");
 
@@ -88,9 +93,7 @@ export default function SupplierDetailPage() {
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.date.getTime()
-              ? row.original.date.toLocaleDateString()
-              : "–"}
+            {row.original.date.getTime() ? formatDate(row.original.date) : "–"}
           </span>
         ),
       },
@@ -196,6 +199,16 @@ export default function SupplierDetailPage() {
     );
   }
 
+  if (error) {
+    return (
+      <LoadError
+        variant="page"
+        what="this supplier"
+        back={{ href: "/suppliers", label: "suppliers" }}
+      />
+    );
+  }
+
   if (!supplier) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
@@ -260,7 +273,9 @@ export default function SupplierDetailPage() {
             <HeaderFigure
               label="Outstanding"
               unit="LKR"
-              value={money(outstanding)}
+              value={
+                invoicesLoading || invoicesError ? "–" : money(outstanding)
+              }
             />
             <Button asChild>
               <Link href={`/suppliers/${supplier.id}/invoices/new`}>
@@ -334,6 +349,8 @@ export default function SupplierDetailPage() {
               rows={4}
             />
           </div>
+        ) : invoicesError ? (
+          <LoadError what="this supplier’s invoices" />
         ) : (
           <RuledTable
             table={table}

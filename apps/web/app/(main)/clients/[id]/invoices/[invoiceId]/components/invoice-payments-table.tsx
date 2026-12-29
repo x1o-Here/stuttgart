@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDate } from "@/lib/helpers/format-date";
 import type {
   ClientInvoiceDocument,
   InvoicePayment,
@@ -97,9 +98,7 @@ export default function InvoicePaymentsTable({
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.date.getTime()
-              ? row.original.date.toLocaleDateString()
-              : "–"}
+            {row.original.date.getTime() ? formatDate(row.original.date) : "–"}
           </span>
         ),
       },

@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { type CompanyRecord, mapCompanyDoc } from "@/lib/companies/types";
@@ -26,8 +27,17 @@ export default function CreateClientInvoicePage() {
   const [companyLoading, setCompanyLoading] = useState(true);
   const [templateLoading, setTemplateLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     if (!activeCompany || !clientId) return;
+
+    setFailed(false);
+    // Without an error handler a failed load would show "Loading" forever.
+    const onError = (error: Error) => {
+      console.error("Failed to load the invoice form:", error);
+      setFailed(true);
+    };
 
     const unsubscribeClient = onLiveDoc(
       "ledger",
@@ -47,6 +57,7 @@ export default function CreateClientInvoicePage() {
         }
         setClientLoading(false);
       },
+      onError,
     );
 
     const unsubscribeCompany = onLiveDoc(
@@ -63,6 +74,7 @@ export default function CreateClientInvoicePage() {
         );
         setCompanyLoading(false);
       },
+      onError,
     );
 
     const unsubscribeTemplate = onLiveDoc(
@@ -83,6 +95,7 @@ export default function CreateClientInvoicePage() {
         );
         setTemplateLoading(false);
       },
+      onError,
     );
 
     return () => {
@@ -98,6 +111,19 @@ export default function CreateClientInvoicePage() {
   }, [company, template]);
 
   const loading = clientLoading || companyLoading || templateLoading;
+
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="the invoice form"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (

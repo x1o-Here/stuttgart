@@ -19,7 +19,7 @@ import {
 import { ReportPanel } from "./report-panel";
 
 export default function ChartComponent() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const colors = useMemo(() => accountColors(accounts), [accounts]);
   const { selectedMonthYear, selectedAccountId, setSelectedAccountId } =
     useReportFilter();
@@ -102,7 +102,7 @@ export default function ChartComponent() {
       label="Account balance trends"
       caption={caption}
       actions={
-        loading ? null : (
+        loading || error ? null : (
           <ChartLegendPopover
             items={accounts.map((acc) => ({
               id: acc.id,
@@ -115,7 +115,11 @@ export default function ChartComponent() {
         )
       }
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading account trends..."
           variant="bar"

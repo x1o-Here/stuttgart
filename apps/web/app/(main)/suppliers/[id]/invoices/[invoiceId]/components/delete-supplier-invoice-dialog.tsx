@@ -6,6 +6,7 @@ import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   deleteSupplierInvoice,
   SupplierInvoiceError,
@@ -40,6 +41,7 @@ export function DeleteSupplierInvoiceDialog({
       );
       setOpen(false);
       router.push(`/suppliers/${supplier.id}`);
+      notifySuccess(`Invoice deleted · ${invoice.taxInvoiceNo}`);
     } catch (err) {
       console.error("Failed to delete supplier invoice", err);
       setError(

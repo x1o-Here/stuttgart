@@ -9,10 +9,12 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { Badge } from "@/components/ui/badge";
 import { useVatLedger } from "@/hooks/use-vat-ledger";
+import { formatDate } from "@/lib/helpers/format-date";
 import { VAT_RATE } from "@/lib/invoices/money";
 import { taxQuarterOf } from "@/lib/vat/quarters";
 import { VAT_STATUS_META, type VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -65,7 +67,7 @@ function Tile({
 
 /** Reports → VAT: quarterly output vs input VAT, payable and paid. */
 export function VatTab() {
-  const { rows, totals, loading } = useVatLedger();
+  const { rows, totals, loading, error } = useVatLedger();
   const currentKey = taxQuarterOf(new Date()).key;
   const current = rows.find((row) => row.quarter.key === currentKey);
 
@@ -81,8 +83,8 @@ export function VatTab() {
               {row.original.quarter.label}
             </span>
             <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-              {row.original.quarter.startDate.toLocaleDateString()} –{" "}
-              {row.original.quarter.endDate.toLocaleDateString()}
+              {formatDate(row.original.quarter.startDate)} –{" "}
+              {formatDate(row.original.quarter.endDate)}
             </span>
           </div>
         ),
@@ -178,6 +180,8 @@ export function VatTab() {
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
+
+  if (error) return <LoadError what="the VAT figures" />;
 
   if (loading) {
     return (

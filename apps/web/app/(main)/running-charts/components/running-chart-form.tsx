@@ -14,7 +14,11 @@ import {
   type AccountOption,
   AccountSelect,
 } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -30,6 +34,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { useAccountsMeta } from "@/hooks/use-accounts";
 import { useDirty } from "@/hooks/use-dirty";
+import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
 import { useEmployees } from "@/lib/data/employees";
 import {
@@ -39,6 +44,7 @@ import {
   runningChartFormDefaults,
   updateRunningChart,
 } from "@/lib/data/running-charts";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
   leavePage,
@@ -305,9 +311,13 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         setVehicleAccountId(defaults.vehicleAccountId ?? "");
         if (!isEditing) setNextSerial(defaults.nextSerialNo);
       })
-      .catch((loadError) =>
-        console.error("Failed to load running chart defaults", loadError),
-      );
+      .catch((loadError) => {
+        console.error("Failed to load running chart defaults", loadError);
+        if (cancelled) return;
+        notifyError(
+          "Couldn’t load this chart’s accounts and next number. Reload the page before saving.",
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -380,64 +390,68 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
     set((rows) => rows.filter((r) => r.id !== id));
   }
 
-  function validate(): string {
+  /** Everything wrong with the form right now, by field. */
+  function findProblems(): Problems {
+    const found: Problems = {};
     const serial = Number(serialNo);
     if (!Number.isInteger(serial) || serial < 1 || serial > 9999) {
-      return "Serial no must be a number from 0001 to 9999.";
+      found.serial = "Enter a number from 0001 to 9999.";
     }
-    if (!startDate) return "Start date is required.";
-    if (!vehicleId) return "Select the vehicle.";
-    if (!driverId) return "Select the driver.";
+    if (!startDate) found.startDate = "Enter the start date.";
+    if (!vehicleId) found.vehicle = "Select the vehicle.";
+    if (!driverId) found.driver = "Select the driver.";
     if (assistantId && assistantId === driverId) {
-      return "The assistant can't be the driver.";
+      found.assistant = "The assistant can’t be the driver.";
     }
-    if (trips.length === 0) return "Add at least one trip.";
-    for (const [i, t] of trips.entries()) {
-      const row = `trip ${i + 1}`;
-      if (!t.date || !t.start.trim() || !t.end.trim()) {
-        return `Enter the date, start and end for ${row}.`;
-      }
+    if (trips.length === 0) found.form = "Add at least one trip.";
+    for (const t of trips) {
+      if (!t.start.trim()) found[`${t.id}.start`] = "Enter the start.";
+      if (!t.end.trim()) found[`${t.id}.end`] = "Enter the end.";
       if (t.weightTons !== "" && !(num(t.weightTons) >= 0)) {
-        return `Weight must be a number in ${row}.`;
+        found[`${t.id}.weightTons`] = "Enter 0 or more.";
       }
-      const s = num(t.startMeter);
-      const e = num(t.endMeter);
-      if (!Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < 0) {
-        return `Enter whole-number start and end meters for ${row}.`;
+      const isMeter = (v: string) => Number.isInteger(num(v)) && num(v) >= 0;
+      if (!isMeter(t.startMeter)) {
+        found[`${t.id}.startMeter`] = "Enter a whole number.";
       }
-      if (e < s) return `End meter is less than start meter in ${row}.`;
+      if (!isMeter(t.endMeter)) {
+        found[`${t.id}.endMeter`] = "Enter a whole number.";
+      } else if (num(t.endMeter) < num(t.startMeter)) {
+        found[`${t.id}.endMeter`] = "Less than the start meter.";
+      }
     }
-    for (const [i, f] of fuel.entries()) {
+    for (const f of fuel) {
       if (isBlankFuel(f)) continue;
-      const row = `fuel row ${i + 1}`;
-      if (!f.date || !(num(f.litres) > 0)) {
-        return `Enter the date and litres for ${row}.`;
-      }
+      if (!(num(f.litres) > 0)) found[`${f.id}.litres`] = "Enter the litres.";
       if (f.rupees !== "" && !(num(f.rupees) >= 0)) {
-        return `Rupees must be a number in ${row}.`;
+        found[`${f.id}.rupees`] = "Enter 0 or more.";
       }
       if (f.meterReading !== "" && !Number.isInteger(num(f.meterReading))) {
-        return `The meter reading must be a whole number in ${row}.`;
+        found[`${f.id}.meterReading`] = "Enter a whole number.";
       }
     }
-    for (const [label, v] of [
-      ["Fuel loss litres", fuelLossLitres],
-      ["Fuel loss amount", fuelLossAmount],
-    ] as const) {
-      if (v !== "" && !(num(v) >= 0)) return `${label} must be a number.`;
+    if (fuelLossLitres !== "" && !(num(fuelLossLitres) >= 0)) {
+      found.fuelLossLitres = "Enter 0 or more.";
     }
-    for (const [i, a] of advances.entries()) {
-      if (!a.date || !(num(a.amount) > 0)) {
-        return `Enter the date and an amount above zero for advance ${i + 1}.`;
+    if (fuelLossAmount !== "" && !(num(fuelLossAmount) >= 0)) {
+      found.fuelLossAmount = "Enter 0 or more.";
+    }
+    for (const a of advances) {
+      if (!(num(a.amount) > 0)) {
+        found[`${a.id}.amount`] = "Enter an amount above 0.";
       }
     }
-    for (const [i, e] of expenses.entries()) {
-      if (!e.date || !e.description.trim() || !(num(e.amount) >= 0)) {
-        return `Enter the date, description and amount for expense ${i + 1}.`;
+    for (const e of expenses) {
+      if (!e.description.trim()) {
+        found[`${e.id}.description`] = "Enter a description.";
+      }
+      if (!(num(e.amount) >= 0)) {
+        found[`${e.id}.amount`] = "Enter an amount, or 0.";
       }
     }
-    return "";
+    return found;
   }
+  const { count, problem, check } = useProblems(findProblems());
 
   function toInput(): RunningChartInput {
     const opt = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -489,12 +503,8 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
   /** Save button: a chart with a balance first asks where to settle it. */
   function requestSave() {
     if (!activeCompany) return;
-    const problem = validate();
-    if (problem) {
-      setError(problem);
-      return;
-    }
     setError("");
+    if (!check() || hasUnreadableDate()) return;
     if (totals.balance === 0) {
       void save(null);
     } else {
@@ -514,6 +524,9 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         ? await updateRunningChart(activeCompany, chart.id, input)
         : await createRunningChart(activeCompany, input);
       leavePage(router, `/running-charts/${saved.id}`);
+      notifySuccess(
+        `Running chart ${chart ? "saved" : "created"} · ${formatSequence(Number(serialNo))}`,
+      );
     } catch (saveError) {
       console.error("Failed to save running chart", saveError);
       report(
@@ -598,22 +611,24 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="rc-serial">Serial no</Label>
-          <Input
-            id="rc-serial"
-            inputMode="numeric"
-            maxLength={4}
-            className="font-mono"
-            value={serialNo}
-            onChange={(e) => {
-              setSerialTouched(true);
-              setSerialNo(e.target.value.replace(/\D/g, ""));
-            }}
-            onBlur={() => {
-              if (serialNo && Number(serialNo) > 0) {
-                setSerialNo(formatSequence(Number(serialNo)));
-              }
-            }}
-          />
+          <CheckedField message={problem("serial")}>
+            <Input
+              id="rc-serial"
+              inputMode="numeric"
+              maxLength={4}
+              className="font-mono"
+              value={serialNo}
+              onChange={(e) => {
+                setSerialTouched(true);
+                setSerialNo(e.target.value.replace(/\D/g, ""));
+              }}
+              onBlur={() => {
+                if (serialNo && Number(serialNo) > 0) {
+                  setSerialNo(formatSequence(Number(serialNo)));
+                }
+              }}
+            />
+          </CheckedField>
           {nextSerial !== null && Number(serialNo) !== nextSerial ? (
             <p className="text-xs text-muted-foreground">
               Next free serial is{" "}
@@ -632,23 +647,27 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         </div>
         <div className="flex flex-col gap-2">
           <Label>Vehicle no</Label>
-          <VehiclePicker
-            value={vehicle?.name ?? ""}
-            vehicles={vehicles}
-            onChange={(name) => {
-              const picked = useLookupStore
-                .getState()
-                .vehicles.find((v) => v.name === name);
-              setVehicleId(picked?.id ?? "");
-            }}
-          />
+          <CheckedField message={problem("vehicle")}>
+            <VehiclePicker
+              value={vehicle?.name ?? ""}
+              vehicles={vehicles}
+              onChange={(name) => {
+                const picked = useLookupStore
+                  .getState()
+                  .vehicles.find((v) => v.name === name);
+                setVehicleId(picked?.id ?? "");
+              }}
+            />
+          </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
           <Label>Driver</Label>
           <Select value={driverId} onValueChange={setDriverId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select driver" />
-            </SelectTrigger>
+            <CheckedField message={problem("driver")}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select driver" />
+              </SelectTrigger>
+            </CheckedField>
             <SelectContent>
               {employees.map((e) => (
                 <SelectItem key={e.id} value={e.id}>
@@ -660,14 +679,18 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           </Select>
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Assistant</Label>
+          <Label>
+            Assistant <OptionalMark />
+          </Label>
           <Select
             value={assistantId || NONE}
             onValueChange={(v) => setAssistantId(v === NONE ? "" : v)}
           >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="None" />
-            </SelectTrigger>
+            <CheckedField message={problem("assistant")}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="None" />
+              </SelectTrigger>
+            </CheckedField>
             <SelectContent>
               <SelectItem value={NONE}>None</SelectItem>
               {employees
@@ -700,12 +723,20 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
               <tr>
                 <th className={TH}>Trip</th>
                 <th className={TH}>Date</th>
-                <th className={TH}>Company</th>
+                <th className={TH}>
+                  Company <OptionalMark />
+                </th>
                 <th className={TH}>Start</th>
                 <th className={TH}>End</th>
-                <th className={TH}>Weight (t)</th>
-                <th className={TH}>Bill no</th>
-                <th className={TH}>CRN no</th>
+                <th className={TH}>
+                  Weight (t) <OptionalMark />
+                </th>
+                <th className={TH}>
+                  Bill no <OptionalMark />
+                </th>
+                <th className={TH}>
+                  CRN no <OptionalMark />
+                </th>
                 <th className={`${TH} border-l`}>Start meter</th>
                 <th className={TH}>End meter</th>
                 <th className={TH}>Km</th>
@@ -726,35 +757,40 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                       <Input
                         className="min-w-36"
                         value={t.company}
-                        placeholder="Optional"
                         onChange={(e) => set({ company: e.target.value })}
                       />
                     </td>
                     <td className={TD}>
-                      <Input
-                        className="min-w-28"
-                        value={t.start}
-                        placeholder="From"
-                        onChange={(e) => set({ start: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${t.id}.start`)}>
+                        <Input
+                          className="min-w-28"
+                          value={t.start}
+                          placeholder="From"
+                          onChange={(e) => set({ start: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
-                      <Input
-                        className="min-w-28"
-                        value={t.end}
-                        placeholder="To"
-                        onChange={(e) => set({ end: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${t.id}.end`)}>
+                        <Input
+                          className="min-w-28"
+                          value={t.end}
+                          placeholder="To"
+                          onChange={(e) => set({ end: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="0.001"
-                        min="0"
-                        className="w-24 text-right font-mono"
-                        value={t.weightTons}
-                        onChange={(e) => set({ weightTons: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${t.id}.weightTons`)}>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          min="0"
+                          className="w-24 text-right font-mono"
+                          value={t.weightTons}
+                          onChange={(e) => set({ weightTons: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
                       <Input
@@ -771,24 +807,28 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                       />
                     </td>
                     <td className={`${TD} border-l bg-surface-muted/50`}>
-                      <Input
-                        type="number"
-                        step="1"
-                        min="0"
-                        className="w-28 text-right font-mono"
-                        value={t.startMeter}
-                        onChange={(e) => set({ startMeter: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${t.id}.startMeter`)}>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          className="w-28 text-right font-mono"
+                          value={t.startMeter}
+                          onChange={(e) => set({ startMeter: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={`${TD} bg-surface-muted/50`}>
-                      <Input
-                        type="number"
-                        step="1"
-                        min="0"
-                        className="w-28 text-right font-mono"
-                        value={t.endMeter}
-                        onChange={(e) => set({ endMeter: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${t.id}.endMeter`)}>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          className="w-28 text-right font-mono"
+                          value={t.endMeter}
+                          onChange={(e) => set({ endMeter: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td
                       className={`${TD} bg-surface-muted/50 pt-4 text-right font-mono tabular-nums text-muted-foreground`}
@@ -840,8 +880,12 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
               <tr>
                 <th className={TH}>Date</th>
                 <th className={TH}>Litres</th>
-                <th className={TH}>Rupees</th>
-                <th className={TH}>Meter reading</th>
+                <th className={TH}>
+                  Rupees <OptionalMark />
+                </th>
+                <th className={TH}>
+                  Meter reading <OptionalMark />
+                </th>
                 <th className={`${TH} border-l`}>
                   From account → {fuelAccount.name}
                 </th>
@@ -866,34 +910,42 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                   <tr key={f.id} className="border-b align-top">
                     <td className={TD}>{dateCell(f.date, set)}</td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="w-28 text-right font-mono"
-                        value={f.litres}
-                        onChange={(e) => set({ litres: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${f.id}.litres`)}>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="w-28 text-right font-mono"
+                          value={f.litres}
+                          onChange={(e) => set({ litres: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="w-32 text-right font-mono"
-                        value={f.rupees}
-                        onChange={(e) => set({ rupees: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${f.id}.rupees`)}>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="w-32 text-right font-mono"
+                          value={f.rupees}
+                          onChange={(e) => set({ rupees: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="1"
-                        min="0"
-                        className="w-32 text-right font-mono"
-                        value={f.meterReading}
-                        onChange={(e) => set({ meterReading: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${f.id}.meterReading`)}>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          className="w-32 text-right font-mono"
+                          value={f.meterReading}
+                          onChange={(e) =>
+                            set({ meterReading: e.target.value })
+                          }
+                        />
+                      </CheckedField>
                     </td>
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
@@ -932,30 +984,36 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
             }
           />
           <div className="flex flex-col gap-2">
-            <Label htmlFor="rc-loss-l">Fuel loss (litres)</Label>
-            <Input
-              id="rc-loss-l"
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="If any"
-              className="text-right font-mono"
-              value={fuelLossLitres}
-              onChange={(e) => setFuelLossLitres(e.target.value)}
-            />
+            <Label htmlFor="rc-loss-l">
+              Fuel loss, litres <OptionalMark />
+            </Label>
+            <CheckedField message={problem("fuelLossLitres")}>
+              <Input
+                id="rc-loss-l"
+                type="number"
+                step="0.01"
+                min="0"
+                className="text-right font-mono"
+                value={fuelLossLitres}
+                onChange={(e) => setFuelLossLitres(e.target.value)}
+              />
+            </CheckedField>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="rc-loss-a">Fuel loss (amount)</Label>
-            <Input
-              id="rc-loss-a"
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="If any"
-              className="text-right font-mono"
-              value={fuelLossAmount}
-              onChange={(e) => setFuelLossAmount(e.target.value)}
-            />
+            <Label htmlFor="rc-loss-a">
+              Fuel loss, amount <OptionalMark />
+            </Label>
+            <CheckedField message={problem("fuelLossAmount")}>
+              <Input
+                id="rc-loss-a"
+                type="number"
+                step="0.01"
+                min="0"
+                className="text-right font-mono"
+                value={fuelLossAmount}
+                onChange={(e) => setFuelLossAmount(e.target.value)}
+              />
+            </CheckedField>
           </div>
         </div>
       </section>
@@ -973,7 +1031,9 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
             <thead className="bg-surface-muted">
               <tr>
                 <th className={TH}>Date</th>
-                <th className={TH}>Voucher no</th>
+                <th className={TH}>
+                  Voucher no <OptionalMark />
+                </th>
                 <th className={TH}>Amount</th>
                 <th className={`${TH} border-l`}>
                   From account → {vehicleAccountName}
@@ -1006,14 +1066,16 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                       />
                     </td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="w-36 text-right font-mono"
-                        value={a.amount}
-                        onChange={(e) => set({ amount: e.target.value })}
-                      />
+                      <CheckedField message={problem(`${a.id}.amount`)}>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="w-36 text-right font-mono"
+                          value={a.amount}
+                          onChange={(e) => set({ amount: e.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
@@ -1062,22 +1124,28 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                   <tr key={e.id} className="border-b align-top">
                     <td className={TD}>{dateCell(e.date, set)}</td>
                     <td className={TD}>
-                      <Input
-                        className="min-w-64"
-                        value={e.description}
-                        placeholder={e.isBata ? BATA : "Description"}
-                        onChange={(ev) => set({ description: ev.target.value })}
-                      />
+                      <CheckedField message={problem(`${e.id}.description`)}>
+                        <Input
+                          className="min-w-64"
+                          value={e.description}
+                          placeholder={e.isBata ? BATA : "Description"}
+                          onChange={(ev) =>
+                            set({ description: ev.target.value })
+                          }
+                        />
+                      </CheckedField>
                     </td>
                     <td className={TD}>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="w-36 text-right font-mono"
-                        value={e.amount}
-                        onChange={(ev) => set({ amount: ev.target.value })}
-                      />
+                      <CheckedField message={problem(`${e.id}.amount`)}>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="w-36 text-right font-mono"
+                          value={e.amount}
+                          onChange={(ev) => set({ amount: ev.target.value })}
+                        />
+                      </CheckedField>
                     </td>
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
@@ -1131,8 +1199,12 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
       </section>
 
       <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+        {error || problem("form") ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error || problem("form")}
+          </p>
+        ) : count > 0 ? (
+          <ProblemCount count={count} />
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
             {trips.length} {trips.length === 1 ? "trip" : "trips"} ·{" "}

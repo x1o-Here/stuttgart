@@ -5,6 +5,8 @@ import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { releaseAllForVehicle } from "@/lib/inventory/spare-parts";
 import { type CollectionKey, useLookupStore } from "@/stores/use-lookup-store";
 
@@ -26,6 +28,7 @@ export default function DeleteModal({
 }: DeleteModalProps) {
   const [open, setOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const deleteItem = useLookupStore((s) => s.deleteItem);
 
@@ -45,6 +48,7 @@ export default function DeleteModal({
     if (!activeCompany || !user) return;
     try {
       setIsDeleting(true);
+      setError("");
       if (collectionKey === "vehicles") {
         // No part may point at a deleted vehicle: return fitted parts first.
         await releaseAllForVehicle(activeCompany, user.uid, {
@@ -61,8 +65,12 @@ export default function DeleteModal({
       );
       setOpen(false);
       onDeleted?.();
-    } catch (error) {
-      console.error(`Failed to delete ${entityLabel.toLowerCase()}`, error);
+      notifySuccess(`${entityLabel} deleted · ${itemName}`);
+    } catch (err) {
+      console.error(`Failed to delete ${label}`, err);
+      setError(
+        errorMessage(err, `Couldn’t delete the ${label}. Please try again.`),
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -72,7 +80,9 @@ export default function DeleteModal({
     <ConfirmationDialog
       open={open}
       onOpenChange={(next) => {
-        if (!isDeleting) setOpen(next);
+        if (isDeleting) return;
+        setError("");
+        setOpen(next);
       }}
       trigger={
         triggerVariant === "button" ? (
@@ -104,6 +114,7 @@ export default function DeleteModal({
       cancelLabel="Keep it"
       pending={isDeleting}
       keepOpen
+      error={error}
       onConfirm={() => void handleDelete()}
     />
   );

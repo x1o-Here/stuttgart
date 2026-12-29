@@ -17,7 +17,7 @@ import { accountColors } from "./report-colors";
 import { ReportPanel, reportTd, reportTh } from "./report-panel";
 
 export default function CashFlowTable() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const colors = useMemo(() => accountColors(accounts), [accounts]);
   const { selectedMonthYear, selectedAccountId, setSelectedAccountId } =
     useReportFilter();
@@ -57,7 +57,11 @@ export default function CashFlowTable() {
       caption={selectedMonthYear}
       bodyClassName="p-0"
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading cash flow..."
           variant="compact"

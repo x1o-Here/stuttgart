@@ -16,7 +16,7 @@ import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { ReportPanel, reportTd, reportTh } from "./report-panel";
 
 export default function DepartmentActivityTable() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
 
   const rows = useMemo(() => {
@@ -71,7 +71,11 @@ export default function DepartmentActivityTable() {
       caption={selectedMonthYear}
       bodyClassName="p-0"
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading departments..."
           variant="compact"

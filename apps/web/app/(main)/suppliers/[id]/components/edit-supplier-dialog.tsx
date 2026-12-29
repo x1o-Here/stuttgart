@@ -16,6 +16,8 @@ import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { updateSupplier } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import type { Supplier } from "@/lib/suppliers/supplier-model";
 import {
   SupplierFormSections,
@@ -63,9 +65,12 @@ export default function EditSupplierDialog({
       await updateSupplier({ activeCompany, data, supplier, user });
       form.reset(data);
       setOpen(false);
+      notifySuccess(`Supplier saved · ${data.name.trim()}`);
     } catch (err) {
       console.error("Failed to update supplier", err);
-      setError("Couldn’t save the supplier. Please try again.");
+      setError(
+        errorMessage(err, "Couldn’t save the supplier. Please try again."),
+      );
     } finally {
       setSaving(false);
     }

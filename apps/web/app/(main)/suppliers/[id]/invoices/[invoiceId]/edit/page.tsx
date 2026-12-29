@@ -1,17 +1,29 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useSupplier, useSupplierInvoice } from "@/hooks/use-suppliers";
 import { SupplierInvoiceForm } from "../../../../components/supplier-invoice-form";
 
 export default function EditSupplierInvoicePage() {
   const { id, invoiceId } = useParams<{ id: string; invoiceId: string }>();
-  const { supplier, loading } = useSupplier(id);
-  const { invoice, loading: invoiceLoading } = useSupplierInvoice(
-    id,
-    invoiceId,
-  );
+  const { supplier, loading, error } = useSupplier(id);
+  const {
+    invoice,
+    loading: invoiceLoading,
+    error: invoiceError,
+  } = useSupplierInvoice(id, invoiceId);
+
+  if (error || invoiceError) {
+    return (
+      <LoadError
+        variant="page"
+        what="this invoice"
+        back={{ href: `/suppliers/${id}`, label: "supplier" }}
+      />
+    );
+  }
 
   if (loading || invoiceLoading) {
     return (

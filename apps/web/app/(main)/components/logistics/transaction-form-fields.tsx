@@ -2,10 +2,11 @@
 
 import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import z from "zod";
 import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -42,11 +43,11 @@ type TransactionFormProps = {
 /** Mono footer summary, e.g. "LKR 48,250.00 · Cash → Fuel"; null until complete. */
 export function useTransactionSummary({ form }: TransactionFormProps) {
   const { accounts } = useAccountsContext();
-  const [amount, debitId, creditId] = form.watch([
-    "amount",
-    "debitingAccount",
-    "creditingAccount",
-  ]);
+  // useWatch, not form.watch: the React Compiler caches form.watch's result.
+  const [amount, debitId, creditId] = useWatch({
+    control: form.control,
+    name: ["amount", "debitingAccount", "creditingAccount"],
+  });
   const debitName = accounts.find((a) => a.id === debitId)?.name;
   const creditName = accounts.find((a) => a.id === creditId)?.name;
   if (!debitName || !creditName || !(amount > 0)) return null;
@@ -93,7 +94,9 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="voucherNo">Voucher No</FieldLabel>
+              <FieldLabel htmlFor="voucherNo">
+                Voucher No <OptionalMark />
+              </FieldLabel>
               <Input
                 id="voucherNo"
                 type="number"
@@ -148,7 +151,11 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                 defaultValue={field.value}
                 value={field.value}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger
+                  id="department"
+                  className="w-full"
+                  aria-invalid={fieldState.invalid}
+                >
                   <SelectValue placeholder="Select a department" />
                 </SelectTrigger>
                 <SelectContent position="popper" side="bottom">
@@ -173,7 +180,9 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="vehicle">Vehicle</FieldLabel>
+              <FieldLabel htmlFor="vehicle">
+                Vehicle <OptionalMark />
+              </FieldLabel>
               <Select
                 onValueChange={(value) => {
                   if (value === "__new__") {

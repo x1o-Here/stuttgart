@@ -35,7 +35,7 @@ function monthLabel(key: string) {
 }
 
 export default function TwelveMonthTrendChart() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedAccountId } = useReportFilter();
 
   const data = useMemo(() => {
@@ -84,7 +84,11 @@ export default function TwelveMonthTrendChart() {
       label="12-month cash flow"
       caption={"Credits, debits and net by month"}
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading trend..."
           variant="compact"

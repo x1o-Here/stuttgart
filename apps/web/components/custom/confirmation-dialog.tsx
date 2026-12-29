@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { FormError } from "../shared/form-error";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,8 @@ type ConfirmationDialogProps = {
   keepOpen?: boolean;
   /** Disables only the confirm action (e.g. preconditions not met). */
   confirmDisabled?: boolean;
+  /** Why the action failed. Use with `keepOpen`, so it stays readable. */
+  error?: string | null;
 };
 
 export default function ConfirmationDialog({
@@ -56,6 +59,7 @@ export default function ConfirmationDialog({
   children,
   keepOpen = false,
   confirmDisabled = false,
+  error,
 }: ConfirmationDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -71,6 +75,11 @@ export default function ConfirmationDialog({
         </AlertDialogHeader>
 
         {children && <div className="border-t px-6 py-5">{children}</div>}
+        {error && (
+          <div className="border-t px-6 py-4">
+            <FormError message={error} />
+          </div>
+        )}
 
         <AlertDialogFooter className="border-t bg-surface-muted px-6 py-4">
           <AlertDialogCancel

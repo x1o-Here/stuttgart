@@ -35,6 +35,8 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createAccount } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 /** Same rules the server checks (packages/shared). */
@@ -47,6 +49,7 @@ export default function AddAccountDialog() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addingType, setAddingType] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
 
   const accountTypes = useLookupStore((state) => state.accountTypes);
@@ -59,18 +62,25 @@ export default function AddAccountDialog() {
     },
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   async function onSubmit(data: FormOutput) {
     try {
       setIsSubmitting(true);
-      await createAccount({ activeCompany, data, user });
+      setError("");
+      const created = await createAccount({ activeCompany, data, user });
 
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to add account", error);
+      notifySuccess(
+        `Account created · ${data.name.trim()}`,
+        createdHref("/accounts", created),
+      );
+    } catch (err) {
+      console.error("Failed to add account", err);
+      setError(
+        errorMessage(err, "Couldn’t create the account. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -99,6 +109,7 @@ export default function AddAccountDialog() {
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setError("");
           setOpen(true);
           return;
         }
@@ -233,7 +244,7 @@ export default function AddAccountDialog() {
               />
             </RuledDialogSection>
           </form>
-          <RuledDialogFooter summary={summary}>
+          <RuledDialogFooter summary={summary} error={error}>
             <Button
               type="button"
               variant="ghost"

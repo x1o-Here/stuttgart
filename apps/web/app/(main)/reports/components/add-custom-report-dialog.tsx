@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import CalendarPopover from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -30,6 +31,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createReport } from "@/lib/data/vat-reports";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 
 const formSchema = z
   .object({
@@ -58,6 +61,7 @@ export default function AddCustomReportDialog() {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const { accounts } = useAccountsContext();
 
@@ -65,7 +69,6 @@ export default function AddCustomReportDialog() {
     defaultValues,
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   const selectedAccountIds = form.watch("accountIds");
@@ -85,12 +88,20 @@ export default function AddCustomReportDialog() {
 
     try {
       setIsSubmitting(true);
-      await createReport({ activeCompany, data, user });
+      setError("");
+      const created = await createReport({ activeCompany, data, user });
 
       form.reset(defaultValues);
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to add custom report", error);
+      notifySuccess(
+        `Report created · ${data.name.trim()}`,
+        createdHref("/reports", created),
+      );
+    } catch (err) {
+      console.error("Failed to add custom report", err);
+      setError(
+        errorMessage(err, "Couldn’t create the report. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -113,6 +124,7 @@ export default function AddCustomReportDialog() {
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setError("");
           setOpen(true);
           return;
         }
@@ -160,11 +172,13 @@ export default function AddCustomReportDialog() {
                 name="description"
                 render={({ field }) => (
                   <FormItem className="sm:col-span-2">
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>
+                      Description <OptionalMark />
+                    </FormLabel>
                     <FormControl>
                       <Textarea
                         rows={2}
-                        placeholder="Optional notes about this report"
+                        placeholder="Notes about this report"
                         {...field}
                       />
                     </FormControl>
@@ -185,7 +199,12 @@ export default function AddCustomReportDialog() {
                       <CalendarPopover
                         value={field.value}
                         onChange={(date) => {
-                          if (date) field.onChange(date);
+                          if (!date) return;
+                          field.onChange(date);
+                          // The "To is before From" message sits on To.
+                          if (form.formState.isSubmitted) {
+                            void form.trigger("toDate");
+                          }
                         }}
                       />
                     </FormControl>
@@ -285,6 +304,7 @@ export default function AddCustomReportDialog() {
             </RuledDialogSection>
           </form>
           <RuledDialogFooter
+            error={error}
             summary={`${selectedCount} of ${accounts.length} accounts selected`}
           >
             <Button

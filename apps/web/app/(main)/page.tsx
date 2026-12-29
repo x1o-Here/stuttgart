@@ -5,6 +5,7 @@ import { ReceiptText, Truck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { DitherField } from "@/components/shared/dots";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
@@ -66,7 +67,7 @@ function DashboardHero() {
 }
 
 function HomeContent() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
 
   const transactionsData = useMemo(
     () => buildLedgerTransactions(accounts),
@@ -84,6 +85,8 @@ function HomeContent() {
             rows={8}
           />
         </div>
+      ) : error ? (
+        <LoadError what="transactions" />
       ) : (
         <>
           <MonthOverview transactions={transactionsData} />

@@ -4,6 +4,7 @@ import { Download, Printer } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export default function InvoiceDocumentPage() {
   const [invoice, setInvoice] = useState<ClientInvoiceDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [busyAction, setBusyAction] = useState<PdfAction | null>(null);
   const [exportError, setExportError] = useState("");
@@ -48,6 +50,7 @@ export default function InvoiceDocumentPage() {
     if (!activeCompany || !clientId || !invoiceId) return;
 
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId, "invoices", invoiceId],
@@ -68,8 +71,7 @@ export default function InvoiceDocumentPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice document:", error);
-        setNotFound(true);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId, invoiceId]);
@@ -206,7 +208,10 @@ export default function InvoiceDocumentPage() {
         }}
         eyebrow={"Invoice details"}
         lead="Tax invoice"
-        title={invoice?.taxInvoiceNo || (loading ? "…" : "Not found")}
+        title={
+          invoice?.taxInvoiceNo ||
+          (loading ? (failed ? "not loaded" : "…") : "Not found")
+        }
         description={invoice ? invoice.client.name : undefined}
         actions={
           !loading && invoice && clientId ? (
@@ -235,7 +240,9 @@ export default function InvoiceDocumentPage() {
       />
 
       <div className="flex-1 bg-dot-grid px-4 py-6 md:px-8 md:py-10">
-        {loading ? (
+        {loading && failed ? (
+          <LoadError what="this invoice" />
+        ) : loading ? (
           <div className="rounded-md border bg-card p-6">
             <LoadingState
               message="Loading tax invoice..."

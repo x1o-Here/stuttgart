@@ -2,6 +2,7 @@
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import { useParams } from "next/navigation";
+import { isNotFound, LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemo } from "@/lib/data/cash-memos";
@@ -10,9 +11,19 @@ import CashMemoForm from "../../components/cash-memo-form";
 export default function EditCashMemoPage() {
   const params = useParams<{ id: string }>();
   const { activeCompany } = useAuth();
-  const { data: memo, isLoading } = useCashMemo(activeCompany ?? "", params.id);
+  const { data: memo, error } = useCashMemo(activeCompany ?? "", params.id);
 
-  if (isLoading || !activeCompany) {
+  if (!memo && error && !isNotFound(error)) {
+    return (
+      <LoadError
+        variant="page"
+        what="this cash memo"
+        back={{ href: "/finances/cash-memos", label: "cash memos" }}
+      />
+    );
+  }
+
+  if (!memo && !error) {
     return (
       <div className="p-4 md:p-8">
         <LoadingState message="Loading cash memo..." variant="skeleton" />

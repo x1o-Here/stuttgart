@@ -48,6 +48,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import { createUser } from "@/lib/data/identity";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { cn } from "@/lib/utils";
 import { type CompanyOption, getAllCompanies } from "./companies-cache";
 
@@ -156,6 +157,7 @@ export default function AddUserDialog({
   const [companiesLoading, setCompaniesLoading] = useState(false);
   const { user: currentUser, role: currentRole } = useAuth();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per opening; form is stable
   useEffect(() => {
     if (!open) return;
 
@@ -167,7 +169,12 @@ export default function AddUserDialog({
         if (!cancelled) setCompanyOptions(options);
       } catch (error) {
         console.error("Failed to fetch companies:", error);
-        if (!cancelled) setCompanyOptions([]);
+        if (cancelled) return;
+        setCompanyOptions([]);
+        form.setError("companies", {
+          message:
+            "Couldn’t load the companies. Close this and open it again to retry.",
+        });
       } finally {
         if (!cancelled) setCompaniesLoading(false);
       }
@@ -188,7 +195,6 @@ export default function AddUserDialog({
     },
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   async function onSubmit(data: FormOutput) {
@@ -223,6 +229,7 @@ export default function AddUserDialog({
       }
       form.reset();
       setOpen(false);
+      notifySuccess(`User created · invitation sent to ${data.email}`);
     } catch (error) {
       console.error("Failed to add user or send email", error);
 

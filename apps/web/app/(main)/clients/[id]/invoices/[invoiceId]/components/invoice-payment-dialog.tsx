@@ -4,7 +4,10 @@ import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,6 +27,7 @@ import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import { isClientAccountTypeName } from "@/lib/constants/client-account";
 import { saveInvoicePayment } from "@/lib/data/ledger";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import {
   type ClientInvoiceDocument,
   defaultInvoicePaymentDescription,
@@ -151,6 +155,7 @@ export default function InvoicePaymentDialog({
 
   async function handleSave() {
     if (!activeCompany || !user) return;
+    if (hasUnreadableDate()) return;
 
     const paymentAmount = roundMoney(Number(amount));
     const creditAccount = activeAccounts.find(
@@ -216,6 +221,9 @@ export default function InvoicePaymentDialog({
       });
       if (!isEditing) resetForm();
       setOpen(false);
+      notifySuccess(
+        `${isEditing ? "Payment saved" : "Payment recorded"} · ${lkr(paymentAmount)}`,
+      );
     } catch (saveError) {
       console.error("Failed to save invoice payment", saveError);
       setError(
@@ -319,11 +327,12 @@ export default function InvoicePaymentDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="payment-cheque">Cheque no</Label>
+            <Label htmlFor="payment-cheque">
+              Cheque no <OptionalMark />
+            </Label>
             <Input
               id="payment-cheque"
               value={chequeNo}
-              placeholder="Optional"
               className="font-mono"
               onChange={(event) => setChequeNo(event.target.value)}
             />

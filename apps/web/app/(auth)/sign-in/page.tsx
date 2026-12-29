@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { FirebaseError } from "firebase/app";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -100,6 +101,7 @@ function SignInForm() {
 
   async function handleGoogleSignIn() {
     setIsLoading(true);
+    form.clearErrors("root");
 
     try {
       await setPersistence(auth, browserLocalPersistence);
@@ -116,13 +118,28 @@ function SignInForm() {
         await deleteUser(user);
         await auth.signOut();
 
-        alert("No account found. Contact admin.");
+        form.setError("root", {
+          message: "No account found for this Google user. Ask an admin.",
+        });
         return;
       }
 
       router.push(redirectTo);
     } catch (error) {
       console.error("Failed to sign in with Google", error);
+      const code = error instanceof FirebaseError ? error.code : "";
+      // Closing the Google window is a choice, not a failure.
+      if (
+        code !== "auth/popup-closed-by-user" &&
+        code !== "auth/cancelled-popup-request"
+      ) {
+        form.setError("root", {
+          message:
+            code === "auth/popup-blocked"
+              ? "Your browser blocked the Google window. Allow pop-ups for this site and try again."
+              : "Couldn’t sign in with Google. Please try again.",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -206,7 +223,10 @@ function SignInForm() {
                 )}
               />
               {form.formState.errors.root && (
-                <div className="rounded-md bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">
+                <div
+                  role="alert"
+                  className="rounded-md bg-danger-soft px-3 py-2 text-sm font-medium text-destructive"
+                >
                   {form.formState.errors.root.message}
                 </div>
               )}

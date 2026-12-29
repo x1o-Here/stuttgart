@@ -22,6 +22,8 @@ import { FieldGroup } from "@/components/ui/field";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { correctTransaction, deleteTransaction } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { hasRestrictedTags } from "@/lib/helpers/transaction-tags";
 import type { Transaction } from "./columns";
 import {
@@ -39,6 +41,8 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   const [openDropdown, setOpenDropdown] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { user, activeCompany } = useAuth();
@@ -56,7 +60,6 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
       amount: transaction.amount || 0,
     },
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   const summary = useTransactionSummary({ form });
@@ -68,12 +71,17 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   async function onSubmit(data: TransactionFormValues) {
     try {
       setIsSubmitting(true);
+      setEditError("");
       await correctTransaction({ activeCompany, data, transaction, user });
 
       edit.setOpen(false);
       setOpenDropdown(false);
+      notifySuccess(`Transaction corrected · ${lkr(data.amount)}`);
     } catch (err) {
       console.error("Failed to edit transaction:", err);
+      setEditError(
+        errorMessage(err, "Couldn’t save the correction. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -84,12 +92,17 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
 
     try {
       setIsDeleting(true);
+      setDeleteError("");
       await deleteTransaction({ activeCompany, transaction, user });
 
       setOpenDropdown(false);
       setConfirmDelete(false);
+      notifySuccess(`Transaction deleted · ${lkr(transaction.amount || 0)}`);
     } catch (err) {
       console.error("Failed to delete transaction:", err);
+      setDeleteError(
+        errorMessage(err, "Couldn’t delete the transaction. Please try again."),
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -129,6 +142,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
                 debitingAccount: transaction.debitingAccountId || "",
                 amount: transaction.amount || 0,
               });
+              setEditError("");
               edit.setOpen(true);
               setOpenDropdown(false);
             }}
@@ -141,6 +155,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
             disabled={isDeleting}
             onClick={() => {
               setOpenDropdown(false);
+              setDeleteError("");
               setConfirmDelete(true);
             }}
           >
@@ -171,6 +186,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
           </form>
           <RuledDialogFooter
             summary={summary ?? "Choose both accounts and an amount"}
+            error={editError}
           >
             <Button
               type="button"
@@ -199,6 +215,8 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         }}
         onConfirm={handleDelete}
         pending={isDeleting}
+        keepOpen
+        error={deleteError}
         eyebrow={`Delete · ${formatted}`}
         lead="Delete"
         title="this transaction?"

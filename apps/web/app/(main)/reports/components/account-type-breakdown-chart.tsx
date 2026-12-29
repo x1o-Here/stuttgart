@@ -19,7 +19,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function AccountTypeBreakdownChart() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear } = useReportFilter();
 
   const data = useMemo(() => {
@@ -64,7 +64,11 @@ export default function AccountTypeBreakdownChart() {
       label="By account type"
       caption={`Transaction volume this month · ${selectedMonthYear}`}
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading account types..."
           variant="compact"

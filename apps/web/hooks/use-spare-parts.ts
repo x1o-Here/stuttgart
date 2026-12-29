@@ -11,7 +11,7 @@ export function useSpareParts() {
   const { activeCompany } = useAuth();
   const [parts, setParts] = useState<SparePart[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) {
@@ -20,6 +20,7 @@ export function useSpareParts() {
       return;
     }
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "inventory",
       ["companies", activeCompany, "spareParts"],
@@ -41,18 +42,21 @@ export function useSpareParts() {
               };
             }),
         );
-        setError(null);
         setLoading(false);
       },
       (err) => {
         console.error("Failed to load spare parts:", err);
-        setError("Couldn’t load inventory. Check your connection and access.");
-        setLoading(false);
+        setFailed(true);
       },
       // Single-field order only (no composite index); deleted rows are filtered below.
       { orderBy: "createdAt", direction: "desc" },
     );
   }, [activeCompany]);
 
-  return { parts, loading, error };
+  return {
+    parts,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }

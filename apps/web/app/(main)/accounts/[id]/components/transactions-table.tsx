@@ -19,6 +19,7 @@ import { TransactionsSortPopover } from "@/components/shared/transactions-sort-p
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { dateSearchText } from "@/lib/helpers/format-date";
 import { TransactionsTagFilter } from "../../../components/logistics/transactions-tag-filter";
 
 interface DataTableProps<TData, TValue> {
@@ -39,10 +40,7 @@ const fuzzyFilter = (
 
       // Dates
       if (cellValue instanceof Date) {
-        return cellValue
-          .toLocaleDateString()
-          .toLowerCase()
-          .includes(searchValue);
+        return dateSearchText(cellValue).includes(searchValue);
       }
 
       // Numbers

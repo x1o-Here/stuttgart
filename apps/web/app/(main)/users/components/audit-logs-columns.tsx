@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
+import { formatDateTime } from "@/lib/helpers/format-date";
 
 export type AuditLogRow = {
   id: string;
@@ -38,7 +39,7 @@ export const auditLogsColumns: ColumnDef<AuditLogRow>[] = [
     size: 170,
     cell: ({ row }) => (
       <span className="font-mono text-xs tabular-nums text-muted-foreground">
-        {row.original.createdAt ? row.original.createdAt.toLocaleString() : "–"}
+        {row.original.createdAt ? formatDateTime(row.original.createdAt) : "–"}
       </span>
     ),
   },

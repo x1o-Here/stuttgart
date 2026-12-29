@@ -9,19 +9,15 @@ import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { isNotFound, LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { useRunningChart } from "@/lib/data/running-charts";
-import {
-  formatDate,
-  formatMoney,
-  formatNumber,
-  TD,
-  TH,
-} from "../components/chart-format";
+import { formatDate } from "@/lib/helpers/format-date";
+import { formatMoney, formatNumber, TD, TH } from "../components/chart-format";
 import { DeleteRunningChartDialog } from "../components/running-chart-actions";
 import { ChartStatusBadge, TripStatusBadge } from "../components/status-badge";
 
@@ -29,14 +25,23 @@ export default function RunningChartPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: chart,
-    isLoading,
-    error,
-  } = useRunningChart(activeCompany ?? "", params.id);
+  const { data: chart, error } = useRunningChart(
+    activeCompany ?? "",
+    params.id,
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (isLoading || !activeCompany) {
+  if (!chart && error && !isNotFound(error)) {
+    return (
+      <LoadError
+        variant="page"
+        what="this running chart"
+        back={{ href: "/finances/running-charts", label: "running charts" }}
+      />
+    );
+  }
+
+  if (!chart && !error) {
     return (
       <div className="p-4 md:p-8">
         <LoadingState message="Loading running chart..." variant="skeleton" />
@@ -52,9 +57,6 @@ export default function RunningChartPage() {
           <span className="text-muted-foreground">This running chart</span>{" "}
           could not be found.
         </p>
-        {error ? (
-          <p className="text-sm text-muted-foreground">{error.message}</p>
-        ) : null}
       </div>
     );
   }

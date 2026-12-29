@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type * as React from "react";
 import { DotMeter } from "@/components/shared/dots";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TableCaption } from "@/components/shared/ruled-table";
@@ -23,6 +24,7 @@ import {
   useSupplierInvoice,
   useSupplierPayments,
 } from "@/hooks/use-suppliers";
+import { formatDate } from "@/lib/helpers/format-date";
 import { roundMoney, VAT_RATE } from "@/lib/invoices/money";
 import { SUPPLIER_INVOICE_STATUS_META } from "@/lib/suppliers/supplier-model";
 import { DeleteSupplierInvoiceDialog } from "./components/delete-supplier-invoice-dialog";
@@ -59,15 +61,27 @@ export default function SupplierInvoicePage() {
   const router = useRouter();
   // Set by the new-invoice form: ask for a payment once, then drop it.
   const askToPay = useSearchParams().get("pay") === "1";
-  const { supplier, loading } = useSupplier(id);
-  const { invoice, loading: invoiceLoading } = useSupplierInvoice(
-    id,
-    invoiceId,
-  );
-  const { payments, loading: paymentsLoading } = useSupplierPayments(
-    id,
-    invoiceId,
-  );
+  const { supplier, loading, error } = useSupplier(id);
+  const {
+    invoice,
+    loading: invoiceLoading,
+    error: invoiceError,
+  } = useSupplierInvoice(id, invoiceId);
+  const {
+    payments,
+    loading: paymentsLoading,
+    error: paymentsError,
+  } = useSupplierPayments(id, invoiceId);
+
+  if (error || invoiceError) {
+    return (
+      <LoadError
+        variant="page"
+        what="this invoice"
+        back={{ href: `/suppliers/${id}`, label: "supplier" }}
+      />
+    );
+  }
 
   if (loading || invoiceLoading) {
     return (
@@ -110,7 +124,7 @@ export default function SupplierInvoicePage() {
       label: "Date",
       value: (
         <span className="font-mono">
-          {invoice.date.getTime() ? invoice.date.toLocaleDateString() : "–"}
+          {invoice.date.getTime() ? formatDate(invoice.date) : "–"}
         </span>
       ),
     },
@@ -179,7 +193,10 @@ export default function SupplierInvoicePage() {
             <DeleteSupplierInvoiceDialog
               supplier={supplier}
               invoice={invoice}
-              hasPayments={payments.length > 0}
+              // Until the payments are known, treat it as paid: don't offer Delete.
+              hasPayments={
+                paymentsLoading || paymentsError || payments.length > 0
+              }
             />
           </>
         }
@@ -239,7 +256,12 @@ export default function SupplierInvoicePage() {
 
       <section className="flex min-h-[16rem] flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-          <TableCaption label="Payments" count={payments.length} />
+          <TableCaption
+            label="Payments"
+            count={
+              paymentsLoading || paymentsError ? undefined : payments.length
+            }
+          />
           <SupplierPaymentDialog
             supplier={supplier}
             invoice={invoice}
@@ -253,6 +275,8 @@ export default function SupplierInvoicePage() {
           <div className="px-4 pb-4">
             <LoadingState message="Loading payments..." variant="compact" />
           </div>
+        ) : paymentsError ? (
+          <LoadError what="this invoice’s payments" className="border-t" />
         ) : payments.length === 0 ? (
           <p className="border-t px-4 py-6 text-sm text-muted-foreground md:px-6">
             No payments recorded yet.
@@ -280,9 +304,7 @@ export default function SupplierInvoicePage() {
                     <TableCell
                       className={`font-mono text-xs tabular-nums text-muted-foreground ${TD}`}
                     >
-                      {payment.date.getTime()
-                        ? payment.date.toLocaleDateString()
-                        : "–"}
+                      {payment.date.getTime() ? formatDate(payment.date) : "–"}
                     </TableCell>
                     <TableCell className={`whitespace-normal ${TD}`}>
                       {payment.description || "–"}

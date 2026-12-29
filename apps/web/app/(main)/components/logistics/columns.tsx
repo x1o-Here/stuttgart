@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 import { tagsColumnFilterFn } from "@/lib/helpers/transaction-tags";
 import { useLookupStore } from "@/stores/use-lookup-store";
@@ -44,12 +45,12 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   {
     accessorKey: "date",
     header: "Date",
-    size: 90,
+    size: 120,
     cell: ({ row }) => {
       const date = toDate(row.getValue("date"));
       return (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {date ? date.toLocaleDateString() : "-"}
+          {date ? formatDate(date) : "-"}
         </span>
       );
     },
@@ -106,7 +107,7 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   {
     accessorKey: "amount",
     header: () => <div className="text-right">Amount</div>,
-    size: 125,
+    size: 140,
     cell: ({ row }) => {
       const amount = parseFloat(row.getValue("amount"));
       const formatted = new Intl.NumberFormat("en-US", {

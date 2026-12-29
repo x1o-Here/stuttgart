@@ -5,7 +5,10 @@ import { CHART_STATUS_LABEL } from "@stuttgart/shared/running-charts/status";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -20,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
+import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
 import {
   type CashMemoDto,
@@ -29,6 +33,8 @@ import {
   useAssignableCharts,
 } from "@/lib/data/cash-memos";
 import { useClients } from "@/lib/data/clients";
+import { formatDate } from "@/lib/helpers/format-date";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
   leavePage,
@@ -37,7 +43,6 @@ import {
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { VehiclePicker } from "../../clients/[id]/components/vehicle-picker";
 import {
-  formatDate,
   formatNumber,
   parseDateInput,
   TD,
@@ -112,9 +117,13 @@ export default function CashMemoForm({ memo }: Props) {
       .then((defaults) => {
         if (!cancelled) setNextBillNo(defaults.nextBillNo);
       })
-      .catch((loadError) =>
-        console.error("Failed to load the next bill no", loadError),
-      );
+      .catch((loadError) => {
+        console.error("Failed to load the next bill no", loadError);
+        if (cancelled) return;
+        notifyError(
+          "Couldn’t load the next bill number. Type it in, or reload the page.",
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -149,30 +158,36 @@ export default function CashMemoForm({ memo }: Props) {
     );
   }
 
-  function validate(): string {
+  /** Everything wrong with the form right now, by field. */
+  function findProblems(): Problems {
+    const found: Problems = {};
     const serial = Number(billNo);
     if (!Number.isInteger(serial) || serial < 1 || serial > 9999) {
-      return "Bill no must be a number from 0001 to 9999.";
+      found.billNo = "Enter a number from 0001 to 9999.";
     }
-    if (!date) return "Date is required.";
-    if (!vehicleId) return "Select the vehicle.";
-    if (!clientId) return "Select the customer.";
-    if (rows.length === 0) return "Add at least one trip.";
-    for (const [i, row] of rows.entries()) {
-      if (!row.chartId || !row.tripId) {
-        return `Pick the running chart and trip in row ${i + 1}.`;
+    if (!date) found.date = "Enter the date.";
+    if (!vehicleId) found.vehicle = "Select the vehicle.";
+    if (!clientId) found.client = "Select the customer.";
+    // Without a vehicle or its charts there are no rows on screen to mark.
+    if (!vehicleId) return found;
+    if (rows.length === 0) {
+      found.form = "Add at least one trip.";
+    } else if (!chartsLoading && charts.length === 0) {
+      found.form = "This vehicle has no trips left to bill.";
+    } else {
+      for (const row of rows) {
+        if (!row.chartId) found[`${row.id}.chart`] = "Select the chart.";
+        else if (!row.tripId) found[`${row.id}.trip`] = "Select the trip.";
       }
     }
-    return "";
+    return found;
   }
+  const { count, problem, check } = useProblems(findProblems());
 
   async function save() {
     if (!activeCompany) return;
-    const problem = validate();
-    if (problem) {
-      setError(problem);
-      return;
-    }
+    setError("");
+    if (!check() || hasUnreadableDate()) return;
     const input = {
       billNo: Number(billNo),
       date,
@@ -187,6 +202,9 @@ export default function CashMemoForm({ memo }: Props) {
         ? await updateCashMemo(activeCompany, memo.id, input)
         : await createCashMemo(activeCompany, input);
       leavePage(router, `/cash-memos/${saved.id}`);
+      notifySuccess(
+        `Cash memo ${memo ? "saved" : "created"} · ${formatSequence(input.billNo)}`,
+      );
     } catch (saveError) {
       console.error("Failed to save cash memo", saveError);
       setError(
@@ -223,22 +241,24 @@ export default function CashMemoForm({ memo }: Props) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="cm-bill">Bill no</Label>
-          <Input
-            id="cm-bill"
-            inputMode="numeric"
-            maxLength={4}
-            className="font-mono"
-            value={billNo}
-            onChange={(e) => {
-              setBillTouched(true);
-              setBillNo(e.target.value.replace(/\D/g, ""));
-            }}
-            onBlur={() => {
-              if (billNo && Number(billNo) > 0) {
-                setBillNo(formatSequence(Number(billNo)));
-              }
-            }}
-          />
+          <CheckedField message={problem("billNo")}>
+            <Input
+              id="cm-bill"
+              inputMode="numeric"
+              maxLength={4}
+              className="font-mono"
+              value={billNo}
+              onChange={(e) => {
+                setBillTouched(true);
+                setBillNo(e.target.value.replace(/\D/g, ""));
+              }}
+              onBlur={() => {
+                if (billNo && Number(billNo) > 0) {
+                  setBillNo(formatSequence(Number(billNo)));
+                }
+              }}
+            />
+          </CheckedField>
           {nextBillNo !== null && Number(billNo) !== nextBillNo ? (
             <p className="text-xs text-muted-foreground">
               Next free bill no is{" "}
@@ -257,27 +277,31 @@ export default function CashMemoForm({ memo }: Props) {
         </div>
         <div className="flex flex-col gap-2">
           <Label>Vehicle</Label>
-          <VehiclePicker
-            value={vehicle?.name ?? ""}
-            vehicles={vehicles}
-            onChange={(name) => {
-              const picked = useLookupStore
-                .getState()
-                .vehicles.find((v) => v.name === name);
-              const nextId = picked?.id ?? "";
-              if (nextId === vehicleId) return;
-              setVehicleId(nextId);
-              // Trips belong to the vehicle's running charts: start over.
-              setRows([newRow()]);
-            }}
-          />
+          <CheckedField message={problem("vehicle")}>
+            <VehiclePicker
+              value={vehicle?.name ?? ""}
+              vehicles={vehicles}
+              onChange={(name) => {
+                const picked = useLookupStore
+                  .getState()
+                  .vehicles.find((v) => v.name === name);
+                const nextId = picked?.id ?? "";
+                if (nextId === vehicleId) return;
+                setVehicleId(nextId);
+                // Trips belong to the vehicle's running charts: start over.
+                setRows([newRow()]);
+              }}
+            />
+          </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
           <Label>Customer</Label>
           <Select value={clientId} onValueChange={setClientId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select customer" />
-            </SelectTrigger>
+            <CheckedField message={problem("client")}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select customer" />
+              </SelectTrigger>
+            </CheckedField>
             <SelectContent>
               {clients.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
@@ -345,12 +369,14 @@ export default function CashMemoForm({ memo }: Props) {
                             patchRow(row.id, { chartId, tripId: "" })
                           }
                         >
-                          <SelectTrigger
-                            className="w-48"
-                            aria-label="Running chart no"
-                          >
-                            <SelectValue placeholder="Select chart" />
-                          </SelectTrigger>
+                          <CheckedField message={problem(`${row.id}.chart`)}>
+                            <SelectTrigger
+                              className="w-48"
+                              aria-label="Running chart no"
+                            >
+                              <SelectValue placeholder="Select chart" />
+                            </SelectTrigger>
+                          </CheckedField>
                           <SelectContent>
                             {charts.map((c) => (
                               <SelectItem key={c.id} value={c.id}>
@@ -374,9 +400,11 @@ export default function CashMemoForm({ memo }: Props) {
                             patchRow(row.id, { tripId })
                           }
                         >
-                          <SelectTrigger className="w-56" aria-label="Trip">
-                            <SelectValue placeholder="Select trip" />
-                          </SelectTrigger>
+                          <CheckedField message={problem(`${row.id}.trip`)}>
+                            <SelectTrigger className="w-56" aria-label="Trip">
+                              <SelectValue placeholder="Select trip" />
+                            </SelectTrigger>
+                          </CheckedField>
                           <SelectContent>
                             {tripOptions.map((t) => (
                               <SelectItem key={t.id} value={t.id}>
@@ -445,8 +473,12 @@ export default function CashMemoForm({ memo }: Props) {
       </section>
 
       <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+        {error || problem("form") ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error || problem("form")}
+          </p>
+        ) : count > 0 ? (
+          <ProblemCount count={count} />
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
             {pickedTripIds.size} {pickedTripIds.size === 1 ? "trip" : "trips"}

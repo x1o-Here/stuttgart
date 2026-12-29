@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { usesApi } from "@/lib/data/flags";
 import { identityApi } from "@/lib/data/identity/api";
+import { notifySuccess } from "@/lib/helpers/notify";
 import type { UserData } from "./columns";
 
 interface UserActionsProps {
@@ -42,6 +43,7 @@ export function UserActions({ user, onChanged }: UserActionsProps) {
         await identityApi.removeUser(user.id);
         setRemoveOpen(false);
         onChanged?.();
+        notifySuccess(`User removed · ${user.username || user.email}`);
         return;
       }
       const token = await currentUser?.getIdToken();
@@ -52,6 +54,7 @@ export function UserActions({ user, onChanged }: UserActionsProps) {
       );
       setRemoveOpen(false);
       onChanged?.();
+      notifySuccess(`User removed · ${user.username || user.email}`);
     } catch (error) {
       console.error("Error removing user:", error);
       setRemoveError(

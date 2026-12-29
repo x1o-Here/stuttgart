@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { type CompanyRecord, mapCompanyDoc } from "@/lib/companies/types";
@@ -25,10 +26,19 @@ export default function EditClientInvoicePage() {
   const [companyLoading, setCompanyLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     if (!activeCompany || !clientId || !invoiceId) return;
 
     setLoading(true);
+    setFailed(false);
+    // Without an error handler a failed load would show "Loading" forever.
+    const onError = (error: Error) => {
+      console.error("Failed to load this invoice:", error);
+      setFailed(true);
+    };
+
     const unsubscribeInvoice = onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId, "invoices", invoiceId],
@@ -51,11 +61,7 @@ export default function EditClientInvoicePage() {
         }
         setLoading(false);
       },
-      (error) => {
-        console.error("Failed to fetch invoice for edit:", error);
-        setNotFound(true);
-        setLoading(false);
-      },
+      onError,
     );
 
     const unsubscribeCompany = onLiveDoc(
@@ -72,6 +78,7 @@ export default function EditClientInvoicePage() {
         );
         setCompanyLoading(false);
       },
+      onError,
     );
 
     return () => {
@@ -86,6 +93,19 @@ export default function EditClientInvoicePage() {
   }, [company, invoice]);
 
   const pageLoading = loading || companyLoading;
+
+  if (pageLoading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this invoice"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (pageLoading) {
     return (

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 const vehicleSchema = z.object({
@@ -72,6 +75,7 @@ export default function VehicleFormDialog({
     onOpenChange?.(next);
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const createItem = useLookupStore((s) => s.createItem);
   const updateItem = useLookupStore((s) => s.updateItem);
@@ -93,6 +97,7 @@ export default function VehicleFormDialog({
 
   useEffect(() => {
     if (open) {
+      setError("");
       form.reset({
         name: vehicle?.name ?? initialName,
         description: vehicle?.description ?? "",
@@ -127,6 +132,7 @@ export default function VehicleFormDialog({
 
     try {
       setIsSubmitting(true);
+      setError("");
       if (isEdit) {
         await updateItem(activeCompany, user.uid, "vehicles", vehicle.id, {
           name,
@@ -141,8 +147,12 @@ export default function VehicleFormDialog({
       form.reset();
       setOpen(false);
       onSaved?.(name);
-    } catch (error) {
-      console.error(`Failed to ${isEdit ? "update" : "create"} vehicle`, error);
+      notifySuccess(`Vehicle ${isEdit ? "saved" : "added"} · ${name}`);
+    } catch (err) {
+      console.error(`Failed to ${isEdit ? "update" : "create"} vehicle`, err);
+      setError(
+        errorMessage(err, "Couldn’t save the vehicle. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -234,7 +244,7 @@ export default function VehicleFormDialog({
                     className="sm:col-span-2"
                   >
                     <FieldLabel htmlFor={`${formId}-description`}>
-                      Description
+                      Description <OptionalMark />
                     </FieldLabel>
                     <Textarea
                       {...field}
@@ -253,6 +263,7 @@ export default function VehicleFormDialog({
           </FieldGroup>
         </form>
         <RuledDialogFooter
+          error={error}
           summary={
             watchedName
               ? `${isEdit ? "Saves" : "Adds"} ${watchedName} to the fleet`

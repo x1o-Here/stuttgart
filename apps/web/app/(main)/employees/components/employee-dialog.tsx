@@ -42,6 +42,7 @@ import {
   type Employee,
   updateEmployee,
 } from "@/lib/data/employees";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 /** Add an employee, or (with `employee`) edit their number, name and role. */
@@ -87,6 +88,9 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
         await createEmployee(activeCompany, data);
       }
       setOpen(false);
+      notifySuccess(
+        `Employee ${isEdit ? "saved" : "added"} · ${data.name.trim()}`,
+      );
     } catch (err) {
       console.error("Failed to save employee", err);
       setError(

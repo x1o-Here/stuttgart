@@ -18,6 +18,7 @@ import { useState } from "react";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
+import { dateSearchText } from "@/lib/helpers/format-date";
 import type { ClientInvoice } from "./invoices-columns";
 import { InvoicesSortPopover } from "./invoices-sort-popover";
 import InvoicesStatusFilter from "./invoices-status-filter";
@@ -38,7 +39,7 @@ const fuzzyFilter = (
     if (cellValue === undefined || cellValue === null) return false;
 
     if (cellValue instanceof Date) {
-      return cellValue.toLocaleDateString().toLowerCase().includes(searchValue);
+      return dateSearchText(cellValue).includes(searchValue);
     }
 
     if (typeof cellValue === "number") {

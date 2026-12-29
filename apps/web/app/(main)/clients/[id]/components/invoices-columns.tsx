@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 
 export type InvoiceStatus =
@@ -74,7 +75,7 @@ export function getInvoicesColumns(
         const date = toDate(row.original.date);
         return (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {date ? date.toLocaleDateString() : "–"}
+            {date ? formatDate(date) : "–"}
           </span>
         );
       },

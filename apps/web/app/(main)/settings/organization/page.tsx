@@ -2,6 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
@@ -18,7 +19,7 @@ import { VatSetting } from "../components/organization-settings";
  */
 export default function OrganizationSettingsPage() {
   const { role } = useAuth();
-  const { company, loading } = useActiveCompany();
+  const { company, loading, error } = useActiveCompany();
   const [editing, setEditing] = useState(false);
   const canManage = role === "admin" || role === "manager";
 
@@ -27,6 +28,16 @@ export default function OrganizationSettingsPage() {
       <div className="p-4 md:p-8">
         <LoadingState message="Loading organization..." variant="skeleton" />
       </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <LoadError
+        variant="page"
+        what="the organization"
+        back={{ href: "/settings", label: "settings" }}
+      />
     );
   }
 
@@ -53,9 +64,8 @@ export default function OrganizationSettingsPage() {
     <div className="page">
       <PageHeader
         back={{ href: "/settings", label: "Settings" }}
-        eyebrow="Settings · Organization"
-        lead="Organization"
-        title="settings."
+        eyebrow="Settings"
+        title="Organization"
         description={`${company.name} · switch companies from the sidebar to change another one`}
         actions={
           canManage ? (

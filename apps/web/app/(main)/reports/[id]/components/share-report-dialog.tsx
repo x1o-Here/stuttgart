@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { notifyError } from "@/lib/helpers/notify";
 
 type ShareReportDialogProps = {
   open: boolean;
@@ -41,6 +42,7 @@ export default function ShareReportDialog({
       window.setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       console.error("Failed to copy report link:", error);
+      notifyError("Couldn’t copy the link. Select it and copy it by hand.");
     }
   }
 

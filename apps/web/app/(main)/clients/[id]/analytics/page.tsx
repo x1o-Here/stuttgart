@@ -15,6 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TruncatedText } from "@/components/shared/truncated-text";
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { onLiveCollection, onLiveDoc, readCollection } from "@/lib/data/live";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 import {
   type InvoiceStatus,
@@ -167,6 +169,7 @@ export default function ClientAnalyticsPage() {
   const [clientName, setClientName] = useState("");
   const [clientLoading, setClientLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [invoices, setInvoices] = useState<ClientAnalyticsInvoiceRow[]>([]);
   const [payments, setPayments] = useState<ClientAnalyticsPaymentRow[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
@@ -177,6 +180,7 @@ export default function ClientAnalyticsPage() {
     if (!activeCompany || !clientId) return;
 
     setClientLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId],
@@ -193,8 +197,7 @@ export default function ClientAnalyticsPage() {
       },
       (error) => {
         console.error("Failed to fetch client for analytics:", error);
-        setNotFound(true);
-        setClientLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId]);
@@ -203,6 +206,7 @@ export default function ClientAnalyticsPage() {
     if (!activeCompany || !clientId || notFound) return;
 
     setDataLoading(true);
+    setFailed(false);
 
     return onLiveCollection(
       "ledger",
@@ -300,15 +304,15 @@ export default function ClientAnalyticsPage() {
               .flat()
               .sort((a, b) => b.date.getTime() - a.date.getTime()),
           );
+          setDataLoading(false);
         } catch (error) {
           console.error("Failed to load client analytics data:", error);
-        } finally {
-          setDataLoading(false);
+          setFailed(true);
         }
       },
       (error) => {
         console.error("Failed to subscribe to client invoices:", error);
-        setDataLoading(false);
+        setFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
@@ -376,7 +380,20 @@ export default function ClientAnalyticsPage() {
     [clientName, summary, invoices, payments, monthly, statusBreakdown],
   );
 
-  const loading = clientLoading || dataLoading;
+  const loading = clientLoading || (dataLoading && !notFound);
+
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this client’s analytics"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -568,9 +585,7 @@ export default function ClientAnalyticsPage() {
                 invoices.map((invoice) => (
                   <TableRow key={invoice.id}>
                     <TableCell className="pl-4 font-mono text-xs tabular-nums text-muted-foreground">
-                      {invoice.date.getTime()
-                        ? invoice.date.toLocaleDateString()
-                        : "–"}
+                      {invoice.date.getTime() ? formatDate(invoice.date) : "–"}
                     </TableCell>
                     <TableCell className="font-mono">
                       {invoice.taxInvoiceNo}
@@ -628,9 +643,7 @@ export default function ClientAnalyticsPage() {
                 payments.map((payment) => (
                   <TableRow key={`${payment.invoiceId}-${payment.id}`}>
                     <TableCell className="pl-4 font-mono text-xs tabular-nums text-muted-foreground">
-                      {payment.date.getTime()
-                        ? payment.date.toLocaleDateString()
-                        : "–"}
+                      {payment.date.getTime() ? formatDate(payment.date) : "–"}
                     </TableCell>
                     <TableCell className="font-mono">
                       {payment.invoiceNo || "–"}

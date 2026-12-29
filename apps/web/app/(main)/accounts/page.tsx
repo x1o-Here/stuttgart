@@ -13,6 +13,7 @@ import {
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TruncatedText } from "@/components/shared/truncated-text";
@@ -36,7 +37,7 @@ import AddAccountDialog from "./components/add-account-dialog";
 const ACCOUNTS_PAGE_SIZE = 12;
 
 export default function AccountsPage() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const accountTypes = useLookupStore((s) => s.accountTypes);
   const accountTypesLoading = useLookupStore((s) => s.loading["account-types"]);
 
@@ -104,13 +105,14 @@ export default function AccountsPage() {
   return (
     <div className="page page-fill">
       <PageHeader
-        eyebrow="Finance · Accounts"
-        lead="Chart of"
-        title="accounts."
+        eyebrow="Finance"
+        title="Accounts"
         description={
           loading
             ? "Loading accounts…"
-            : `${filteredRows.length} shown · ${accounts.length} in total`
+            : error
+              ? "Not loaded"
+              : `${filteredRows.length} shown · ${accounts.length} in total`
         }
         actions={<AddAccountDialog />}
       />
@@ -172,6 +174,8 @@ export default function AccountsPage() {
               rows={6}
             />
           </div>
+        ) : error ? (
+          <LoadError what="accounts" />
         ) : filteredRows.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground">
             No accounts match this search.

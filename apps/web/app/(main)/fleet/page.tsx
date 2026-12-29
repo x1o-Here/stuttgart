@@ -13,19 +13,21 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
 import { useSpareParts } from "@/hooks/use-spare-parts";
-import { useLookupStore } from "@/stores/use-lookup-store";
+import { useLookupFailed, useLookupStore } from "@/stores/use-lookup-store";
 import DeleteModal from "../settings/[...setting]/components/modals/delete-modal";
 import VehicleFormDialog, {
   type VehicleRow,
 } from "./components/vehicle-form-dialog";
 
-type FleetRow = VehicleRow & { partsCount: number };
+/** `partsCount` is null until (or unless) the parts have loaded. */
+type FleetRow = VehicleRow & { partsCount: number | null };
 
 const columns: ColumnDef<FleetRow>[] = [
   {
@@ -74,7 +76,7 @@ const columns: ColumnDef<FleetRow>[] = [
           row.original.partsCount ? "text-foreground" : "text-muted-foreground"
         }`}
       >
-        {row.original.partsCount}
+        {row.original.partsCount ?? "–"}
       </div>
     ),
   },
@@ -112,9 +114,11 @@ export default function FleetPage() {
   const router = useRouter();
   const vehicles = useLookupStore((s) => s.vehicles);
   const isLoading = useLookupStore((s) => s.loading.vehicles);
+  const failed = useLookupFailed("vehicles");
   const [globalFilter, setGlobalFilter] = useState("");
 
-  const { parts } = useSpareParts();
+  const { parts, loading: partsLoading, error: partsError } = useSpareParts();
+  const partsKnown = !partsLoading && !partsError;
   const data = useMemo<FleetRow[]>(() => {
     const fitted = new Map<string, number>();
     for (const part of parts) {
@@ -126,9 +130,9 @@ export default function FleetPage() {
       id,
       name,
       description: description ?? "",
-      partsCount: fitted.get(id) ?? 0,
+      partsCount: partsKnown ? (fitted.get(id) ?? 0) : null,
     }));
-  }, [vehicles, parts]);
+  }, [vehicles, parts, partsKnown]);
 
   const table = useReactTable({
     defaultColumn: {
@@ -148,13 +152,14 @@ export default function FleetPage() {
   return (
     <div className="page page-fill">
       <PageHeader
-        eyebrow="Operations · Fleet"
-        lead="Fleet"
-        title="register."
+        eyebrow="Operations"
+        title="Fleet"
         description={
           isLoading
             ? "Loading vehicles…"
-            : `${data.length} ${data.length === 1 ? "vehicle" : "vehicles"}`
+            : failed
+              ? "Not loaded"
+              : `${data.length} ${data.length === 1 ? "vehicle" : "vehicles"}`
         }
         actions={<VehicleFormDialog />}
       />
@@ -167,6 +172,8 @@ export default function FleetPage() {
             rows={5}
           />
         </div>
+      ) : failed ? (
+        <LoadError what="vehicles" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 px-4 py-3">

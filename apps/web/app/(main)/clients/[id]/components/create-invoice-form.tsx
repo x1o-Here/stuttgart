@@ -8,7 +8,11 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -18,9 +22,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
+import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
 import { fetchCashMemo, useCashMemos } from "@/lib/data/cash-memos";
 import { nextInvoiceSequence, saveInvoice } from "@/lib/data/ledger";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
   leavePage,
@@ -119,6 +125,11 @@ function isBlankLine(line: DraftLine) {
   );
 }
 
+/** Description, and custom columns the template doesn't mark as required. */
+function isOptionalColumn(column: TemplateColumn) {
+  return column.system ? column.key === "description" : !column.required;
+}
+
 function newLine(columns: TemplateColumn[]): DraftLine {
   return {
     id: crypto.randomUUID(),
@@ -173,9 +184,13 @@ export default function CreateInvoiceForm({
       .then((sequence) => {
         if (!cancelled) setNextSequence(sequence);
       })
-      .catch((loadError) =>
-        console.error("Failed to load the next invoice number", loadError),
-      );
+      .catch((loadError) => {
+        console.error("Failed to load the next invoice number", loadError);
+        if (cancelled) return;
+        notifyError(
+          "Couldn’t load the next invoice number. Type it in, or reload the page.",
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -345,67 +360,49 @@ export default function CreateInvoiceForm({
     );
   }
 
-  function validate() {
-    if (!taxInvoiceNo.trim()) return "Tax invoice number is required.";
-    if (invoiceSequence(taxInvoiceNo) === null) {
-      return "The invoice number must end with its running number, e.g. 26JUL_DMKT_0124.";
+  /** Everything wrong with the form right now, by field. */
+  function findProblems(): Problems {
+    const found: Problems = {};
+    if (!taxInvoiceNo.trim()) {
+      found.number = "Enter the invoice number.";
+    } else if (invoiceSequence(taxInvoiceNo) === null) {
+      found.number = "Must end with its running number, e.g. 26JUL_DMKT_0124.";
     }
-    if (!invoiceDate || !deliveryDate) {
-      return "Invoice and delivery dates are required.";
-    }
-    if (!placeOfSupply.trim()) return "Place of supply is required.";
-    if (lines.length === 0) return "Add at least one cost item.";
+    if (!invoiceDate) found.invoiceDate = "Enter the invoice date.";
+    if (!deliveryDate) found.deliveryDate = "Enter the delivery date.";
+    if (!placeOfSupply.trim()) found.place = "Enter the place of supply.";
+    if (lines.length === 0) found.form = "Add at least one row.";
 
-    for (const [index, line] of resolvedLines.entries()) {
-      if (
-        !line.date ||
-        !line.vehicleNo ||
-        line.quantity === "" ||
-        line.rate === "" ||
-        line.amount === ""
-      ) {
-        return `Complete the default fields in row ${index + 1}.`;
+    const isNumber = (value: string) =>
+      value.trim() !== "" && Number.isFinite(Number(value));
+    for (const line of resolvedLines) {
+      if (!line.date) found[`${line.id}.date`] = "Enter the date.";
+      if (!line.vehicleNo)
+        found[`${line.id}.vehicleNo`] = "Select the vehicle.";
+      for (const key of ["quantity", "rate", "amount"] as const) {
+        if (!isNumber(line[key]))
+          found[`${line.id}.${key}`] = "Enter a number.";
       }
-      if (
-        !Number.isFinite(Number(line.quantity)) ||
-        !Number.isFinite(Number(line.rate)) ||
-        !Number.isFinite(Number(line.amount))
-      ) {
-        return `Quantity, rate and amount must be valid numbers in row ${index + 1}.`;
-      }
-      const missingCustom = customColumns.find(
-        (column) =>
-          column.required &&
-          !String(line.customValues[column.key] ?? "").trim(),
-      );
-      if (missingCustom) {
-        return `${missingCustom.label} is required in row ${index + 1}.`;
-      }
-      const invalidCustom = customColumns.find((column) => {
+      for (const column of customColumns) {
         const value = String(line.customValues[column.key] ?? "").trim();
-        if (!value) return false;
-        if (column.type === "number" || column.type === "decimal") {
-          return !Number.isFinite(Number(value));
+        const key = `${line.id}.${column.key}`;
+        if (!value) {
+          if (column.required) found[key] = `Enter ${column.label}.`;
+        } else if (column.type === "number" || column.type === "decimal") {
+          if (!isNumber(value)) found[key] = "Enter a number.";
+        } else if (column.type === "date" && !parseDateInput(value)) {
+          found[key] = "Enter a date.";
         }
-        if (column.type === "date") {
-          return Number.isNaN(new Date(`${value}T00:00:00`).getTime());
-        }
-        return false;
-      });
-      if (invalidCustom) {
-        return `${invalidCustom.label} has an invalid value in row ${index + 1}.`;
       }
     }
-    return "";
+    return found;
   }
+  const { count, problem, check } = useProblems(findProblems());
 
   async function createInvoice() {
     if (!activeCompany || !user) return;
-    const validationError = validate();
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
+    setError("");
+    if (!check() || hasUnreadableDate()) return;
 
     try {
       setSaving(true);
@@ -428,6 +425,9 @@ export default function CreateInvoiceForm({
         user,
       });
       leavePage(router, `/clients/${client.id}/invoices/${savedId}`);
+      notifySuccess(
+        `Invoice ${isEditing ? "saved" : "created"} · ${taxInvoiceNo.trim()}`,
+      );
     } catch (createError) {
       console.error(
         isEditing ? "Failed to update invoice" : "Failed to create invoice",
@@ -495,8 +495,6 @@ export default function CreateInvoiceForm({
     index: number,
   ) {
     switch (column.key) {
-      case "no":
-        return index + 1;
       case "date":
         return (
           <CalendarPopover
@@ -604,15 +602,17 @@ export default function CreateInvoiceForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="invoice-no">Tax invoice no</Label>
-          <Input
-            id="invoice-no"
-            className="font-mono"
-            value={taxInvoiceNo}
-            onChange={(event) => {
-              setNumberTouched(true);
-              setTaxInvoiceNo(event.target.value);
-            }}
-          />
+          <CheckedField message={problem("number")}>
+            <Input
+              id="invoice-no"
+              className="font-mono"
+              value={taxInvoiceNo}
+              onChange={(event) => {
+                setNumberTouched(true);
+                setTaxInvoiceNo(event.target.value);
+              }}
+            />
+          </CheckedField>
           {nextSequence !== null &&
           invoiceSequence(taxInvoiceNo) !== nextSequence ? (
             <p className="text-xs text-muted-foreground">
@@ -644,15 +644,19 @@ export default function CreateInvoiceForm({
         </div>
         <div className="flex flex-col gap-2 md:col-span-2">
           <Label htmlFor="invoice-place">Place of supply</Label>
-          <Textarea
-            id="invoice-place"
-            rows={2}
-            value={placeOfSupply}
-            onChange={(event) => setPlaceOfSupply(event.target.value)}
-          />
+          <CheckedField message={problem("place")}>
+            <Textarea
+              id="invoice-place"
+              rows={2}
+              value={placeOfSupply}
+              onChange={(event) => setPlaceOfSupply(event.target.value)}
+            />
+          </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Cash memos</Label>
+          <Label>
+            Cash memos <OptionalMark />
+          </Label>
           {memoOptions.length === 0 ? (
             <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
               No draft memos for this client.
@@ -686,15 +690,16 @@ export default function CreateInvoiceForm({
             {memoLoading
               ? "Adding rows from the memo's trips…"
               : cashMemoIds.length === 0
-                ? "Optional. Tick any number of draft memos to add their trips as rows."
+                ? "Tick any number of draft memos to add their trips as rows."
                 : `${cashMemoIds.length} ${cashMemoIds.length === 1 ? "memo" : "memos"} on this invoice.`}
           </p>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="invoice-info">Additional information</Label>
+          <Label htmlFor="invoice-info">
+            Additional information <OptionalMark />
+          </Label>
           <Input
             id="invoice-info"
-            placeholder="Optional"
             value={additionalInfo}
             onChange={(event) => setAdditionalInfo(event.target.value)}
           />
@@ -727,7 +732,12 @@ export default function CreateInvoiceForm({
                     className="border-b px-2 py-2 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 md:first:pl-6"
                   >
                     {column.label}
-                    {column.required ? " *" : ""}
+                    {isOptionalColumn(column) ? (
+                      <>
+                        {" "}
+                        <OptionalMark />
+                      </>
+                    ) : null}
                   </th>
                 ))}
                 <th className="w-12 border-b pr-4 md:pr-6" />
@@ -743,9 +753,17 @@ export default function CreateInvoiceForm({
                         column.key === "no" ? "" : "min-w-32"
                       }`}
                     >
-                      {column.system
-                        ? renderSystemCell(column, line, index)
-                        : dynamicInput(column, line)}
+                      {column.key === "no" ? (
+                        index + 1
+                      ) : (
+                        <CheckedField
+                          message={problem(`${line.id}.${column.key}`)}
+                        >
+                          {column.system
+                            ? renderSystemCell(column, line, index)
+                            : dynamicInput(column, line)}
+                        </CheckedField>
+                      )}
                     </td>
                   ))}
                   <td className="py-2 pr-4 md:pr-6">
@@ -809,8 +827,12 @@ export default function CreateInvoiceForm({
       </section>
 
       <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+        {error || problem("form") ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error || problem("form")}
+          </p>
+        ) : count > 0 ? (
+          <ProblemCount count={count} />
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
             {lines.length} {lines.length === 1 ? "line" : "lines"} · LKR{" "}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import {
@@ -15,7 +16,7 @@ import { transactionsColumns } from "./components/transactions-columns";
 import { TransactionsDataTable } from "./components/transactions-table";
 
 function AccountPageContent({ accountId }: { accountId: string }) {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const account = accounts.find((acc) => acc.id === accountId);
 
   const transactionsWithRB = useMemo(() => {
@@ -77,6 +78,16 @@ function AccountPageContent({ accountId }: { accountId: string }) {
           />
         </div>
       </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <LoadError
+        variant="page"
+        what="this account"
+        back={{ href: "/accounts", label: "accounts" }}
+      />
     );
   }
 

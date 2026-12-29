@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatDate } from "@/lib/helpers/format-date";
 import type {
   ClientSnapshot,
   DeliveryDetails,
@@ -33,13 +34,6 @@ function formatAmount(value: number) {
   });
 }
 
-function formatDate(value?: Date) {
-  if (!value || Number.isNaN(value.getTime()) || value.getTime() === 0) {
-    return "—";
-  }
-  return value.toLocaleDateString();
-}
-
 function displayCustomValue(
   column: TemplateColumn,
   value: string | number | undefined,
@@ -50,9 +44,7 @@ function displayCustomValue(
   }
   if (column.type === "date") {
     const date = new Date(String(value));
-    return Number.isNaN(date.getTime())
-      ? String(value)
-      : date.toLocaleDateString();
+    return Number.isNaN(date.getTime()) ? String(value) : formatDate(date);
   }
   return String(value);
 }

@@ -58,18 +58,18 @@ export function useCustomReports() {
   const { activeCompany } = useAuth();
   const [reports, setReports] = useState<CustomReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) {
       setReports([]);
       setLoading(false);
-      setError(null);
+      setFailed(false);
       return;
     }
 
     setLoading(true);
-    setError(null);
+    setFailed(false);
 
     const reportsRef = collection(db, "companies", activeCompany, "reports");
 
@@ -89,38 +89,40 @@ export function useCustomReports() {
 
         setReports(next);
         setLoading(false);
-        setError(null);
       },
       (err) => {
         console.error("Failed to fetch custom reports:", err);
-        setReports([]);
-        setLoading(false);
-        setError("Failed to load reports");
+        setFailed(true);
       },
     );
 
     return () => unsubscribe();
   }, [activeCompany]);
 
-  return { reports, loading, error };
+  return {
+    reports,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
 export function useCustomReport(reportId: string | undefined) {
   const { activeCompany } = useAuth();
   const [report, setReport] = useState<CustomReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !reportId) {
       setReport(null);
       setLoading(false);
-      setError(null);
+      setFailed(false);
       return;
     }
 
     setLoading(true);
-    setError(null);
+    setFailed(false);
 
     const reportRef = doc(db, "companies", activeCompany, "reports", reportId);
 
@@ -132,30 +134,27 @@ export function useCustomReport(reportId: string | undefined) {
         if (!snapshot.exists()) {
           setReport(null);
           setLoading(false);
-          setError("Report not found");
           return;
         }
 
         const mapped = mapReportDoc(snapshot.id, snapshot.data());
-        if (mapped.entityStatus === false) {
-          setReport(null);
-          setError("Report not found");
-        } else {
-          setReport(mapped);
-          setError(null);
-        }
+        setReport(mapped.entityStatus === false ? null : mapped);
         setLoading(false);
       },
       (err) => {
         console.error("Failed to fetch custom report:", err);
-        setReport(null);
-        setLoading(false);
-        setError("Failed to load report");
+        setFailed(true);
       },
     );
 
     return () => unsubscribe();
   }, [activeCompany, reportId]);
 
-  return { report, loading, error };
+  return {
+    /** Null when it doesn't exist (or while `loading` / `error`). */
+    report,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }

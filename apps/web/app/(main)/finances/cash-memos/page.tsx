@@ -15,26 +15,24 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemos } from "@/lib/data/cash-memos";
+import { formatDate } from "@/lib/helpers/format-date";
 import { CashMemoActions } from "../../cash-memos/components/cash-memo-actions";
 import { CashMemoStatusBadge } from "../../cash-memos/components/memo-status-badge";
-import { formatDate } from "../../running-charts/components/chart-format";
 import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
 
 export default function FinanceCashMemosPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: memos = [],
-    isLoading,
-    error,
-  } = useCashMemos(activeCompany ?? "");
+  const { data, isLoading, error } = useCashMemos(activeCompany ?? "");
+  const memos = data ?? [];
 
   return (
     <FinanceSection
       label="Cash memos"
       count={memos.length}
       loading={isLoading}
-      error={error}
+      // A failed refresh keeps the list already on screen.
+      error={data === undefined ? error : null}
       empty="No cash memos yet."
       action={
         <Button asChild size="sm" variant="outline">

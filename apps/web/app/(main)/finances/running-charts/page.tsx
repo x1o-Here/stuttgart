@@ -15,10 +15,8 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useRunningCharts } from "@/lib/data/running-charts";
-import {
-  formatDate,
-  formatMoney,
-} from "../../running-charts/components/chart-format";
+import { formatDate } from "@/lib/helpers/format-date";
+import { formatMoney } from "../../running-charts/components/chart-format";
 import { RunningChartActions } from "../../running-charts/components/running-chart-actions";
 import { ChartStatusBadge } from "../../running-charts/components/status-badge";
 import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
@@ -26,18 +24,16 @@ import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
 export default function FinanceRunningChartsPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: charts = [],
-    isLoading,
-    error,
-  } = useRunningCharts(activeCompany ?? "");
+  const { data, isLoading, error } = useRunningCharts(activeCompany ?? "");
+  const charts = data ?? [];
 
   return (
     <FinanceSection
       label="Running charts"
       count={charts.length}
       loading={isLoading}
-      error={error}
+      // A failed refresh keeps the list already on screen.
+      error={data === undefined ? error : null}
       empty="No running charts yet."
       action={
         <Button asChild size="sm" variant="outline">

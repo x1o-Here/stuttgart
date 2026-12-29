@@ -21,7 +21,7 @@ like `bg-zinc-100` or `text-gray-600`.** Everything must work in light and dark.
 2. **shadcn first.** Build from `components/ui` and style with tokens. Add a custom component only when shadcn has none.
 3. **Accent at 10% or less.** Coral marks the active nav item, one meter per view and chart series 1, plus the one primary button in light mode (dark mode's is white). Focus rings and single-measure bars are neutral.
 4. **Dots carry the character.** Progress, loading and the hero use dots. Don't add other decoration.
-5. **Two-tone headlines.** The lead phrase is muted, the subject is ink: "*Good morning,* Mike."
+5. **Two-tone headlines.** The lead phrase is muted, the subject is ink: "*Good morning,* Mike." Pages opened from the sidebar are titled with their menu name alone ("Clients"), with the sidebar group as the eyebrow.
 6. **Number only real steps.** Forms and dialogs number their sections. Read-only screens don't.
 7. **Figures are mono** with `tabular-nums`, right-aligned in tables.
 
@@ -64,7 +64,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 | Role | Spec |
 | --- | --- |
-| Page title | `heading` (Instrument Sans 400), two-tone, through `PageHeader` |
+| Page title | `heading` (Instrument Sans 400) through `PageHeader`; two-tone except on sidebar pages |
 | Panel title | `text-sm font-medium` |
 | Display number | `font-mono text-2xl` or `text-3xl font-light tabular-nums`, unit in `text-xs text-muted-foreground` |
 | Page eyebrow | `eyebrow` (Geist Mono, uppercase): `Finance · Accounts`. No parentheses |
@@ -99,6 +99,12 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 **Page header** (`PageHeader`): `eyebrow`, `lead` (muted), `title`, `description` (mono) and `actions`. Detail pages pass `back={{ href, label }}` with the destination's real name, never the word "Back". `HeaderFigure` is the figure on the right.
 
 **Buttons**: `default` is the one primary action per view, `outline` is secondary, `ghost` is for Cancel and icons, `destructive` confirms a deletion.
+
+**Dates**: always `formatDate` ("29 Dec 2026") or `formatDateTime` from `lib/helpers/format-date.ts`, never `toLocaleDateString`. Searches over dates use `dateSearchText`.
+
+**Required and optional fields**: fields are required unless their label ends with `<OptionalMark />` ("(optional)"). No asterisks and no "Optional" placeholders.
+
+**Checks on full-page forms**: `useProblems` with a `findProblems()` keyed by field, each control wrapped in `CheckedField`, and `ProblemCount` in the footer. Saving marks every wrong field and goes to the first; a mark clears once its field is right.
 
 **Tables**: `RuledTable` with `TableCaption` above and `TablePager` below. The header is sticky, mono and uppercase; amounts align right; dates are muted mono. Toolbar controls sit in one `flex flex-wrap gap-2` row, and every select has an `aria-label`. Date filters pass a `placeholder` ("From", "To").
 

@@ -16,6 +16,8 @@ import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { useUpdateClient } from "@/lib/data/clients";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   ClientFormSections,
   type ClientFormValues,
@@ -33,6 +35,7 @@ export default function EditClientDialog({
 }: EditClientDialogProps) {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const updateClient = useUpdateClient(activeCompany, clientId);
   const isSubmitting = updateClient.isPending;
@@ -41,7 +44,6 @@ export default function EditClientDialog({
     defaultValues,
     resolver: zodResolver(clientFormSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   useEffect(() => {
@@ -54,14 +56,19 @@ export default function EditClientDialog({
     if (!activeCompany || !user) return;
 
     try {
+      setError("");
       await updateClient.mutateAsync({
         input: data,
         previousName: defaultValues.name,
       });
       form.reset(data);
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to update client", error);
+      notifySuccess(`Client saved · ${data.name.trim()}`);
+    } catch (err) {
+      console.error("Failed to update client", err);
+      setError(
+        errorMessage(err, "Couldn’t save the client. Please try again."),
+      );
     }
   }
 
@@ -80,6 +87,7 @@ export default function EditClientDialog({
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setError("");
           setOpen(true);
           return;
         }
@@ -107,6 +115,7 @@ export default function EditClientDialog({
             <ClientFormSections form={form} />
           </form>
           <RuledDialogFooter
+            error={error}
             summary={
               form.formState.isDirty ? "Unsaved changes" : "No changes yet"
             }

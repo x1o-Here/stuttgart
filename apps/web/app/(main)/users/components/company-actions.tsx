@@ -13,6 +13,8 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { setCompanyActive } from "@/lib/data/identity";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { invalidateCompaniesCache } from "./companies-cache";
 import CompanyFormDialog from "./company-form-dialog";
 
@@ -26,6 +28,7 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const nextActive = !company.entityStatus;
 
   async function handleToggleStatus() {
@@ -33,13 +36,20 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
 
     try {
       setIsSubmitting(true);
+      setError("");
       await setCompanyActive(user, company, nextActive);
       invalidateCompaniesCache();
       await refreshProfile();
       setStatusOpen(false);
       onChanged?.();
-    } catch (error) {
-      console.error("Failed to update company status", error);
+      notifySuccess(
+        `${company.name} ${nextActive ? "activated" : "deactivated"}`,
+      );
+    } catch (err) {
+      console.error("Failed to update company status", err);
+      setError(
+        errorMessage(err, "Couldn’t change the status. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -64,7 +74,10 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
           </DropdownMenuItem>
           <DropdownMenuItem
             variant={company.entityStatus ? "destructive" : "default"}
-            onClick={() => setStatusOpen(true)}
+            onClick={() => {
+              setError("");
+              setStatusOpen(true);
+            }}
           >
             <Power />
             {company.entityStatus ? "Deactivate" : "Activate"}
@@ -84,7 +97,8 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
       <ConfirmationDialog
         open={statusOpen}
         onOpenChange={(next) => {
-          if (!isSubmitting) setStatusOpen(next);
+          if (isSubmitting) return;
+          setStatusOpen(next);
         }}
         eyebrow={`Company status · ${company.entityStatus ? "Active" : "Inactive"}`}
         lead={company.entityStatus ? "Deactivate" : "Activate"}
@@ -105,6 +119,7 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
         destructive={company.entityStatus}
         pending={isSubmitting}
         keepOpen
+        error={error}
         onConfirm={() => void handleToggleStatus()}
       />
     </>

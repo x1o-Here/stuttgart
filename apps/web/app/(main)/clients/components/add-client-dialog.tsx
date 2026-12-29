@@ -16,6 +16,8 @@ import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { useCreateClient } from "@/lib/data/clients";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 import {
   ClientFormSections,
   type ClientFormValues,
@@ -25,6 +27,7 @@ import {
 export default function AddClientDialog() {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const createClient = useCreateClient(activeCompany);
   const isSubmitting = createClient.isPending;
@@ -38,18 +41,25 @@ export default function AddClientDialog() {
     },
     resolver: zodResolver(clientFormSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   async function onSubmit(data: ClientFormValues) {
     if (!activeCompany || !user) return;
 
     try {
-      await createClient.mutateAsync(data);
+      setError("");
+      const created = await createClient.mutateAsync(data);
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to add client", error);
+      notifySuccess(
+        `Client created · ${data.name.trim()}`,
+        createdHref("/clients", created),
+      );
+    } catch (err) {
+      console.error("Failed to add client", err);
+      setError(
+        errorMessage(err, "Couldn’t create the client. Please try again."),
+      );
     }
   }
 
@@ -68,6 +78,7 @@ export default function AddClientDialog() {
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setError("");
           setOpen(true);
           return;
         }
@@ -95,6 +106,7 @@ export default function AddClientDialog() {
             <ClientFormSections form={form} />
           </form>
           <RuledDialogFooter
+            error={error}
             summary={
               form.watch("name")?.trim()
                 ? `Opens client and account “${form.watch("name").trim()}”`

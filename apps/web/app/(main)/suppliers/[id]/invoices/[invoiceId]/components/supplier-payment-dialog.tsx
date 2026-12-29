@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { InvoicePayment } from "@/app/(main)/clients/[id]/invoice-model";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -22,6 +25,7 @@ import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { isSupplierAccountTypeName } from "@/lib/constants/client-account";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { roundMoney } from "@/lib/invoices/money";
 import {
   SupplierInvoiceError,
@@ -141,6 +145,7 @@ export function SupplierPaymentDialog({
 
   async function handleSave() {
     if (!activeCompany || !user) return;
+    if (hasUnreadableDate()) return;
     if (!date) return setError("Payment date is required.");
     if (!description.trim()) return setError("Description is required.");
     if (!(amountValue > 0))
@@ -187,6 +192,9 @@ export function SupplierPaymentDialog({
       );
       setOpen(false);
       setJustAdded(false);
+      notifySuccess(
+        `${payment ? "Payment saved" : "Payment recorded"} · ${lkr(amountValue)}`,
+      );
     } catch (err) {
       console.error("Failed to save supplier payment", err);
       setError(
@@ -239,10 +247,11 @@ export function SupplierPaymentDialog({
             <CalendarPopover value={date} onChange={setDate} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="supplier-payment-cheque">Cheque no</Label>
+            <Label htmlFor="supplier-payment-cheque">
+              Cheque no <OptionalMark />
+            </Label>
             <Input
               id="supplier-payment-cheque"
-              placeholder="Optional"
               className="font-mono"
               value={chequeNo}
               onChange={(e) => setChequeNo(e.target.value)}

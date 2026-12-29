@@ -7,6 +7,7 @@ import AppSidebar from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { LeaveGuardHost } from "@/components/shared/leave-guard-host";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth, useAuth } from "@/contexts/auth-context";
 import { LookupSubscription } from "@/contexts/lookup-context";
 import { AccountsProvider } from "@/contexts/useAccountsContext";
@@ -39,6 +40,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <DataSourceBanner />
       <LeaveGuardHost />
+      <Toaster />
     </SidebarProvider>
   );
 }

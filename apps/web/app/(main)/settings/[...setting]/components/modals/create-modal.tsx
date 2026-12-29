@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { isSystemAccountTypeName } from "@/lib/constants/client-account";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { LookupFormFields } from "./lookup-form-fields";
 
 export const formSchema = z.object({
@@ -92,12 +94,14 @@ export default function CreateModal({
       form.reset();
       setOpen(false);
       onCreated?.(data.name.trim());
+      notifySuccess(`${entityLabel} added · ${data.name.trim()}`);
     } catch (error) {
       console.error(`Failed to create ${entityLabel}`, error);
       setFormError(
-        error instanceof Error
-          ? error.message
-          : `Failed to create ${entityLabel.toLowerCase()}.`,
+        errorMessage(
+          error,
+          `Couldn’t create the ${entityLabel.toLowerCase()}. Please try again.`,
+        ),
       );
     } finally {
       setIsSubmitting(false);

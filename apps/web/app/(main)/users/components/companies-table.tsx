@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { listCompanies } from "@/lib/data/identity";
@@ -15,13 +16,16 @@ export default function CompaniesTable({
   const { user, role } = useAuth();
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const loadCompanies = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
     try {
       setCompanies(await listCompanies(role, user));
     } catch (error) {
       console.error("Error fetching companies:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -47,6 +51,10 @@ export default function CompaniesTable({
         />
       </div>
     );
+  }
+
+  if (failed) {
+    return <LoadError what="companies" onRetry={() => void loadCompanies()} />;
   }
 
   return (

@@ -13,6 +13,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -35,7 +36,8 @@ import {
 } from "@/contexts/useAccountsContext";
 import { useSpareParts } from "@/hooks/use-spare-parts";
 import { useRunningCharts } from "@/lib/data/running-charts";
-import { useLookupStore } from "@/stores/use-lookup-store";
+import { formatDate } from "@/lib/helpers/format-date";
+import { useLookupFailed, useLookupStore } from "@/stores/use-lookup-store";
 import { buildLedgerTransactions } from "../../components/logistics/build-ledger-transactions";
 import { transactionsColumns } from "../../components/logistics/columns";
 import { RunningChartActions } from "../../running-charts/components/running-chart-actions";
@@ -77,11 +79,16 @@ function VehicleDetailContent() {
   const router = useRouter();
   const vehicles = useLookupStore((s) => s.vehicles);
   const vehiclesLoading = useLookupStore((s) => s.loading.vehicles);
-  const { accounts, loading: ledgerLoading } = useAccountsContext();
+  const vehiclesFailed = useLookupFailed("vehicles");
+  const {
+    accounts,
+    loading: ledgerLoading,
+    error: ledgerError,
+  } = useAccountsContext();
   const [globalFilter, setGlobalFilter] = useState("");
 
   const vehicle = vehicles.find((v) => v.id === params.id);
-  const { parts, loading: partsLoading } = useSpareParts();
+  const { parts, loading: partsLoading, error: partsError } = useSpareParts();
   const fittedParts = useMemo(
     () =>
       parts.filter(
@@ -92,10 +99,15 @@ function VehicleDetailContent() {
 
   const { activeCompany } = useAuth();
   const {
-    data: charts = [],
+    data: chartsData,
     isLoading: chartsLoading,
     error: chartsError,
   } = useRunningCharts(activeCompany ?? "", params.id);
+  const charts = chartsData ?? [];
+  // Figures that haven't loaded show "–", never zero.
+  const chartsUnknown = chartsData === undefined;
+  const ledgerUnknown = ledgerLoading || ledgerError;
+  const partsUnknown = partsLoading || partsError;
 
   const transactions = useMemo(() => {
     const number = vehicle?.name.trim().toLowerCase();
@@ -134,6 +146,16 @@ function VehicleDetailContent() {
     );
   }
 
+  if (!vehicle && vehiclesFailed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this vehicle"
+        back={{ href: "/fleet", label: "fleet" }}
+      />
+    );
+  }
+
   if (!vehicle) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
@@ -167,7 +189,7 @@ function VehicleDetailContent() {
       label: "Transactions",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
-          {ledgerLoading ? "–" : transactions.length}
+          {ledgerUnknown ? "–" : transactions.length}
         </span>
       ),
     },
@@ -177,7 +199,7 @@ function VehicleDetailContent() {
         <span className="flex items-baseline gap-2">
           <span className="font-mono text-xs text-muted-foreground">LKR</span>
           <span className="font-mono text-2xl font-light tabular-nums">
-            {ledgerLoading ? "–" : formatAmount(totalAmount)}
+            {ledgerUnknown ? "–" : formatAmount(totalAmount)}
           </span>
         </span>
       ),
@@ -186,9 +208,7 @@ function VehicleDetailContent() {
       label: "Last activity",
       value: (
         <span className="font-mono tabular-nums">
-          {ledgerLoading || !lastActivity
-            ? "–"
-            : lastActivity.toLocaleDateString()}
+          {ledgerUnknown || !lastActivity ? "–" : formatDate(lastActivity)}
         </span>
       ),
     },
@@ -196,7 +216,7 @@ function VehicleDetailContent() {
       label: "Spare parts fitted",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
-          {partsLoading ? "–" : fittedParts.length}
+          {partsUnknown ? "–" : fittedParts.length}
         </span>
       ),
     },
@@ -204,7 +224,7 @@ function VehicleDetailContent() {
       label: "Running charts",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
-          {chartsLoading ? "–" : charts.length}
+          {chartsUnknown ? "–" : charts.length}
         </span>
       ),
     },
@@ -218,7 +238,7 @@ function VehicleDetailContent() {
         title={<span className="font-mono">{vehicle.name}</span>}
         description={
           vehicle.createdAt
-            ? `Added ${vehicle.createdAt.toLocaleDateString()}`
+            ? `Added ${formatDate(vehicle.createdAt)}`
             : undefined
         }
         actions={
@@ -271,7 +291,7 @@ function VehicleDetailContent() {
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <TableCaption
                 label="Running charts"
-                count={chartsLoading ? undefined : charts.length}
+                count={chartsUnknown ? undefined : charts.length}
               />
               <Button asChild size="sm" variant="outline">
                 <Link href={`/running-charts/new?vehicle=${vehicle.id}`}>
@@ -287,10 +307,8 @@ function VehicleDetailContent() {
                   variant="compact"
                 />
               </div>
-            ) : chartsError ? (
-              <p className="border-t px-4 py-6 text-sm text-destructive">
-                Failed to load running charts.
-              </p>
+            ) : chartsUnknown && chartsError ? (
+              <LoadError what="running charts" className="border-t" />
             ) : charts.length === 0 ? (
               <p className="border-t px-4 py-6 text-sm text-muted-foreground">
                 No running charts for this vehicle yet.
@@ -338,7 +356,7 @@ function VehicleDetailContent() {
                         <TableCell
                           className={`font-mono text-xs tabular-nums text-muted-foreground ${PART_TD}`}
                         >
-                          {new Date(chart.startDate).toLocaleDateString()}
+                          {formatDate(new Date(chart.startDate))}
                         </TableCell>
                         <TableCell className={PART_TD}>
                           {chart.driverName}
@@ -381,7 +399,7 @@ function VehicleDetailContent() {
               <TableCaption
                 label="Transactions"
                 count={
-                  ledgerLoading
+                  ledgerUnknown
                     ? undefined
                     : table.getFilteredRowModel().rows.length
                 }
@@ -400,6 +418,8 @@ function VehicleDetailContent() {
                   rows={5}
                 />
               </div>
+            ) : ledgerError ? (
+              <LoadError what="transactions" />
             ) : (
               <RuledTable
                 table={table}
@@ -413,7 +433,7 @@ function VehicleDetailContent() {
             <div className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-3">
               <TableCaption
                 label="Spare parts"
-                count={partsLoading ? undefined : fittedParts.length}
+                count={partsUnknown ? undefined : fittedParts.length}
               />
               <Link
                 href="/inventory"
@@ -426,6 +446,8 @@ function VehicleDetailContent() {
               <div className="px-4 pb-4">
                 <LoadingState message="Loading parts..." variant="compact" />
               </div>
+            ) : partsError ? (
+              <LoadError what="spare parts" className="border-t" />
             ) : fittedParts.length === 0 ? (
               <p className="border-t px-4 py-6 text-sm text-muted-foreground">
                 No parts fitted to this vehicle.
@@ -460,9 +482,7 @@ function VehicleDetailContent() {
                         <TableCell
                           className={`font-mono text-xs tabular-nums text-muted-foreground ${PART_TD}`}
                         >
-                          {part.assignedAt
-                            ? part.assignedAt.toLocaleDateString()
-                            : "–"}
+                          {part.assignedAt ? formatDate(part.assignedAt) : "–"}
                         </TableCell>
                         <TableCell className={`text-right ${PART_TD}`}>
                           <RemovePartDialog

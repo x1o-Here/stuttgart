@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   createPart,
   InventoryError,
@@ -68,6 +69,9 @@ export function PartDialog({ part }: { part?: SparePart }) {
         await createPart(activeCompany, user.uid, data);
       }
       setOpen(false);
+      notifySuccess(
+        `Part ${isEdit ? "saved" : "added"} · ${data.partId.trim()}`,
+      );
     } catch (err) {
       console.error("Failed to save spare part", err);
       setError(

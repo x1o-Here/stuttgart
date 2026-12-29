@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { deleteRunningChart } from "@/lib/data/running-charts";
+import { notifySuccess } from "@/lib/helpers/notify";
 
 type ChartRef = { id: string; serialNo: number };
 
@@ -41,6 +42,7 @@ export function DeleteRunningChartDialog({
       await deleteRunningChart(activeCompany, chart.id);
       onOpenChange(false);
       onDeleted?.();
+      notifySuccess(`Running chart deleted · ${serial}`);
     } catch (deleteError) {
       console.error("Failed to delete running chart", deleteError);
       setError(

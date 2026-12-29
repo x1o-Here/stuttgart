@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { formatDate, formatDateTime } from "@/lib/helpers/format-date";
 import type { ClientAnalyticsPayload } from "./client-analytics-types";
 
 type ExportClientAnalyticsDialogProps = {
@@ -165,7 +166,7 @@ function buildPdf(
   cursorY += 8;
   pdf.setFontSize(10);
   pdf.setTextColor(100);
-  pdf.text(`Generated ${new Date().toLocaleString()}`, 14, cursorY);
+  pdf.text(`Generated ${formatDateTime(new Date())}`, 14, cursorY);
   pdf.setTextColor(0);
   cursorY += 8;
 
@@ -201,7 +202,7 @@ function buildPdf(
       startY: cursorY,
       head: [["Date", "Invoice No", "Status", "Total", "Outstanding"]],
       body: payload.invoices.map((invoice) => [
-        invoice.date.getTime() ? invoice.date.toLocaleDateString() : "—",
+        invoice.date.getTime() ? formatDate(invoice.date) : "—",
         invoice.taxInvoiceNo,
         invoice.status,
         money(invoice.totalIncludingVat),
@@ -226,7 +227,7 @@ function buildPdf(
       startY: cursorY,
       head: [["Date", "Invoice No", "Description", "Amount", "Account"]],
       body: payload.payments.map((payment) => [
-        payment.date.getTime() ? payment.date.toLocaleDateString() : "—",
+        payment.date.getTime() ? formatDate(payment.date) : "—",
         payment.invoiceNo,
         payment.description,
         money(payment.amount),

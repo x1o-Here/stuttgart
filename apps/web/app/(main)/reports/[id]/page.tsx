@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountSelect } from "@/components/shared/account-select";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TransactionTypeFilterSelect } from "@/components/shared/transaction-type-filter-select";
@@ -39,6 +40,9 @@ import {
 } from "@/contexts/useAccountsContext";
 import { useCustomReport } from "@/hooks/use-custom-reports";
 import { saveReportFilters } from "@/lib/data/vat-reports";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import { matchesTagFilter, TAG_OPTIONS } from "@/lib/helpers/transaction-tags";
 import ExportReportDialog from "./components/export-report-dialog";
 import ShareReportDialog from "./components/share-report-dialog";
@@ -47,7 +51,11 @@ function CustomReportPageContent() {
   const params = useParams();
   const reportId = typeof params.id === "string" ? params.id : undefined;
   const { report, loading, error } = useCustomReport(reportId);
-  const { accounts } = useAccountsContext();
+  const {
+    accounts,
+    loading: accountsLoading,
+    error: accountsError,
+  } = useAccountsContext();
   const { activeCompany } = useAuth();
 
   const [accountFilter, setAccountFilter] = useState("all");
@@ -197,24 +205,8 @@ function CustomReportPageContent() {
 
       if (query) {
         const description = (tx.description || "").toLowerCase();
-        const localeDate = tx.date.toLocaleDateString().toLowerCase();
-        const isoDate = tx.date.toISOString().slice(0, 10);
-        const day = String(tx.date.getDate());
-        const month = String(tx.date.getMonth() + 1);
-        const year = String(tx.date.getFullYear());
-        const paddedDay = day.padStart(2, "0");
-        const paddedMonth = month.padStart(2, "0");
-        const slashDate = `${paddedDay}/${paddedMonth}/${year}`;
-        const dashDate = `${paddedDay}-${paddedMonth}-${year}`;
-
         const matchesDescription = description.includes(query);
-        const matchesDate =
-          localeDate.includes(query) ||
-          isoDate.includes(query) ||
-          slashDate.includes(query) ||
-          dashDate.includes(query) ||
-          `${day}/${month}/${year}`.includes(query) ||
-          `${month}/${day}/${year}`.includes(query);
+        const matchesDate = dateSearchText(tx.date).includes(query);
 
         if (!matchesDescription && !matchesDate) return false;
       }
@@ -269,13 +261,20 @@ function CustomReportPageContent() {
       JSON.stringify(prev.tagFilter ?? []) ===
         JSON.stringify(nextFilters.tagFilter);
 
-    if (unchanged) return;
+    if (unchanged) {
+      notifySuccess("These filters are already saved");
+      return;
+    }
 
     setSaving(true);
     try {
       await saveReportFilters({ activeCompany, reportId, nextFilters });
+      notifySuccess("Report filters saved");
     } catch (err) {
       console.error("Failed to save report filters:", err);
+      notifyError(
+        errorMessage(err, "Couldn’t save the filters. Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -289,7 +288,17 @@ function CustomReportPageContent() {
     tagButtonLabel = "Displaying";
   }
 
-  if (loading) {
+  if (error || accountsError) {
+    return (
+      <LoadError
+        variant="page"
+        what="this report"
+        back={{ href: "/reports", label: "reports" }}
+      />
+    );
+  }
+
+  if (loading || accountsLoading) {
     return (
       <div className="p-4 md:p-8">
         <LoadingState message="Loading report..." variant="bar" />
@@ -297,13 +306,13 @@ function CustomReportPageContent() {
     );
   }
 
-  if (error || !report) {
+  if (!report) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
         <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
-          <span className="text-muted-foreground">This report</span>{" "}
-          {error ? "could not be loaded." : "doesn’t exist."}
+          <span className="text-muted-foreground">This report</span> doesn’t
+          exist.
         </p>
         <Link
           href="/reports"
@@ -317,7 +326,7 @@ function CustomReportPageContent() {
 
   const period =
     report.fromDate && report.toDate
-      ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
+      ? `${formatDate(report.fromDate)} – ${formatDate(report.toDate)}`
       : "No period set";
   const accountCount = report.accountIds?.length || 0;
   const th =
@@ -572,7 +581,7 @@ function CustomReportPageContent() {
                       <TableCell
                         className={`font-mono text-xs tabular-nums text-muted-foreground ${td}`}
                       >
-                        {tx.date.toLocaleDateString()}
+                        {formatDate(tx.date)}
                       </TableCell>
                       <TableCell
                         className={`font-medium text-foreground ${td}`}
@@ -622,7 +631,7 @@ function CustomReportPageContent() {
         reportName={report.name}
         periodLabel={
           report.fromDate && report.toDate
-            ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
+            ? `${formatDate(report.fromDate)} – ${formatDate(report.toDate)}`
             : "-"
         }
         fromDate={report.fromDate}

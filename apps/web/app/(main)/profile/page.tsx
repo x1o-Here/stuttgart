@@ -231,8 +231,7 @@ export default function ProfilePage() {
     <div className="page">
       <PageHeader
         eyebrow={`Account · ${roleText}`}
-        lead="Your"
-        title="profile."
+        title="Profile"
         description={
           canChangePassword
             ? "Signs in with email and password"

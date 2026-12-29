@@ -15,6 +15,7 @@ import {
 import { CircleX, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CalendarPopover from "@/components/shared/calendar-popover";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import {
   RuledTable,
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { auditLogs } from "@/lib/data/identity";
+import { dateSearchText, formatDateTime } from "@/lib/helpers/format-date";
 import { type AuditLogRow, auditLogsColumns } from "./audit-logs-columns";
 
 const fuzzyFilter = (
@@ -51,9 +53,8 @@ const fuzzyFilter = (
     original.username,
     original.transactionId,
     original.entityStatus ? "active" : "inactive",
-    original.createdAt?.toLocaleString() ?? "",
-    original.createdAt?.toLocaleDateString() ?? "",
-    original.createdAt?.toISOString().slice(0, 10) ?? "",
+    formatDateTime(original.createdAt),
+    dateSearchText(original.createdAt),
   ]
     .join(" ")
     .toLowerCase();
@@ -64,6 +65,7 @@ const fuzzyFilter = (
 export default function AuditLogsTable() {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
@@ -81,11 +83,12 @@ export default function AuditLogsTable() {
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
     try {
       setLogs(await auditLogs());
     } catch (error) {
       console.error("Error fetching audit logs:", error);
-      setLogs([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -205,6 +208,10 @@ export default function AuditLogsTable() {
     );
   }
 
+  if (failed) {
+    return <LoadError what="the audit log" onRetry={() => void loadLogs()} />;
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
@@ -312,7 +319,11 @@ export default function AuditLogsTable() {
 
       <RuledTable
         table={table}
-        emptyMessage="No audit entries match these filters."
+        emptyMessage={
+          logs.length
+            ? "No audit entries match these filters."
+            : "No audit entries yet."
+        }
       />
       <TablePager table={table} />
     </div>

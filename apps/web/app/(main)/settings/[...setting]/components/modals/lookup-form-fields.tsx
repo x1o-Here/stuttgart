@@ -1,6 +1,7 @@
 "use client";
 
 import { Controller, type UseFormReturn } from "react-hook-form";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { RuledDialogSection } from "@/components/shared/ruled-dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -56,7 +57,9 @@ export function LookupFormFields({
         control={form.control}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor={`${idPrefix}-short`}>Short form</FieldLabel>
+            <FieldLabel htmlFor={`${idPrefix}-short`}>
+              Short form <OptionalMark />
+            </FieldLabel>
             <Input
               {...field}
               id={`${idPrefix}-short`}

@@ -20,6 +20,7 @@ import {
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   assignPart,
   InventoryError,
@@ -52,6 +53,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
         name: vehicle.name,
       });
       setOpen(false);
+      notifySuccess(`${part.partId} assigned to ${vehicle.name}`);
     } catch (err) {
       console.error("Failed to assign spare part", err);
       setError(

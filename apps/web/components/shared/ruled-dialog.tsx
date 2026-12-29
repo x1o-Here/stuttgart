@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { FormError } from "@/components/shared/form-error";
 import {
   DialogDescription,
   DialogFooter,
@@ -86,22 +87,38 @@ export function RuledDialogSection({
   );
 }
 
+const scrollIntoView = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: "nearest" });
+
 type RuledDialogFooterProps = {
   /** Mono summary shown on the left, e.g. the amount being recorded. */
   summary?: React.ReactNode;
+  /** Why saving failed, shown in full above the buttons. */
+  error?: string | null;
   children: React.ReactNode;
 };
 
 export function RuledDialogFooter({
   summary,
+  error,
   children,
 }: RuledDialogFooterProps) {
-  return (
-    <DialogFooter className="flex-col gap-3 border-t bg-surface-muted px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+  const footer = (
+    <DialogFooter className="min-w-0 flex-col gap-3 border-t bg-surface-muted px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 truncate font-mono text-xs tabular-nums text-muted-foreground">
         {summary}
       </p>
       <div className="flex gap-2 sm:shrink-0">{children}</div>
     </DialogFooter>
+  );
+  if (!error) return footer;
+  return (
+    // In a tall dialog, keep the message and the buttons in view together.
+    <div ref={scrollIntoView} className="min-w-0">
+      <div className="border-t px-6 py-4">
+        <FormError message={error} />
+      </div>
+      {footer}
+    </div>
   );
 }

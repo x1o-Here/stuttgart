@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -25,7 +26,7 @@ import TwelveMonthTrendChart from "./components/twelve-month-trend-chart";
 import { VatTab } from "./components/vat/vat-tab";
 
 function ReportsContent() {
-  const { accounts } = useAccountsContext();
+  const { accounts, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
   const accountName =
     selectedAccountId === "all"
@@ -41,9 +42,8 @@ function ReportsContent() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Finance · Reports"
-        lead="Financial"
-        title="reports."
+        eyebrow="Overview"
+        title="Reports"
         description={
           tab === "vat"
             ? "Quarterly VAT · tax year from 1 April"
@@ -64,6 +64,8 @@ function ReportsContent() {
         </TabsList>
 
         <TabsContent value="overview" className="stack">
+          {/* Every figure here is computed from the ledger. */}
+          {error ? <LoadError what="the ledger for these reports" /> : null}
           <ReportsSummaryCards />
 
           <div data-plain className="grid gap-4 lg:grid-cols-3">

@@ -3,6 +3,7 @@
 import { ChartColumn, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,6 @@ export default function ClientDetailPage() {
 
   const { data: client, isError } = useClient(activeCompany, clientId ?? "");
   const loading = client === undefined && !isError;
-  const notFound = client === null || isError;
 
   if (loading) {
     return (
@@ -30,7 +30,17 @@ export default function ClientDetailPage() {
     );
   }
 
-  if (notFound || !client) {
+  if (client === undefined) {
+    return (
+      <LoadError
+        variant="page"
+        what="this client"
+        back={{ href: "/clients", label: "clients" }}
+      />
+    );
+  }
+
+  if (!client) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
         <span className="eyebrow">Not found</span>

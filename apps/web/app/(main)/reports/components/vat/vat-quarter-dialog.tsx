@@ -19,6 +19,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
+import { formatDate } from "@/lib/helpers/format-date";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { deleteVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import {
   VAT_STATUS_META,
@@ -63,7 +65,7 @@ function InvoiceList({
                 className="grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-3 px-6 py-2 text-sm hover:bg-surface-muted"
               >
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                  {invoice.date.toLocaleDateString()}
+                  {formatDate(invoice.date)}
                 </span>
                 <span className="min-w-0 truncate">
                   <span className="font-mono">{invoice.invoiceNo}</span>
@@ -106,6 +108,7 @@ function DeletePaymentButton({
         quarterLabel,
       });
       setOpen(false);
+      notifySuccess(`VAT payment deleted · ${lkr(payment.amount)}`);
     } catch (err) {
       console.error("Failed to delete VAT payment", err);
       setError(
@@ -171,7 +174,7 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
       </DialogTrigger>
       <DialogContent className={ruledDialogContentClass}>
         <RuledDialogHeader
-          eyebrow={`VAT · ${row.quarter.startDate.toLocaleDateString()} – ${row.quarter.endDate.toLocaleDateString()}`}
+          eyebrow={`VAT · ${formatDate(row.quarter.startDate)} – ${formatDate(row.quarter.endDate)}`}
           lead="Quarter"
           title={`${row.quarter.label}.`}
           description={
@@ -210,7 +213,7 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
                   className="grid grid-cols-[5.5rem_1fr_auto_auto] items-center gap-3 px-6 py-2 text-sm"
                 >
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {payment.date.toLocaleDateString()}
+                    {formatDate(payment.date)}
                   </span>
                   <span className="min-w-0 truncate">
                     {payment.accountName}
