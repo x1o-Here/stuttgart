@@ -38,6 +38,9 @@ export default function TwelveMonthTrendChart() {
   const { accounts, loading, error } = useAccountsContext();
   const { selectedAccountId } = useReportFilter();
 
+  // Across all accounts credits and debits cancel out.
+  const showNet = selectedAccountId !== "all";
+
   const data = useMemo(() => {
     const scoped =
       selectedAccountId === "all"
@@ -82,7 +85,11 @@ export default function TwelveMonthTrendChart() {
     <ReportPanel
       className="min-h-80"
       label="12-month cash flow"
-      caption={"Credits, debits and net by month"}
+      caption={
+        showNet
+          ? "Credits, debits and net by month"
+          : "Credits and debits by month"
+      }
     >
       {error ? (
         <p className="my-auto py-6 text-center text-sm text-muted-foreground">
@@ -117,7 +124,13 @@ export default function TwelveMonthTrendChart() {
               fill="var(--color-debits)"
               radius={[4, 4, 0, 0]}
             />
-            <Bar dataKey="net" fill="var(--color-net)" radius={[4, 4, 0, 0]} />
+            {showNet ? (
+              <Bar
+                dataKey="net"
+                fill="var(--color-net)"
+                radius={[4, 4, 0, 0]}
+              />
+            ) : null}
           </BarChart>
         </ChartContainer>
       )}

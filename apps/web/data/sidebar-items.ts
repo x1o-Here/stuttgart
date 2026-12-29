@@ -2,13 +2,13 @@ import {
   ChartColumn,
   ContactRound,
   Factory,
+  Files,
   IdCard,
   Landmark,
   LayoutDashboard,
   Settings2,
   Truck,
   UserCog,
-  Wallet,
   Warehouse,
 } from "lucide-react";
 import type { SidebarRouteKey } from "@/lib/active-route";
@@ -42,7 +42,7 @@ const SIDEBAR_GROUPS: SidebarGroupItems[] = [
     label: "Finance",
     items: [
       { key: "accounts", title: "Accounts", href: "/accounts", icon: Landmark },
-      { key: "finances", title: "Finances", href: "/finances", icon: Wallet },
+      { key: "finances", title: "Documents", href: "/finances", icon: Files },
       {
         key: "clients",
         title: "Clients",

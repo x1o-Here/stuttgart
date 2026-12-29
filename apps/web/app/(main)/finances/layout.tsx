@@ -11,7 +11,7 @@ const TABS = [
   { href: "/finances/cash-memos", label: "Cash memos" },
 ];
 
-/** Finances: running charts, client invoices and cash memos, each on its own page. */
+/** Documents (at /finances, so old links keep working): running charts, client invoices and cash memos, each on its own page. */
 export default function FinancesLayout({
   children,
 }: {
@@ -22,11 +22,11 @@ export default function FinancesLayout({
     <div className="page">
       <PageHeader
         eyebrow="Finance"
-        title="Finances"
+        title="Documents"
         description="Journey records, invoices and cash memos across the company."
       />
       <nav
-        aria-label="Finances"
+        aria-label="Documents"
         className="flex h-10 w-fit max-w-full shrink-0 items-center overflow-x-auto rounded-lg border bg-muted p-[3px] dark:bg-canvas"
       >
         {TABS.map((tab) => {

@@ -7,7 +7,6 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
-import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -25,19 +24,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createAccount } from "@/lib/data/ledger";
 import { errorMessage } from "@/lib/helpers/error-message";
 import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
+import { AccountIdentityFields } from "./account-identity-fields";
 
 /** Same rules the server checks (packages/shared). */
 const formSchema = accountCreateSchema;
@@ -48,7 +41,6 @@ export default function AddAccountDialog() {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [addingType, setAddingType] = useState(false);
   const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
 
@@ -135,77 +127,8 @@ export default function AddAccountDialog() {
           />
           <form id="add-account-form" onSubmit={form.handleSubmit(onSubmit)}>
             <RuledDialogSection label="01 / Identity">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Account name</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        placeholder="e.g. Cash in hand, BOC current account"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="accountType"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Account type</FormLabel>
-                    <Select
-                      onValueChange={(value) => {
-                        if (value === "__new__") {
-                          setAddingType(true);
-                          return;
-                        }
-
-                        field.onChange(value);
-                      }}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select an account type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent position="popper" side="bottom">
-                        {accountTypes.map((accountType) => (
-                          <SelectItem
-                            key={accountType.id}
-                            value={accountType.name}
-                          >
-                            {accountType.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="__new__">
-                          <Plus />
-                          New account type
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <QuickAddLookupDialog
-                collectionKey="account-types"
-                entityLabel="Account type"
-                open={addingType}
-                onOpenChange={setAddingType}
-                onCreated={(name) =>
-                  form.setValue("accountType", name, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  })
-                }
+              <AccountIdentityFields
+                typeNames={accountTypes.map((type) => type.name)}
               />
             </RuledDialogSection>
 

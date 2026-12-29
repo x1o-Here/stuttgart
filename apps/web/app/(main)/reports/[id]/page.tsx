@@ -4,6 +4,7 @@ import { CircleX, Download, Filter, Save, Search, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
 import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
@@ -42,7 +43,7 @@ import { useCustomReport } from "@/hooks/use-custom-reports";
 import { saveReportFilters } from "@/lib/data/vat-reports";
 import { errorMessage } from "@/lib/helpers/error-message";
 import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
-import { notifyError, notifySuccess } from "@/lib/helpers/notify";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { matchesTagFilter, TAG_OPTIONS } from "@/lib/helpers/transaction-tags";
 import ExportReportDialog from "./components/export-report-dialog";
 import ShareReportDialog from "./components/share-report-dialog";
@@ -67,6 +68,8 @@ function CustomReportPageContent() {
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [filtersHydrated, setFiltersHydrated] = useState(false);
 
   useEffect(() => {
@@ -78,8 +81,8 @@ function CustomReportPageContent() {
       setDepartmentFilter(report.filters.departmentFilter || "all");
       setVehicleFilter(report.filters.vehicleFilter || "all");
       setTagFilter(
-        Array.isArray(report.filters.tagFilter) &&
-          report.filters.tagFilter.length
+        // An empty list is a saved "All statuses".
+        Array.isArray(report.filters.tagFilter)
           ? report.filters.tagFilter
           : ["active"],
       );
@@ -241,17 +244,16 @@ function CustomReportPageContent() {
     setTransactionSearch("");
   }
 
-  async function handleSaveFilters() {
-    if (!activeCompany || !reportId || !report) return;
+  const nextFilters = {
+    accountFilter,
+    typeFilter,
+    departmentFilter,
+    vehicleFilter,
+    tagFilter,
+  };
 
-    const nextFilters = {
-      accountFilter,
-      typeFilter,
-      departmentFilter,
-      vehicleFilter,
-      tagFilter,
-    };
-    const prev = report.filters;
+  function askSaveDefaultView() {
+    const prev = report?.filters;
     const unchanged =
       prev &&
       prev.accountFilter === nextFilters.accountFilter &&
@@ -262,30 +264,38 @@ function CustomReportPageContent() {
         JSON.stringify(nextFilters.tagFilter);
 
     if (unchanged) {
-      notifySuccess("These filters are already saved");
+      notifySuccess("This is already the default view");
       return;
     }
+    setSaveError(null);
+    setConfirmSave(true);
+  }
+
+  async function saveDefaultView() {
+    if (!activeCompany || !reportId || !report) return;
 
     setSaving(true);
+    setSaveError(null);
     try {
       await saveReportFilters({ activeCompany, reportId, nextFilters });
-      notifySuccess("Report filters saved");
+      setConfirmSave(false);
+      notifySuccess("Default view saved");
     } catch (err) {
       console.error("Failed to save report filters:", err);
-      notifyError(
-        errorMessage(err, "Couldn’t save the filters. Please try again."),
+      setSaveError(
+        errorMessage(err, "Couldn’t save the default view. Please try again."),
       );
     } finally {
       setSaving(false);
     }
   }
 
-  let tagButtonLabel = "All";
+  let tagButtonLabel = "All statuses";
   if (tagFilter.length === 1) {
     tagButtonLabel =
       tagFilter[0].charAt(0).toUpperCase() + tagFilter[0].slice(1);
   } else if (tagFilter.length > 1) {
-    tagButtonLabel = "Displaying";
+    tagButtonLabel = `${tagFilter.length} statuses`;
   }
 
   if (error || accountsError) {
@@ -347,11 +357,11 @@ function CustomReportPageContent() {
             <Button
               type="button"
               variant="outline"
-              onClick={handleSaveFilters}
+              onClick={askSaveDefaultView}
               disabled={saving}
             >
               <Save />
-              {saving ? "Saving…" : "Save filters"}
+              Save as default view
             </Button>
             <Button
               type="button"
@@ -620,6 +630,21 @@ function CustomReportPageContent() {
         </TabsContent>
       </Tabs>
 
+      <ConfirmationDialog
+        open={confirmSave}
+        onOpenChange={setConfirmSave}
+        onConfirm={saveDefaultView}
+        eyebrow="Default view"
+        lead="Save as"
+        title="default view?"
+        description="Everyone who opens this report will start with the filters you have now. This replaces the current default view."
+        confirmLabel={saving ? "Saving…" : "Save as default view"}
+        cancelLabel="Cancel"
+        destructive={false}
+        pending={saving}
+        keepOpen
+        error={saveError}
+      />
       <ShareReportDialog
         open={shareOpen}
         onOpenChange={setShareOpen}

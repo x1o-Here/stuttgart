@@ -1,4 +1,4 @@
-/** Company-wide client invoice list (API only), for the Finances page. */
+/** Company-wide client invoice list (API only), for the Documents page. */
 import type { InvoiceSummaryDto } from "@stuttgart/shared/schemas/ledger";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";

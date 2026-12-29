@@ -71,7 +71,7 @@ export default function CashMemoPage() {
     <div className="page">
       <PageHeader
         back={{ href: "/finances/cash-memos", label: "Cash memos" }}
-        eyebrow={`Finances · ${memo.vehicleName}`}
+        eyebrow={`Documents · ${memo.vehicleName}`}
         lead="Cash memo"
         title={<span className="font-mono">{billNo}</span>}
         description={

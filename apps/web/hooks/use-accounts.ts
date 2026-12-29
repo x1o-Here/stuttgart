@@ -42,6 +42,8 @@ export type Account = {
   supplierId?: string;
   /** Set on a vehicle's own account, "Vehicle (<number>)". */
   vehicleId?: string;
+  /** Set on an employee's own account, "EMP_<name>". */
+  employeeId?: string;
 };
 
 function mapTransactionDoc(tx: {
@@ -101,6 +103,7 @@ export function useAccountsMeta() {
             clientId: data.clientId,
             supplierId: data.supplierId,
             vehicleId: data.vehicleId,
+            employeeId: data.employeeId,
           };
         });
         setAccounts(next);

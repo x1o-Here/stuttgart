@@ -2,7 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Account } from "@/hooks/use-accounts";
 import { isHiddenByDefaultAccountType } from "@/lib/constants/client-account";
 
-/** Filter value that shows every account type except Client and Supplier. */
+/** "Main accounts": every type except Client, Supplier and Vehicle. */
 export const DEFAULT_ACCOUNT_TYPE_FILTER = "__default";
 
 export const accountsColumns: ColumnDef<Account, unknown>[] = [

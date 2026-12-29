@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import {
     type AccountCreate,
     accountCreateSchema,
+    type AccountUpdate,
+    accountUpdateSchema,
     transactionInputSchema,
 } from "@stuttgart/shared/schemas/ledger";
 import type { z } from "zod";
@@ -22,6 +24,16 @@ export class LedgerController {
         @Body({ schema: accountCreateSchema }) body: AccountCreate,
     ) {
         return this.ledger.createAccount(companyId, user, body);
+    }
+
+    @Patch("accounts/:id")
+    updateAccount(
+        @Param("companyId") companyId: string,
+        @Param("id") id: string,
+        @CurrentUser() user: AuthUser,
+        @Body({ schema: accountUpdateSchema }) body: AccountUpdate,
+    ) {
+        return this.ledger.updateAccount(companyId, user, id, body);
     }
 
     @Get("transactions/next-voucher")

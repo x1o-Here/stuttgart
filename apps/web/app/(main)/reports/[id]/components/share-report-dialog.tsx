@@ -53,7 +53,7 @@ export default function ShareReportDialog({
           eyebrow={`Share · ${reportName}`}
           lead="Share"
           title="this report."
-          description="Anyone with access to this workspace can open the link."
+          description="Anyone who can sign in to this company can open it."
         />
         <RuledDialogSection label="01 / Link">
           <div className="flex items-center gap-2 sm:col-span-2">
@@ -73,7 +73,7 @@ export default function ShareReportDialog({
             </Button>
           </div>
         </RuledDialogSection>
-        <RuledDialogFooter summary="Opens with the report’s saved filters">
+        <RuledDialogFooter summary="Opens with the report’s default view">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Done
           </Button>

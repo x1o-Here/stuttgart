@@ -65,16 +65,22 @@ export default function ReportsSummaryCards() {
       value: `−${money(stats.debits)}`,
       tone: "text-destructive",
     },
-    {
-      label: "Net cash flow",
-      value: `${stats.net > 0 ? "+" : stats.net < 0 ? "−" : ""}${money(Math.abs(stats.net))}`,
-      tone:
-        stats.net > 0
-          ? "text-success"
-          : stats.net < 0
-            ? "text-destructive"
-            : "text-foreground",
-    },
+    // Every transfer adds the same to credits and debits, so across all
+    // accounts the net is always about zero and says nothing.
+    ...(selectedAccountId === "all"
+      ? []
+      : [
+          {
+            label: "Net cash flow",
+            value: `${stats.net > 0 ? "+" : stats.net < 0 ? "−" : ""}${money(Math.abs(stats.net))}`,
+            tone:
+              stats.net > 0
+                ? "text-success"
+                : stats.net < 0
+                  ? "text-destructive"
+                  : "text-foreground",
+          },
+        ]),
     {
       label: "Transactions",
       value: String(stats.txCount),

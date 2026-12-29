@@ -1,5 +1,6 @@
 "use client";
 
+import { isManagedAccount } from "@stuttgart/shared/constants/client-account";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
@@ -12,6 +13,7 @@ import {
 } from "@/contexts/useAccountsContext";
 import { toDate } from "@/lib/helpers/to-date";
 import { isActiveTransaction } from "@/lib/helpers/transaction-tags";
+import { EditAccountDialog } from "./components/edit-account-dialog";
 import { transactionsColumns } from "./components/transactions-columns";
 import { TransactionsDataTable } from "./components/transactions-table";
 
@@ -95,6 +97,7 @@ function AccountPageContent({ accountId }: { accountId: string }) {
     return <AccountNotFound />;
   }
 
+  const managed = isManagedAccount(account);
   const credits = account.transactions.filter(
     (tx) => tx.type === "credit" && isActiveTransaction(tx.tags),
   ).length;
@@ -108,14 +111,17 @@ function AccountPageContent({ accountId }: { accountId: string }) {
         back={{ href: "/accounts", label: "Accounts" }}
         eyebrow={`Accounts · ${account.accountType || "Unassigned"}`}
         title={account.name}
-        description={`${credits} credits · ${debits} debits`}
+        description={`${credits} credits · ${debits} debits${managed ? " · name and type set by the app" : ""}`}
         actions={
-          <HeaderFigure
-            label="Current balance"
-            unit="LKR"
-            value={formattedAmount}
-            tone={account.balance < 0 ? "negative" : "default"}
-          />
+          <>
+            <HeaderFigure
+              label="Current balance"
+              unit="LKR"
+              value={formattedAmount}
+              tone={account.balance < 0 ? "negative" : "default"}
+            />
+            {managed ? null : <EditAccountDialog account={account} />}
+          </>
         }
       />
 

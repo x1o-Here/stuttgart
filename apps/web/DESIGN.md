@@ -102,7 +102,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Words**: one word per idea, in labels, errors, exports and server messages. The displayed and printed invoice (`invoice-preview.tsx` and its template headings) is the exception and keeps its own wording.
 
-- From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); TIN; Phone; Opening balance; Fitted (parts).
+- From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); Documents (the menu item for journey records, invoices and cash memos, at `/finances`); company, never "workspace"; TIN; Phone; Opening balance; Fitted (parts).
 - Journey record for the whole thing, Running chart for the sheet, Trip for one row.
 - Invoices: Unpaid, Partly paid, Paid. VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
 - "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment or an edit.
@@ -115,7 +115,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Tables**: `RuledTable` with `TableCaption` above and `TablePager` below. The header is sticky, mono and uppercase; amounts align right; dates are muted mono. Toolbar controls sit in one `flex flex-wrap gap-2` row, and every select has an `aria-label`. Date filters pass a `placeholder` ("From", "To").
 
-**Tabs**: the shadcn segmented control. Route tabs (Finances) copy its look with links and `aria-current`.
+**Tabs**: the shadcn segmented control. Route tabs (Documents) copy its look with links and `aria-current`.
 
 **Facts grid**: a `dl` of label and value cells. The key figure is `text-2xl font-light`.
 

@@ -129,3 +129,38 @@ export function isDriverRole(role: string | undefined | null): boolean {
 
 /** Description of the expense row every running chart starts with. */
 export const BATA_EXPENSE_DESCRIPTION = "Bata";
+
+/** Company-wide accounts the app finds by name, whatever their type. */
+const MANAGED_ACCOUNT_NAMES = [
+  PETTY_CASH_ACCOUNT_NAME,
+  VEHICLE_EXPENSES_ACCOUNT_NAME,
+  FUEL_ACCOUNT_NAME,
+  EPF_ACCOUNT_NAME,
+  ETF_ACCOUNT_NAME,
+];
+
+/**
+ * Accounts the app names and posts to itself: those of a client, supplier,
+ * vehicle or employee, and the company-wide ones it finds by name or type.
+ * Renaming one by hand would make the app create a second one.
+ */
+export function isManagedAccount(account: {
+  name: string;
+  accountType?: string | null;
+  clientId?: string | null;
+  supplierId?: string | null;
+  vehicleId?: string | null;
+  employeeId?: string | null;
+}): boolean {
+  return (
+    Boolean(
+      account.clientId ||
+        account.supplierId ||
+        account.vehicleId ||
+        account.employeeId,
+    ) ||
+    isNamed(account.accountType, SALES_ACCOUNT_TYPE_NAME) ||
+    isNamed(account.accountType, PURCHASES_ACCOUNT_TYPE_NAME) ||
+    MANAGED_ACCOUNT_NAMES.some((name) => isNamed(account.name, name))
+  );
+}

@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
+import { isHiddenByDefaultAccountType } from "@/lib/constants/client-account";
 import { cn } from "@/lib/utils";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import {
@@ -97,6 +98,25 @@ export default function AccountsPage() {
     return () => observer.disconnect();
   }, [filteredRows.length, hasMoreRows]);
 
+  // Accounts the "Main accounts" view leaves out, among those searched for.
+  const typeFilter = table.getColumn("accountType")?.getFilterValue();
+  const query = globalFilter.trim().toLowerCase();
+  const hiddenAccounts =
+    typeFilter === DEFAULT_ACCOUNT_TYPE_FILTER
+      ? accounts.filter(
+          (account) =>
+            isHiddenByDefaultAccountType(account.accountType) &&
+            `${account.name}\n${account.accountType}`
+              .toLowerCase()
+              .includes(query),
+        )
+      : [];
+  const hiddenKinds = new Intl.ListFormat("en-GB").format(
+    [...new Set(hiddenAccounts.map((a) => a.accountType?.trim().toLowerCase()))]
+      .filter((kind) => kind !== undefined)
+      .sort(),
+  );
+
   const balanceFormat = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -136,13 +156,16 @@ export default function AccountsPage() {
               ?.setFilterValue(value === "all" ? undefined : value);
           }}
         >
-          <SelectTrigger className="w-full bg-card sm:w-64">
+          <SelectTrigger
+            className="w-full bg-card sm:w-64"
+            aria-label="Account type"
+          >
             <SelectValue placeholder="Filter by account type" />
           </SelectTrigger>
 
           <SelectContent position="popper" side="bottom">
             <SelectItem value={DEFAULT_ACCOUNT_TYPE_FILTER}>
-              All (excl. Client & Supplier)
+              Main accounts
             </SelectItem>
             <SelectItem value="all">All account types</SelectItem>
 
@@ -160,6 +183,23 @@ export default function AccountsPage() {
           </SelectContent>
         </Select>
       </div>
+
+      {!loading && !error && hiddenAccounts.length > 0 ? (
+        <p data-plain className="text-sm text-muted-foreground">
+          {hiddenAccounts.length} {query ? "matching " : ""}
+          {hiddenKinds} account{hiddenAccounts.length === 1 ? "" : "s"} hidden
+          {" · "}
+          <button
+            type="button"
+            className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            onClick={() =>
+              table.getColumn("accountType")?.setFilterValue(undefined)
+            }
+          >
+            Show
+          </button>
+        </p>
+      ) : null}
 
       <div
         ref={scrollAreaRef}

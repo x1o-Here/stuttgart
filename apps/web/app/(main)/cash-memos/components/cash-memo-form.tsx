@@ -229,7 +229,7 @@ export default function CashMemoForm({ memo }: Props) {
             ? `Cash memo ${formatSequence(memo.billNo)}`
             : "Cash memos",
         }}
-        eyebrow="Finances · Cash memo"
+        eyebrow="Documents · Cash memo"
         lead={isEditing ? "Edit" : "New"}
         title="cash memo."
         description={billNo ? `Memo no ${billNo}` : "Not numbered yet"}

@@ -16,6 +16,13 @@ export const accountCreateSchema = z.object({
 });
 export type AccountCreate = z.infer<typeof accountCreateSchema>;
 
+/** Edit account form, and the body of PATCH /companies/:c/accounts/:id. */
+export const accountUpdateSchema = accountCreateSchema.pick({
+  name: true,
+  accountType: true,
+});
+export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
+
 // ── Transactions ─────────────────────────────────────────────────────────
 
 /** POST /transactions and POST /transactions/:id/correct (the transaction form). */
@@ -122,7 +129,7 @@ export const supplierInvoiceInputSchema = z.object({
 });
 export type SupplierInvoiceInput = z.input<typeof supplierInvoiceInputSchema>;
 
-/** GET /companies/:c/invoices: every live client invoice, for the Finances page. */
+/** GET /companies/:c/invoices: every live client invoice, for the Documents page. */
 export type InvoiceSummaryDto = {
   id: string;
   clientId: string;

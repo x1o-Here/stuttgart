@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { lastDayOfMonth, startOfMonth } from "date-fns";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -49,13 +50,14 @@ const formSchema = z
 
 type FormOutput = z.infer<typeof formSchema>;
 
-const defaultValues: FormOutput = {
+/** A new report covers this month until other dates are picked. */
+const newReport = (): FormOutput => ({
   name: "",
   description: "",
-  fromDate: new Date(),
-  toDate: new Date(),
+  fromDate: startOfMonth(new Date()),
+  toDate: lastDayOfMonth(new Date()),
   accountIds: [],
-};
+});
 
 export default function AddCustomReportDialog() {
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ export default function AddCustomReportDialog() {
   const { accounts } = useAccountsContext();
 
   const form = useForm<FormOutput>({
-    defaultValues,
+    defaultValues: newReport(),
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
   });
@@ -91,7 +93,7 @@ export default function AddCustomReportDialog() {
       setError("");
       const created = await createReport({ activeCompany, data, user });
 
-      form.reset(defaultValues);
+      form.reset(newReport());
       setOpen(false);
       notifySuccess(
         `Report created · ${data.name.trim()}`,
@@ -112,7 +114,7 @@ export default function AddCustomReportDialog() {
     if (form.formState.isDirty) {
       setConfirmClose(true);
     } else {
-      form.reset(defaultValues);
+      form.reset(newReport());
       setOpen(false);
     }
   }
@@ -125,6 +127,7 @@ export default function AddCustomReportDialog() {
       onOpenChange={(next) => {
         if (next) {
           setError("");
+          form.reset(newReport());
           setOpen(true);
           return;
         }
@@ -330,7 +333,7 @@ export default function AddCustomReportDialog() {
         open={confirmClose}
         onOpenChange={setConfirmClose}
         onConfirm={() => {
-          form.reset(defaultValues);
+          form.reset(newReport());
           setConfirmClose(false);
           setOpen(false);
         }}

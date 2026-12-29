@@ -23,6 +23,9 @@ export function createAccount(p: Args<typeof firestore.createAccount>) {
   });
 }
 
+/** API only: Firestore is read-only since the move. */
+export const updateAccount = ledgerApi.updateAccount;
+
 export function addTransaction(p: Args<typeof firestore.addTransaction>) {
   if (!api()) return firestore.addTransaction(p);
   return ledgerApi.createTransaction(p.activeCompany, {

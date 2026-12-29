@@ -44,6 +44,34 @@ describe("ledger", () => {
         expect(negative.body.message.join(" ")).toContain("Balance cannot be negative");
     });
 
+    it("renames a hand-made account and changes its type, and logs it", async () => {
+        const api = as(app, ids.general);
+        await db.accountType.create({ data: { companyId: CO, name: "Loans", shortForm: "LN" } });
+        const id = (await api.post(`/companies/${CO}/accounts`, { name: "Pety cash", accountType: "bank", balance: 250 })).body.id;
+        const res = await api.patch(`/companies/${CO}/accounts/${id}`, { name: " Office float ", accountType: "Loans" });
+        expect(res.status).toBe(200);
+        const account = await db.account.findUniqueOrThrow({ where: { id }, include: { accountType: true } });
+        expect(account.name).toBe("Office float");
+        expect(account.accountType.name).toBe("Loans");
+        expect(Number(account.balance)).toBe(250);
+        const log = await db.auditLog.findFirstOrThrow({ where: { entityId: id, action: "update" } });
+        expect(log.description).toBe("Account Pety cash renamed to Office float, type changed from Bank to Loans");
+    });
+
+    it("won't rename accounts the app manages, take their names or join their types", async () => {
+        const api = as(app, ids.general);
+        const sales = await db.accountType.create({ data: { companyId: CO, name: "Sales", shortForm: "SL", isSystem: true } });
+        const managed = await db.account.create({ data: { companyId: CO, name: "Sales", accountTypeId: sales.id } });
+        const patch = (id: string, name: string, accountType: string) =>
+            api.patch(`/companies/${CO}/accounts/${id}`, { name, accountType });
+        expect((await patch(managed.id, "Income", "Bank")).status).toBe(400);
+        expect((await patch(ids.cash, "petty cash (main)", "Bank")).status).toBe(400);
+        expect((await patch(ids.cash, "Cash", "Sales")).status).toBe(400);
+        expect((await patch(ids.cash, "", "Bank")).status).toBe(400);
+        expect((await patch(ids.otherCoAccount, "Mine now", "Bank")).status).toBe(404);
+        expect(await db.auditLog.count({ where: { action: "update" } })).toBe(0);
+    });
+
     it("posts a transaction: credit account up, debit account down", async () => {
         const res = await as(app, ids.general).post(`/companies/${CO}/transactions`, tx());
         expect(res.status).toBe(201);

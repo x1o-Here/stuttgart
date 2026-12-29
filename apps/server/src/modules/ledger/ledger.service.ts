@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { isManagedAccount, isProtectedAccountType } from "@stuttgart/shared/constants/client-account";
 import { hasRestrictedTags, RESTRICTED_TAGS } from "@stuttgart/shared/helpers/transaction-tags";
-import type { AccountCreate, TransactionInput } from "@stuttgart/shared/schemas/ledger";
+import type { AccountCreate, AccountUpdate, TransactionInput } from "@stuttgart/shared/schemas/ledger";
 import type { Transaction } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit, type Tx } from "../audit/audit.js";
@@ -22,14 +23,7 @@ export class LedgerService {
     /** Was add-account-dialog.tsx. The opening balance is the initial balance. */
     createAccount(companyId: string, user: AuthUser, input: AccountCreate) {
         return this.prisma.$transaction(async (tx) => {
-            const type = await tx.accountType.findFirst({
-                where: {
-                    companyId,
-                    entityStatus: true,
-                    name: { equals: input.accountType.trim(), mode: "insensitive" },
-                },
-            });
-            if (!type) throw new BadRequestException(`Account type "${input.accountType}" doesn't exist.`);
+            const type = await this.accountType(tx, companyId, input.accountType);
             const balance = Number(input.balance ?? 0);
             const account = await tx.account.create({
                 data: { companyId, name: input.name.trim(), accountTypeId: type.id, initialBalance: balance, balance },
@@ -42,6 +36,41 @@ export class LedgerService {
                 entityId: account.id,
             });
             return { id: account.id };
+        });
+    }
+
+    /** Renames an account created by hand, or moves it to another type. */
+    updateAccount(companyId: string, user: AuthUser, id: string, input: AccountUpdate) {
+        return this.prisma.$transaction(async (tx) => {
+            const account = await tx.account.findFirst({
+                where: { id, companyId, entityStatus: true },
+                include: { accountType: true },
+            });
+            if (!account) throw new NotFoundException("Account not found");
+            if (isManagedAccount({ ...account, accountType: account.accountType.name })) {
+                throw new BadRequestException("The app sets this account's name and type, so they can't be changed here.");
+            }
+            const type = await this.accountType(tx, companyId, input.accountType);
+            if (type.id !== account.accountTypeId && isProtectedAccountType(type)) {
+                throw new BadRequestException(`Only the app adds accounts to the type "${type.name}". Choose another type.`);
+            }
+            if (isManagedAccount({ name: input.name })) {
+                throw new BadRequestException(`"${input.name}" is the name of an account the app uses. Choose another name.`);
+            }
+            const changes = [
+                ...(input.name !== account.name ? [`renamed to ${input.name}`] : []),
+                ...(type.id !== account.accountTypeId ? [`type changed from ${account.accountType.name} to ${type.name}`] : []),
+            ];
+            if (changes.length === 0) return { id };
+            await tx.account.update({ where: { id }, data: { name: input.name, accountTypeId: type.id } });
+            await audit(tx, {
+                userId: user.uid,
+                companyId,
+                action: "update",
+                description: `Account ${account.name} ${changes.join(", ")}`,
+                entityId: id,
+            });
+            return { id };
         });
     }
 
@@ -114,6 +143,14 @@ export class LedgerService {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────
+
+    private async accountType(tx: Tx, companyId: string, name: string) {
+        const type = await tx.accountType.findFirst({
+            where: { companyId, entityStatus: true, name: { equals: name.trim(), mode: "insensitive" } },
+        });
+        if (!type) throw new BadRequestException(`Account type "${name}" doesn't exist.`);
+        return type;
+    }
 
     private async editable(tx: Tx, companyId: string, id: string) {
         const original = await findTransactionOrThrow(tx, companyId, id);

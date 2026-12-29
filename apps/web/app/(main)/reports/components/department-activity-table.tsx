@@ -18,6 +18,8 @@ import { ReportPanel, reportTd, reportTh } from "./report-panel";
 export default function DepartmentActivityTable() {
   const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
+  // Across all accounts credits and debits cancel out.
+  const showNet = selectedAccountId !== "all";
 
   const rows = useMemo(() => {
     const [monthStr, yearStr] = selectedMonthYear.split(" ");
@@ -61,8 +63,12 @@ export default function DepartmentActivityTable() {
         net: value.credits - value.debits,
         count: value.count,
       }))
-      .sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
-  }, [accounts, selectedAccountId, selectedMonthYear]);
+      .sort((a, b) =>
+        showNet
+          ? Math.abs(b.net) - Math.abs(a.net)
+          : b.credits + b.debits - (a.credits + a.debits),
+      );
+  }, [accounts, selectedAccountId, selectedMonthYear, showNet]);
 
   return (
     <ReportPanel
@@ -94,7 +100,11 @@ export default function DepartmentActivityTable() {
                 <TableHead className={`text-right ${reportTh}`}>
                   Credits
                 </TableHead>
-                <TableHead className={`text-right ${reportTh}`}>Net</TableHead>
+                {showNet ? (
+                  <TableHead className={`text-right ${reportTh}`}>
+                    Net
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -128,17 +138,19 @@ export default function DepartmentActivityTable() {
                         ? `+${row.credits.toLocaleString()}`
                         : "0"}
                     </TableCell>
-                    <TableCell
-                      className={`text-right font-mono tabular-nums text-foreground ${reportTd}`}
-                    >
-                      {`${row.net >= 0 ? "+" : "−"}${Math.abs(row.net).toLocaleString()}`}
-                    </TableCell>
+                    {showNet ? (
+                      <TableCell
+                        className={`text-right font-mono tabular-nums text-foreground ${reportTd}`}
+                      >
+                        {`${row.net >= 0 ? "+" : "−"}${Math.abs(row.net).toLocaleString()}`}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))
               ) : (
                 <TableRow className="hover:bg-transparent">
                   <TableCell
-                    colSpan={5}
+                    colSpan={showNet ? 5 : 4}
                     className="h-24 text-center text-muted-foreground"
                   >
                     No department activity for this period.
