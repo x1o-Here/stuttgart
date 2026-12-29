@@ -128,9 +128,9 @@ export default function AddAccountDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="New account · Chart of accounts"
-            lead="Open a"
-            title="new account."
+            eyebrow="Finance · Chart of accounts"
+            lead="New"
+            title="account."
             description="Accounts hold balances that transactions move money between."
           />
           <form id="add-account-form" onSubmit={form.handleSubmit(onSubmit)}>
@@ -187,7 +187,7 @@ export default function AddAccountDialog() {
                         ))}
                         <SelectItem value="__new__">
                           <Plus />
-                          Create new account type
+                          New account type
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -215,7 +215,7 @@ export default function AddAccountDialog() {
                 name="balance"
                 render={({ field }) => (
                   <FormItem className="sm:col-span-2">
-                    <FormLabel>Initial balance</FormLabel>
+                    <FormLabel>Opening balance</FormLabel>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs text-muted-foreground">
                         LKR

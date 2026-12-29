@@ -62,7 +62,7 @@ export function AddTransactionDialog() {
 
       form.reset();
       guard.setOpen(false);
-      notifySuccess(`Transaction recorded · ${lkr(data.amount)}`);
+      notifySuccess(`Transaction saved · ${lkr(data.amount)}`);
     } catch (err) {
       console.error("Transaction failed:", err);
       setError(
@@ -80,7 +80,7 @@ export function AddTransactionDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Record transaction
+          New transaction
         </Button>
       </DialogTrigger>
 
@@ -89,8 +89,8 @@ export function AddTransactionDialog() {
         className={ruledDialogContentClass}
       >
         <RuledDialogHeader
-          eyebrow="New entry · Ledger"
-          lead="Record a"
+          eyebrow="Finance · Ledger"
+          lead="New"
           title="transaction."
           description="Moves money from one account to another and updates both balances."
         />
@@ -116,7 +116,7 @@ export function AddTransactionDialog() {
             form="add-transaction-form"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Recording…" : "Record transaction"}
+            {isSubmitting ? "Saving…" : "Save transaction"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

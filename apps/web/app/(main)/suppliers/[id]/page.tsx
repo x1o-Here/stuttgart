@@ -250,7 +250,7 @@ export default function SupplierDetailPage() {
       ),
     },
     {
-      label: "Contact",
+      label: "Phone",
       value: <span className="font-mono">{supplier.contactNo || "–"}</span>,
     },
     {
@@ -280,7 +280,7 @@ export default function SupplierDetailPage() {
             <Button asChild>
               <Link href={`/suppliers/${supplier.id}/invoices/new`}>
                 <FilePlus2 />
-                Submit invoice
+                New invoice
               </Link>
             </Button>
           </>
@@ -357,7 +357,7 @@ export default function SupplierDetailPage() {
             emptyMessage={
               invoices.length
                 ? "No invoices match these filters."
-                : "No invoices yet. Submit the first one from the header."
+                : "No invoices yet. Create the first one from the header."
             }
             onRowClick={(invoice) =>
               router.push(`/suppliers/${supplier.id}/invoices/${invoice.id}`)

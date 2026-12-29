@@ -104,7 +104,7 @@ export function VehiclePicker({
         <PopoverContent className="w-64 p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Type vehicle number"
+              placeholder="Type to find a vehicle"
               value={query}
               onValueChange={setQuery}
               className="font-mono"
@@ -153,12 +153,12 @@ export function VehiclePicker({
                 <p className="text-muted-foreground">
                   {typed ? (
                     <>
-                      No vehicle number{" "}
+                      No vehicle{" "}
                       <span className="font-mono text-foreground">{typed}</span>
                       .
                     </>
                   ) : (
-                    "No vehicles in the fleet yet."
+                    "No vehicles yet."
                   )}
                 </p>
                 <Button
@@ -170,7 +170,7 @@ export function VehiclePicker({
                   }}
                 >
                   <Plus />
-                  {typed ? `Add vehicle ${typed}` : "Add vehicle"}
+                  {typed ? `New vehicle ${typed}` : "New vehicle"}
                 </Button>
               </div>
             ) : null}

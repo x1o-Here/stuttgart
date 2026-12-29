@@ -315,7 +315,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         console.error("Failed to load running chart defaults", loadError);
         if (cancelled) return;
         notifyError(
-          "Couldn’t load this chart’s accounts and next number. Reload the page before saving.",
+          "Couldn’t load this running chart’s accounts and next number. Reload the page before saving.",
         );
       });
     return () => {
@@ -598,7 +598,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
               ? vehicle.name
               : "Dashboard",
         }}
-        eyebrow={`Fleet · ${vehicle?.name ?? "Running chart"}`}
+        eyebrow={`Journey record · ${vehicle?.name ?? "Running chart"}`}
         lead={isEditing ? "Edit" : "New"}
         title="running chart."
         description={serialNo ? `Serial ${serialNo}` : "Not numbered yet"}
@@ -646,7 +646,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Vehicle no</Label>
+          <Label>Vehicle</Label>
           <CheckedField message={problem("vehicle")}>
             <VehiclePicker
               value={vehicle?.name ?? ""}
@@ -950,7 +950,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
                         <AccountPicker
-                          label="Fuel paid from"
+                          label="From account"
                           value={f.fromAccountId || pettyCashId}
                           accounts={fuelFromAccounts}
                           onChange={(fromAccountId) => set({ fromAccountId })}

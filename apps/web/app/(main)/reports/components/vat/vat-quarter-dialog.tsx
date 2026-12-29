@@ -180,17 +180,17 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
           description={
             <span className="flex items-center gap-2">
               <Badge variant={meta.variant}>{meta.label}</Badge>
-              Due VAT = Outgoing VAT − Incoming VAT
+              Due VAT = Output VAT − Input VAT
             </span>
           }
         />
         <InvoiceList
-          label="Outgoing VAT · client invoices"
+          label="Output VAT (sales) · client invoices"
           invoices={row.outgoing}
           total={row.outputVat}
         />
         <InvoiceList
-          label="Incoming VAT · supplier invoices"
+          label="Input VAT (purchases) · supplier invoices"
           invoices={row.incoming}
           total={row.inputVat}
         />

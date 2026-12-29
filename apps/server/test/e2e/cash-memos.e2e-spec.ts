@@ -253,7 +253,7 @@ describe("cash memos", () => {
                 client: { id: other, name: "Client Two" },
             });
             expect(res.status).toBe(400);
-            expect(res.body.message).toMatch(/another customer/);
+            expect(res.body.message).toMatch(/another client/);
         });
 
         it("still allows invoices without a memo", async () => {

@@ -100,6 +100,13 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Buttons**: `default` is the one primary action per view, `outline` is secondary, `ghost` is for Cancel and icons, `destructive` confirms a deletion.
 
+**Words**: one word per idea, in labels, errors, exports and server messages. The displayed and printed invoice (`invoice-preview.tsx` and its template headings) is the exception and keeps its own wording.
+
+- From account / To account; Client; Vehicle ("Fleet" is only the menu name); TIN; Phone; Opening balance; Fitted (parts).
+- Journey record for the whole thing, Running chart for the sheet, Trip for one row.
+- Invoices: Unpaid, Partly paid, Paid. VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
+- "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment or an edit.
+
 **Dates**: always `formatDate` ("29 Dec 2026") or `formatDateTime` from `lib/helpers/format-date.ts`, never `toLocaleDateString`. Searches over dates use `dateSearchText`.
 
 **Required and optional fields**: fields are required unless their label ends with `<OptionalMark />` ("(optional)"). No asterisks and no "Optional" placeholders.

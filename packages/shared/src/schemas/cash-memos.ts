@@ -4,12 +4,12 @@ import { z } from "zod";
 export const cashMemoInputSchema = z.object({
   billNo: z.coerce
     .number()
-    .int("Bill no must be a whole number")
-    .min(1, "Bill no must be 1 or more")
-    .max(9999, "Bill no is at most 4 digits"),
+    .int("Memo no must be a whole number")
+    .min(1, "Memo no must be 1 or more")
+    .max(9999, "Memo no is at most 4 digits"),
   date: z.coerce.date({ error: "Enter a valid date" }),
   vehicleId: z.string().min(1, "Vehicle is required"),
-  clientId: z.string().min(1, "Customer is required"),
+  clientId: z.string().min(1, "Client is required"),
   /** Running-chart trips on this memo, in display order. */
   tripIds: z
     .array(z.string().min(1))

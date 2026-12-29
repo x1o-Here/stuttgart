@@ -29,7 +29,7 @@ export default function FinanceRunningChartsPage() {
 
   return (
     <FinanceSection
-      label="Running charts"
+      label="Journey records"
       count={charts.length}
       loading={isLoading}
       // A failed refresh keeps the list already on screen.

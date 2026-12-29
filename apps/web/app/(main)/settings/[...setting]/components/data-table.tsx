@@ -62,7 +62,7 @@ export function DataTable<TData, TValue>({
         emptyMessage={
           globalFilter
             ? "Nothing matches this search."
-            : `No ${lower}s yet. Add the first one from the header.`
+            : `No ${lower}s yet. Create the first one from the header.`
         }
       />
     </div>

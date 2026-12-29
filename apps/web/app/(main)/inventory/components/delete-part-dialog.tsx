@@ -53,12 +53,12 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
           size="icon-sm"
           aria-label={
             assigned
-              ? `${part.partId} is on a vehicle; remove it there first`
+              ? `${part.partId} is fitted to a vehicle; remove it there first`
               : `Delete ${part.partId}`
           }
           title={
             assigned
-              ? "On a vehicle. Remove it from the vehicle page first."
+              ? "Fitted to a vehicle. Remove it from the vehicle page first."
               : undefined
           }
           disabled={assigned}

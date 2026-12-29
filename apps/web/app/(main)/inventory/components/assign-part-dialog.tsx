@@ -53,13 +53,13 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
         name: vehicle.name,
       });
       setOpen(false);
-      notifySuccess(`${part.partId} assigned to ${vehicle.name}`);
+      notifySuccess(`${part.partId} fitted to ${vehicle.name}`);
     } catch (err) {
       console.error("Failed to assign spare part", err);
       setError(
         err instanceof InventoryError
           ? err.message
-          : "Couldn’t assign the part. Please try again.",
+          : "Couldn’t fit the part. Please try again.",
       );
     } finally {
       setSaving(false);
@@ -85,7 +85,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Truck />
-          Assign
+          Fit
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -94,7 +94,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
       >
         <RuledDialogHeader
           eyebrow={`Inventory · ${part.partId}`}
-          lead="Assign to a"
+          lead="Fit to a"
           title="vehicle."
           description={part.description}
         />
@@ -102,7 +102,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
           <div className="sm:col-span-2">
             <Command className="rounded-md border">
               <CommandInput
-                placeholder="Search vehicle number"
+                placeholder="Search vehicles"
                 value={query}
                 onValueChange={setQuery}
               />
@@ -111,7 +111,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
                   <span className="text-muted-foreground">
                     {query.trim() ? (
                       <>
-                        No vehicle number{" "}
+                        No vehicle{" "}
                         <span className="font-mono text-foreground">
                           {query.trim()}
                         </span>
@@ -120,7 +120,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
                     ) : vehicles.length ? (
                       "No vehicle matches."
                     ) : (
-                      "No vehicles in the fleet yet."
+                      "No vehicles yet."
                     )}
                   </span>
                   <Button
@@ -130,8 +130,8 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
                   >
                     <Plus />
                     {query.trim()
-                      ? `Add vehicle ${query.trim()}`
-                      : "Add vehicle"}
+                      ? `New vehicle ${query.trim()}`
+                      : "New vehicle"}
                   </Button>
                 </CommandEmpty>
                 {vehicles.map((v) => (
@@ -178,7 +178,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
         <RuledDialogFooter
           summary={
             vehicle
-              ? `Assigns ${part.partId} to ${vehicle.name}`
+              ? `Fits ${part.partId} to ${vehicle.name}`
               : "Pick a vehicle"
           }
         >
@@ -194,7 +194,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
             disabled={saving || !vehicle}
             onClick={() => void handleAssign()}
           >
-            {saving ? "Assigning…" : "Assign part"}
+            {saving ? "Saving…" : "Fit part"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

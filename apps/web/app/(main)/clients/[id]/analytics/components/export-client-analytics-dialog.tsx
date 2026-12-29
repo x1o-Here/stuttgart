@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatDate, formatDateTime } from "@/lib/helpers/format-date";
+import { invoiceStatusLabel } from "../../components/invoices-columns";
 import type { ClientAnalyticsPayload } from "./client-analytics-types";
 
 type ExportClientAnalyticsDialogProps = {
@@ -113,7 +114,7 @@ function buildCsv(
         csvLine([
           formatCsvDate(invoice.date),
           invoice.taxInvoiceNo,
-          invoice.status,
+          invoiceStatusLabel(invoice.status),
           invoice.totalIncludingVat,
           invoice.outstandingAmount,
           invoice.collectedAmount,
@@ -126,13 +127,7 @@ function buildCsv(
   if (options.includePayments) {
     lines.push(csvLine(["Payments"]));
     lines.push(
-      csvLine([
-        "Date",
-        "Invoice No",
-        "Description",
-        "Amount",
-        "Crediting Account",
-      ]),
+      csvLine(["Date", "Invoice No", "Description", "Amount", "To account"]),
     );
     for (const payment of payload.payments) {
       lines.push(
@@ -204,7 +199,7 @@ function buildPdf(
       body: payload.invoices.map((invoice) => [
         invoice.date.getTime() ? formatDate(invoice.date) : "—",
         invoice.taxInvoiceNo,
-        invoice.status,
+        invoiceStatusLabel(invoice.status),
         money(invoice.totalIncludingVat),
         money(invoice.outstandingAmount),
       ]),

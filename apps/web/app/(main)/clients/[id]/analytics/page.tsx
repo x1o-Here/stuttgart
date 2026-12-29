@@ -354,7 +354,7 @@ export default function ClientAnalyticsPage() {
   }, [invoices, payments]);
 
   const statusBreakdown = useMemo(() => {
-    const map = new Map<string, { count: number; amount: number }>();
+    const map = new Map<InvoiceStatus, { count: number; amount: number }>();
     for (const invoice of invoices) {
       const current = map.get(invoice.status) ?? { count: 0, amount: 0 };
       current.count += 1;
@@ -367,6 +367,12 @@ export default function ClientAnalyticsPage() {
       amount: roundMoney(value.amount),
     }));
   }, [invoices]);
+
+  // The charts name each status the way the rest of the app does.
+  const statusChartData = statusBreakdown.map((entry) => ({
+    ...entry,
+    label: invoiceStatusLabel(entry.status),
+  }));
 
   const exportPayload: ClientAnalyticsPayload = useMemo(
     () => ({
@@ -517,9 +523,9 @@ export default function ClientAnalyticsPage() {
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Pie
-                    data={statusBreakdown}
+                    data={statusChartData}
                     dataKey="amount"
-                    nameKey="status"
+                    nameKey="label"
                     innerRadius={45}
                     outerRadius={80}
                   >
@@ -536,9 +542,9 @@ export default function ClientAnalyticsPage() {
                 config={statusChartConfig}
                 className="h-64 w-full"
               >
-                <BarChart data={statusBreakdown}>
+                <BarChart data={statusChartData}>
                   <CartesianGrid vertical={false} strokeDasharray="2 4" />
-                  <XAxis dataKey="status" tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} />
                   <YAxis tickLine={false} axisLine={false} width={40} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="count" radius={4}>
@@ -635,7 +641,7 @@ export default function ClientAnalyticsPage() {
                 <TableHead className={`${TH} text-right`}>
                   Amount (LKR)
                 </TableHead>
-                <TableHead className={TH}>Crediting account</TableHead>
+                <TableHead className={TH}>To account</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

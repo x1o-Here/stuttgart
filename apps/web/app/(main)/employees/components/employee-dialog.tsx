@@ -89,7 +89,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
       }
       setOpen(false);
       notifySuccess(
-        `Employee ${isEdit ? "saved" : "added"} · ${data.name.trim()}`,
+        `Employee ${isEdit ? "saved" : "created"} · ${data.name.trim()}`,
       );
     } catch (err) {
       console.error("Failed to save employee", err);
@@ -120,7 +120,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
         ) : (
           <Button>
             <Plus />
-            Add employee
+            New employee
           </Button>
         )}
       </DialogTrigger>
@@ -134,7 +134,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
               ? `Employees · ${employee.employeeNo}`
               : "Employees · New employee"
           }
-          lead={isEdit ? "Edit" : "Add an"}
+          lead={isEdit ? "Edit" : "New"}
           title="employee."
           description={
             isEdit
@@ -235,7 +235,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={saving}>
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Add employee"}
+            {saving ? "Saving…" : isEdit ? "Save changes" : "Create employee"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

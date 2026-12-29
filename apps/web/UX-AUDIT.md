@@ -52,7 +52,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 ## 3. Words that change from screen to screen
 
-Pick one word for each and use it in menus, labels, errors, exports and printed documents.
+**Fixed** on 30 December 2026 in menus, labels, errors, exports and server messages. The displayed and printed invoice keeps its original wording on purpose.
 
 | Idea | Words used today | Use |
 |---|---|---|
@@ -60,20 +60,20 @@ Pick one word for each and use it in menus, labels, errors, exports and printed 
 | Account money enters | Payments Account, Crediting account, Crediting To, To (crediting), To account | **To account** |
 | Someone we bill | Client, Customer | **Client** |
 | Vehicle | Vehicle, Vehicle no, Vehicle number, Fleet | **Vehicle**, with **Fleet** only as the menu name |
-| Journey record | Running chart, chart, Trips (tab name) | **Running chart** for the sheet, **Trip** for one row |
+| Journey record | Running chart, chart, Trips (tab name) | **Journey record** for the whole thing, **Running chart** for the sheet, **Trip** for one row. Trips will later be added on their own. |
 | Client invoice, fully paid | Complete, Paid | **Paid** |
 | Part paid | Partial (clients), Partly paid (suppliers), Part paid (VAT) | **Partly paid** |
 | Not paid yet | Issued (clients), Unpaid (suppliers) | **Unpaid** |
 | VAT on sales / purchases | Outgoing / Incoming VAT, output / input VAT | **Output VAT (sales)** / **Input VAT (purchases)** |
-| Tax number | VAT No (clients), TIN (suppliers, companies) | One label, once you confirm they are the same number |
+| Tax number | VAT No (clients), TIN (suppliers, companies) | **TIN** |
 | Phone | Contact No, Contact, Telephone, Telephone no | **Phone** |
 | Starting balance | Opening balance, Initial balance (same dialog) | **Opening balance** |
 | Making a new record | New, Add, Create, Register, Record, Submit, Invite | **New …** to open, **Save** or **Create** to finish |
 | Part on a vehicle | Assigned, Fitted, On a vehicle | **Fitted** |
 
-"Bill no" has the opposite problem: one label for two things. It is the cash memo's own number and also the trip's bill number, shown on the same page (`cash-memos/components/cash-memo-form.tsx:225` and `:326`). Use **Memo no** for the first.
+"Bill no" has the opposite problem: one label for two things. It is the cash memo's own number and also the trip's bill number, shown on the same page (`cash-memos/components/cash-memo-form.tsx:225` and `:326`). **Fixed:** the memo’s own number is now **Memo no**.
 
-"Company" also has two meanings: the business you are signed in to, and a free-text column on each trip (`running-charts/components/running-chart-form.tsx:703`). Decide what the trip column holds, then rename it, for example **Cargo owner**.
+"Company" also has two meanings: the business you are signed in to, and a free-text column on each trip. **Decided:** both stay "Company".
 
 ---
 
@@ -219,7 +219,7 @@ Pick one word for each and use it in menus, labels, errors, exports and printed 
 ## 13. Suggested order of work
 
 1. **Prevent wrong or lost records:** ~~X1, X2, X3~~ (done), T1, T2, I1, I2, R1, R2, S1, G1. Most are small changes in one place.
-2. **Use one vocabulary:** apply section 3 everywhere, including errors, exports and printed documents.
+2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
 3. **Unblock people:** U1, U2, U3, I3, S3, F1.
 4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), I4 (rate for all rows), I9.
 5. **Polish:** the remaining Medium and Low items.
@@ -228,8 +228,6 @@ Pick one word for each and use it in menus, labels, errors, exports and printed 
 
 - Must supplier tax invoice numbers really be 15 characters, and is that a tax rule? (S1, S2)
 - Was the lock on paid client invoices intentional? (I1)
-- What does "Company" on a trip refer to? (section 3)
-- Are a client's VAT number and a supplier's TIN the same kind of number? (section 3)
 - Does fuel loss affect the accounts or the driver's pay? (R11)
 - Should technicians be able to remove parts? (F1)
 

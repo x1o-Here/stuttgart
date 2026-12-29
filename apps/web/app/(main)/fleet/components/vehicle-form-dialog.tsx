@@ -30,7 +30,7 @@ import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 const vehicleSchema = z.object({
-  name: z.string().trim().min(1, "Vehicle number is required"),
+  name: z.string().trim().min(1, "Vehicle is required"),
   description: z.string().trim().optional(),
 });
 
@@ -117,7 +117,7 @@ export default function VehicleFormDialog({
         v.name.trim().toLowerCase() === name.toLowerCase(),
     );
     if (duplicate) {
-      form.setError("name", { message: "This vehicle number already exists" });
+      form.setError("name", { message: "This vehicle already exists" });
       return;
     }
 
@@ -147,7 +147,7 @@ export default function VehicleFormDialog({
       form.reset();
       setOpen(false);
       onSaved?.(name);
-      notifySuccess(`Vehicle ${isEdit ? "saved" : "added"} · ${name}`);
+      notifySuccess(`Vehicle ${isEdit ? "saved" : "created"} · ${name}`);
     } catch (err) {
       console.error(`Failed to ${isEdit ? "update" : "create"} vehicle`, err);
       setError(
@@ -196,9 +196,9 @@ export default function VehicleFormDialog({
       >
         <RuledDialogHeader
           eyebrow={isEdit ? `Fleet · ${vehicle.name}` : "Fleet · New vehicle"}
-          lead={isEdit ? "Edit" : "Register a"}
-          title={isEdit ? "vehicle." : "vehicle."}
-          description="The vehicle number is what you pick when recording a transaction."
+          lead={isEdit ? "Edit" : "New"}
+          title="vehicle."
+          description="Type it the way you want to see it when you pick a vehicle."
         />
         <form
           id={formId}
@@ -218,9 +218,7 @@ export default function VehicleFormDialog({
                     data-invalid={fieldState.invalid}
                     className="sm:col-span-2"
                   >
-                    <FieldLabel htmlFor={`${formId}-name`}>
-                      Vehicle number
-                    </FieldLabel>
+                    <FieldLabel htmlFor={`${formId}-name`}>Vehicle</FieldLabel>
                     <Input
                       {...field}
                       id={`${formId}-name`}
@@ -266,8 +264,8 @@ export default function VehicleFormDialog({
           error={error}
           summary={
             watchedName
-              ? `${isEdit ? "Saves" : "Adds"} ${watchedName} to the fleet`
-              : "Enter a vehicle number"
+              ? `${isEdit ? "Saves" : "Creates"} ${watchedName}`
+              : "Enter the vehicle"
           }
         >
           <Button
@@ -279,7 +277,11 @@ export default function VehicleFormDialog({
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
-            {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Add vehicle"}
+            {isSubmitting
+              ? "Saving…"
+              : isEdit
+                ? "Save changes"
+                : "Create vehicle"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

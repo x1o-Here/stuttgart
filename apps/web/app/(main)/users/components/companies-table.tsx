@@ -62,7 +62,7 @@ export default function CompaniesTable({
       columns={columns}
       data={companies}
       caption="Companies"
-      searchPlaceholder="Search by name, TIN or telephone"
+      searchPlaceholder="Search by name, TIN or phone"
       emptyMessage="No companies yet."
     />
   );

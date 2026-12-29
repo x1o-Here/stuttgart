@@ -46,10 +46,10 @@ export default function FinanceCashMemosPage() {
       <Table>
         <TableHeader className="bg-surface-muted">
           <TableRow className="hover:bg-transparent">
-            <TableHead className={FIN_TH}>Bill no</TableHead>
+            <TableHead className={FIN_TH}>Memo no</TableHead>
             <TableHead className={FIN_TH}>Date</TableHead>
             <TableHead className={FIN_TH}>Vehicle</TableHead>
-            <TableHead className={FIN_TH}>Customer</TableHead>
+            <TableHead className={FIN_TH}>Client</TableHead>
             <TableHead className={`${FIN_TH} text-right`}>Trips</TableHead>
             <TableHead className={FIN_TH}>Status</TableHead>
             <TableHead className={FIN_TH}>

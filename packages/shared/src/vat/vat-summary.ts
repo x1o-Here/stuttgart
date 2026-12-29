@@ -65,7 +65,7 @@ export const VAT_STATUS_META: Record<
   upcoming: { label: "Upcoming", variant: "neutral" },
   in_progress: { label: "In progress", variant: "info" },
   payable: { label: "Payable", variant: "warning" },
-  part_paid: { label: "Part paid", variant: "info" },
+  part_paid: { label: "Partly paid", variant: "info" },
   paid: { label: "Paid", variant: "success" },
   refundable: { label: "Refundable", variant: "neutral" },
   nil: { label: "Nil", variant: "neutral" },

@@ -70,7 +70,7 @@ const columns: ColumnDef<SupplierRow>[] = [
   },
   {
     accessorKey: "contactNo",
-    header: "Contact",
+    header: "Phone",
     size: 140,
     cell: ({ row }) => (
       <TruncatedText className="font-mono text-xs">
@@ -220,7 +220,7 @@ export default function SuppliersPage() {
               count={table.getFilteredRowModel().rows.length}
             />
             <Input
-              placeholder="Search by name, TIN, type or contact"
+              placeholder="Search by name, TIN, type or phone"
               aria-label="Search suppliers"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -231,7 +231,7 @@ export default function SuppliersPage() {
             emptyMessage={
               rows.length
                 ? "No suppliers match this search."
-                : "No suppliers yet. Add the first one from the header."
+                : "No suppliers yet. Create the first one from the header."
             }
             onRowClick={(supplier) => router.push(`/suppliers/${supplier.id}`)}
           />

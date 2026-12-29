@@ -272,7 +272,7 @@ export default function AddUserDialog({
         <DialogTrigger asChild>
           <Button>
             <Plus />
-            Invite user
+            New user
           </Button>
         </DialogTrigger>
         <DialogContent
@@ -280,9 +280,9 @@ export default function AddUserDialog({
           className={`${ruledDialogContentClass} sm:max-w-lg`}
         >
           <RuledDialogHeader
-            eyebrow="Administration · New user"
-            lead="Invite a"
-            title="team member."
+            eyebrow="Administration · Users"
+            lead="New"
+            title="user."
             description="They get an email with a link to set their own password."
           />
           <form id="add-user-form" onSubmit={form.handleSubmit(onSubmit)}>
@@ -399,7 +399,7 @@ export default function AddUserDialog({
               form="add-user-form"
               disabled={isSubmitting || companiesLoading}
             >
-              {isSubmitting ? "Inviting…" : "Send invite"}
+              {isSubmitting ? "Creating…" : "Create user"}
             </Button>
           </RuledDialogFooter>
         </DialogContent>

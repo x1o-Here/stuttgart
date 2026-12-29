@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/finances/running-charts", label: "Running charts" },
+  { href: "/finances/running-charts", label: "Journey records" },
   { href: "/finances/invoices", label: "Invoices" },
   { href: "/finances/cash-memos", label: "Cash memos" },
 ];
@@ -23,7 +23,7 @@ export default function FinancesLayout({
       <PageHeader
         eyebrow="Finance"
         title="Finances"
-        description="Running charts, invoices and cash memos across the company."
+        description="Journey records, invoices and cash memos across the company."
       />
       <nav
         aria-label="Finances"

@@ -56,7 +56,7 @@ export default function OrganizationSettingsPage() {
   const details = [
     { label: "Company name", value: company.name },
     { label: "TIN", value: company.tin, mono: true },
-    { label: "Telephone no", value: company.telephoneNo, mono: true },
+    { label: "Phone", value: company.telephoneNo, mono: true },
     { label: "Address", value: company.address, multiline: true },
   ];
 

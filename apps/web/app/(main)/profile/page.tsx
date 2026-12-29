@@ -255,7 +255,7 @@ export default function ProfilePage() {
 
       <ProfileSection
         label="Active company"
-        description="Switches which company’s accounts, clients, fleet and reports you’re working in."
+        description="Switches which company’s accounts, clients, vehicles and reports you’re working in."
       >
         {companies.length === 0 ? (
           <p className="rounded-md border bg-surface-muted px-3 py-2.5 text-sm text-muted-foreground">

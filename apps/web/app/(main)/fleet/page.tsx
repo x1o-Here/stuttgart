@@ -42,7 +42,7 @@ const columns: ColumnDef<FleetRow>[] = [
   },
   {
     accessorKey: "name",
-    header: "Vehicle number",
+    header: "Vehicle",
     size: 180,
     meta: { globalFilter: true },
     cell: ({ row }) => (
@@ -182,7 +182,7 @@ export default function FleetPage() {
               count={table.getFilteredRowModel().rows.length}
             />
             <Input
-              placeholder="Search by vehicle number or description"
+              placeholder="Search by vehicle or description"
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
             />
@@ -192,7 +192,7 @@ export default function FleetPage() {
             emptyMessage={
               data.length
                 ? "No vehicles match this search."
-                : "No vehicles yet. Add the first one from the header."
+                : "No vehicles yet. Create the first one from the header."
             }
             onRowClick={(vehicle) => router.push(`/fleet/${vehicle.id}`)}
           />

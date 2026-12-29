@@ -51,7 +51,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
     if (!activeCompany || !user) return;
     if (hasUnreadableDate()) return;
     if (!date) return setError("Payment date is required.");
-    if (!account) return setError("Choose the account the VAT is paid from.");
+    if (!account) return setError("Select the From account.");
     setSaving(true);
     setError(null);
     try {
@@ -64,7 +64,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
         account: { id: account.id, name: account.name },
       });
       setOpen(false);
-      notifySuccess(`VAT payment recorded · ${lkr(amountValue)}`);
+      notifySuccess(`VAT payment saved · ${lkr(amountValue)}`);
     } catch (err) {
       console.error("Failed to record VAT payment", err);
       setError(
@@ -107,7 +107,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Landmark />
-          Record payment
+          New payment
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -116,7 +116,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
       >
         <RuledDialogHeader
           eyebrow={`VAT · ${row.quarter.label}`}
-          lead="Record a"
+          lead="New"
           title="VAT payment."
           description={`Due for the quarter: LKR ${money(row.due)} · still payable: LKR ${money(row.balance)}.`}
         />
@@ -157,10 +157,10 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             </div>
           </div>
         </RuledDialogSection>
-        <RuledDialogSection label="02 / Paid from">
+        <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From (debiting)</Label>
+              <Label>From account</Label>
               <AccountSelect
                 value={accountId}
                 onValueChange={setAccountId}
@@ -208,7 +208,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             Cancel
           </Button>
           <Button disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Recording…" : "Record payment"}
+            {saving ? "Saving…" : "Save payment"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

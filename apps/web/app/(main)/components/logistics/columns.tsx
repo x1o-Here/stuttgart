@@ -82,7 +82,7 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   },
   {
     accessorKey: "vehicle",
-    header: "Lorry",
+    header: "Vehicle",
     size: 105,
     meta: { globalFilter: true },
   },
@@ -94,13 +94,13 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   },
   {
     accessorKey: "creditingAccount",
-    header: "Crediting To",
+    header: "To account",
     size: 150,
     meta: { globalFilter: true },
   },
   {
     accessorKey: "debitingAccount",
-    header: "Debiting From",
+    header: "From account",
     size: 150,
     meta: { globalFilter: true },
   },

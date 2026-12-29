@@ -121,7 +121,7 @@ export default function CashMemoForm({ memo }: Props) {
         console.error("Failed to load the next bill no", loadError);
         if (cancelled) return;
         notifyError(
-          "Couldn’t load the next bill number. Type it in, or reload the page.",
+          "Couldn’t load the next memo number. Type it in, or reload the page.",
         );
       });
     return () => {
@@ -167,7 +167,7 @@ export default function CashMemoForm({ memo }: Props) {
     }
     if (!date) found.date = "Enter the date.";
     if (!vehicleId) found.vehicle = "Select the vehicle.";
-    if (!clientId) found.client = "Select the customer.";
+    if (!clientId) found.client = "Select the client.";
     // Without a vehicle or its charts there are no rows on screen to mark.
     if (!vehicleId) return found;
     if (rows.length === 0) {
@@ -176,7 +176,8 @@ export default function CashMemoForm({ memo }: Props) {
       found.form = "This vehicle has no trips left to bill.";
     } else {
       for (const row of rows) {
-        if (!row.chartId) found[`${row.id}.chart`] = "Select the chart.";
+        if (!row.chartId)
+          found[`${row.id}.chart`] = "Select the running chart.";
         else if (!row.tripId) found[`${row.id}.trip`] = "Select the trip.";
       }
     }
@@ -228,10 +229,10 @@ export default function CashMemoForm({ memo }: Props) {
             ? `Cash memo ${formatSequence(memo.billNo)}`
             : "Cash memos",
         }}
-        eyebrow="Fleet · Cash memo"
+        eyebrow="Finances · Cash memo"
         lead={isEditing ? "Edit" : "New"}
         title="cash memo."
-        description={billNo ? `Bill no ${billNo}` : "Not numbered yet"}
+        description={billNo ? `Memo no ${billNo}` : "Not numbered yet"}
       />
 
       {/* 01 / Memo */}
@@ -240,7 +241,7 @@ export default function CashMemoForm({ memo }: Props) {
           <SectionLabel>01 / Cash memo</SectionLabel>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="cm-bill">Bill no</Label>
+          <Label htmlFor="cm-bill">Memo no</Label>
           <CheckedField message={problem("billNo")}>
             <Input
               id="cm-bill"
@@ -261,7 +262,7 @@ export default function CashMemoForm({ memo }: Props) {
           </CheckedField>
           {nextBillNo !== null && Number(billNo) !== nextBillNo ? (
             <p className="text-xs text-muted-foreground">
-              Next free bill no is{" "}
+              Next free memo no is{" "}
               <span className="font-mono">{formatSequence(nextBillNo)}</span>.
             </p>
           ) : null}
@@ -295,11 +296,11 @@ export default function CashMemoForm({ memo }: Props) {
           </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Customer</Label>
+          <Label>Client</Label>
           <Select value={clientId} onValueChange={setClientId}>
             <CheckedField message={problem("client")}>
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select customer" />
+                <SelectValue placeholder="Select client" />
               </SelectTrigger>
             </CheckedField>
             <SelectContent>
@@ -374,7 +375,7 @@ export default function CashMemoForm({ memo }: Props) {
                               className="w-48"
                               aria-label="Running chart no"
                             >
-                              <SelectValue placeholder="Select chart" />
+                              <SelectValue placeholder="Select running chart" />
                             </SelectTrigger>
                           </CheckedField>
                           <SelectContent>

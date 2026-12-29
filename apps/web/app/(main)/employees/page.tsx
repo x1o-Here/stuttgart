@@ -150,7 +150,7 @@ export default function EmployeesPage() {
             table={table}
             emptyMessage={
               employees.length === 0
-                ? "No employees yet. Add the first one from the header."
+                ? "No employees yet. Create the first one from the header."
                 : "No employees match this search."
             }
           />

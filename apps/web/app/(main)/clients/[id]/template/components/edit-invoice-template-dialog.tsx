@@ -360,7 +360,7 @@ export default function EditInvoiceTemplateDialog({
                 </dd>
               </div>
               <div className="flex flex-col gap-1 bg-surface-muted px-3 py-2">
-                <dt className="eyebrow">Telephone no</dt>
+                <dt className="eyebrow">Phone</dt>
                 <dd className="font-mono">{company?.telephoneNo || "–"}</dd>
               </div>
             </dl>

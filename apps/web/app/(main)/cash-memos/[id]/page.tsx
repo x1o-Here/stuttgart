@@ -61,17 +61,17 @@ export default function CashMemoPage() {
 
   const billNo = formatSequence(memo.billNo);
   const facts = [
-    ["Bill no", billNo, true],
+    ["Memo no", billNo, true],
     ["Date", formatDate(memo.date), false],
     ["Vehicle", memo.vehicleName, true],
-    ["Customer", memo.clientName, false],
+    ["Client", memo.clientName, false],
   ] as const;
 
   return (
     <div className="page">
       <PageHeader
         back={{ href: "/finances/cash-memos", label: "Cash memos" }}
-        eyebrow={`Fleet · ${memo.vehicleName}`}
+        eyebrow={`Finances · ${memo.vehicleName}`}
         lead="Cash memo"
         title={<span className="font-mono">{billNo}</span>}
         description={

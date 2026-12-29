@@ -27,8 +27,8 @@ export const transactionInputSchema = z.object({
   /** Vehicle *name*; empty for none. */
   vehicle: z.string().trim().optional().default(""),
   voucherNo: z.coerce.number().int().min(0).default(0),
-  creditingAccount: z.string().min(1, "Crediting account is required"),
-  debitingAccount: z.string().min(1, "Debiting account is required"),
+  creditingAccount: z.string().min(1, "To account is required"),
+  debitingAccount: z.string().min(1, "From account is required"),
   amount: positiveMoney,
 });
 export type TransactionInput = z.input<typeof transactionInputSchema>;
@@ -40,8 +40,8 @@ export const paymentInputSchema = z.object({
   description: z.string().trim().min(1, "Description is required"),
   chequeNo: z.string().trim().default(""),
   amount: positiveMoney,
-  creditingAccountId: z.string().min(1, "Select a crediting account"),
-  debitingAccountId: z.string().min(1, "Select a debiting account"),
+  creditingAccountId: z.string().min(1, "Select the To account"),
+  debitingAccountId: z.string().min(1, "Select the From account"),
 });
 export type PaymentInput = z.input<typeof paymentInputSchema>;
 
@@ -101,7 +101,7 @@ export const supplierInputSchema = z.object({
   address: z.string().trim().min(1, "Address is required"),
   /** Supplier type *name*. */
   supplierType: z.string().min(1, "Supplier type is required"),
-  contactNo: z.string().trim().min(1, "Contact number is required"),
+  contactNo: z.string().trim().min(1, "Phone is required"),
 });
 export type SupplierInput = z.infer<typeof supplierInputSchema>;
 

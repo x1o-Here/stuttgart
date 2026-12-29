@@ -44,7 +44,7 @@ const STATUS_META: Record<
   { label: string; variant: "success" | "info" | "neutral" }
 > = {
   in_stock: { label: "In stock", variant: "success" },
-  assigned: { label: "Assigned", variant: "info" },
+  assigned: { label: "Fitted", variant: "info" },
   scrapped: { label: "Scrapped", variant: "neutral" },
 };
 
@@ -125,7 +125,7 @@ export default function InventoryPage() {
       },
       {
         id: "vehicle",
-        header: "Assigned to",
+        header: "Fitted to",
         size: 150,
         cell: ({ row }) => {
           const { vehicleId, vehicleName } = row.original;
@@ -198,7 +198,7 @@ export default function InventoryPage() {
             ? "Loading parts…"
             : error
               ? "Not loaded"
-              : `${counts.inStock} in stock · ${counts.assigned} assigned`
+              : `${counts.inStock} in stock · ${counts.assigned} fitted`
         }
         actions={<PartDialog />}
       />
@@ -241,9 +241,9 @@ export default function InventoryPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent position="popper" side="bottom">
-                  <SelectItem value="active">In stock + assigned</SelectItem>
+                  <SelectItem value="active">In stock + fitted</SelectItem>
                   <SelectItem value="in_stock">In stock</SelectItem>
-                  <SelectItem value="assigned">Assigned</SelectItem>
+                  <SelectItem value="assigned">Fitted</SelectItem>
                   <SelectItem value="scrapped">Scrapped</SelectItem>
                   <SelectItem value="all">All parts</SelectItem>
                 </SelectContent>
@@ -254,7 +254,7 @@ export default function InventoryPage() {
             table={table}
             emptyMessage={
               parts.length === 0
-                ? "No spare parts yet. Add the first one from the header."
+                ? "No spare parts yet. Create the first one from the header."
                 : "No parts match this search."
             }
           />

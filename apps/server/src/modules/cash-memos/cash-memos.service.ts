@@ -154,7 +154,7 @@ export class CashMemosService {
         const vehicle = await tx.vehicle.findFirst({ where: { id: input.vehicleId, companyId, entityStatus: true } });
         if (!vehicle) throw new BadRequestException("Vehicle not found.");
         const client = await tx.client.findFirst({ where: { id: input.clientId, companyId, entityStatus: true } });
-        if (!client) throw new BadRequestException("Customer not found.");
+        if (!client) throw new BadRequestException("Client not found.");
         return { vehicleName: vehicle.name, clientName: client.name };
     }
 
@@ -181,7 +181,7 @@ export class CashMemosService {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
                 const next = await this.nextBillNo(this.prisma, companyId);
                 throw new ConflictException(
-                    `Bill no ${formatSequence(billNo)} is already used by another cash memo. The next free bill no is ${formatSequence(next)}.`,
+                    `Memo no ${formatSequence(billNo)} is already used by another cash memo. The next free memo no is ${formatSequence(next)}.`,
                 );
             }
             throw error;

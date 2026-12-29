@@ -49,7 +49,7 @@ export type UserDto = {
 export const companyInputSchema = z.object({
   name: z.string().trim().min(1, "Company name is required").max(160),
   address: z.string().trim().min(1, "Address is required"),
-  telephoneNo: z.string().trim().min(1, "Telephone number is required"),
+  telephoneNo: z.string().trim().min(1, "Phone is required"),
   tin: z.string().trim().min(1, "TIN is required"),
 });
 export type CompanyInput = z.infer<typeof companyInputSchema>;

@@ -161,7 +161,7 @@ export default function CompanyFormDialog({
                 ? "Administration · New company"
                 : `Administration · ${company?.name ?? "Company"}`
             }
-            lead={isCreate ? "Add a" : "Edit"}
+            lead={isCreate ? "New" : "Edit"}
             title={isCreate ? "company." : "company details."}
             description="These details print on every tax invoice as the supplier."
           />
@@ -208,7 +208,7 @@ export default function CompanyFormDialog({
                   name="telephoneNo"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
-                      <FormLabel>Telephone no</FormLabel>
+                      <FormLabel>Phone</FormLabel>
                       <FormControl>
                         <Input
                           type="tel"

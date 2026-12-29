@@ -50,7 +50,7 @@ export default function InvoiceSummaryCard({
   const hasVat = invoiceHasVat(invoice);
   const facts: { label: string; value: React.ReactNode }[] = [
     {
-      label: "Purchaser",
+      label: "Client",
       value: <span>{invoice.client.name || "–"}</span>,
     },
     {

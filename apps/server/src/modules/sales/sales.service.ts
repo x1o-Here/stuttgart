@@ -184,7 +184,7 @@ export class SalesService {
                 invoice.status !== "cancelled" &&
                 money(invoice.outstandingAmount) <= 0 &&
                 money(invoice.totalIncludingVat) > 0;
-            if (!canComplete) throw new BadRequestException("Only fully paid invoices can be completed.");
+            if (!canComplete) throw new BadRequestException("Only fully paid invoices can be marked as paid.");
             await tx.invoice.update({
                 where: { id: invoiceId },
                 data: { status: "paid", outstandingAmount: 0, updatedById: user.uid },
@@ -193,7 +193,7 @@ export class SalesService {
                 userId: user.uid,
                 companyId,
                 action: "update",
-                description: `Invoice ${invoice.taxInvoiceNo} marked as completed/paid`,
+                description: `Invoice ${invoice.taxInvoiceNo} marked as paid`,
                 entityId: invoiceId,
             });
         });
@@ -254,7 +254,7 @@ export class SalesService {
             const available = roundMoney(money(invoice.outstandingAmount) + (existing ? money(existing.amount) : 0));
             if (amount > available) throw new BadRequestException(`Amount cannot exceed ${available.toFixed(2)}.`);
             if (input.debitingAccountId !== (await partyAccountId(tx, companyId, { clientId }))) {
-                throw new BadRequestException("A client payment must be debited from the client's own account.");
+                throw new BadRequestException("A client payment must come from the client's own account.");
             }
 
             if (existing) await unpost(tx, companyId, existing.transactionId);
@@ -437,7 +437,7 @@ export class SalesService {
         if (memos.length !== cashMemoIds.length) throw new BadRequestException("Cash memo not found.");
         for (const memo of memos) {
             if (memo.clientId !== clientId) {
-                throw new BadRequestException(`Cash memo ${formatSequence(memo.billNo)} is for another customer.`);
+                throw new BadRequestException(`Cash memo ${formatSequence(memo.billNo)} is for another client.`);
             }
             if (memo.invoice && memo.invoice.id !== invoiceId) {
                 throw new ConflictException(

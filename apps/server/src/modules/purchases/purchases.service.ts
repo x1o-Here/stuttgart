@@ -244,7 +244,7 @@ export class PurchasesService {
                 throw new BadRequestException("Pay from an account other than the supplier’s own account.");
             }
             if (input.creditingAccountId !== (await partyAccountId(tx, companyId, { supplierId }))) {
-                throw new BadRequestException("A supplier payment must be credited to the supplier’s own account.");
+                throw new BadRequestException("A supplier payment must go to the supplier’s own account.");
             }
 
             const amount = money(input.amount);

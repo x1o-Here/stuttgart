@@ -144,7 +144,7 @@ export default function AddCustomReportDialog() {
         >
           <RuledDialogHeader
             eyebrow="Reports · Custom"
-            lead="Build a"
+            lead="New"
             title="custom report."
             description="Saves a date range and a set of accounts you can reopen, share and export."
           />

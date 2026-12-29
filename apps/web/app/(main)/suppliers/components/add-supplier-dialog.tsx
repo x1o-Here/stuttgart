@@ -97,9 +97,9 @@ export default function AddSupplierDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="New supplier · Payables"
-            lead="Register a"
-            title="new supplier."
+            eyebrow="Finance · Payables"
+            lead="New"
+            title="supplier."
             description="Also opens a matching supplier account in the chart of accounts."
           />
           <form id="add-supplier-form" onSubmit={form.handleSubmit(onSubmit)}>

@@ -53,9 +53,17 @@ export function invoiceStatusVariant(status: InvoiceStatus) {
   }
 }
 
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  draft: "Draft",
+  issued: "Unpaid",
+  partial: "Partly paid",
+  paid: "Paid",
+  overdue: "Overdue",
+  cancelled: "Cancelled",
+};
+
 export function invoiceStatusLabel(status: InvoiceStatus) {
-  if (status === "paid") return "Complete";
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return INVOICE_STATUS_LABEL[status];
 }
 
 export function getInvoicesColumns(

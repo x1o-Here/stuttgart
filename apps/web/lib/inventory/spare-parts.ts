@@ -211,7 +211,7 @@ export async function assignPart(
     const data = snap.data();
     if (data.status !== "in_stock") {
       throw new InventoryError(
-        "This part was just assigned or scrapped by someone else.",
+        "This part was just fitted or scrapped by someone else.",
       );
     }
     tx.update(partRef(companyId, id), {
@@ -225,7 +225,7 @@ export async function assignPart(
       companyId,
       userId,
       "update",
-      `Spare part ${data.partId} assigned to ${vehicle.name}`,
+      `Spare part ${data.partId} fitted to ${vehicle.name}`,
     );
   });
 }
@@ -251,7 +251,7 @@ export async function releasePart(
     if (!snap.exists()) throw new InventoryError("This part no longer exists.");
     const data = snap.data();
     if (data.status !== "assigned") {
-      throw new InventoryError("This part is no longer on a vehicle.");
+      throw new InventoryError("This part is no longer fitted to a vehicle.");
     }
     tx.update(partRef(companyId, id), {
       status: mode === "stock" ? "in_stock" : "scrapped",

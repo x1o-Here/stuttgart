@@ -188,17 +188,17 @@ export default function InvoicePaymentDialog({
       return;
     }
     if (!creditAccount) {
-      setError("Select a crediting account.");
+      setError("Select the To account.");
       return;
     }
     if (!debitAccount) {
       setError(
-        `No account found named "${invoice.client.name}". Create an account with this client name to debit the payment.`,
+        `No account found named "${invoice.client.name}". Create an account with this client name to take the payment from.`,
       );
       return;
     }
     if (debitAccount.id === creditAccount.id) {
-      setError("Crediting account cannot be the same as the client account.");
+      setError("The From and To accounts must be different.");
       return;
     }
 
@@ -221,9 +221,7 @@ export default function InvoicePaymentDialog({
       });
       if (!isEditing) resetForm();
       setOpen(false);
-      notifySuccess(
-        `${isEditing ? "Payment saved" : "Payment recorded"} · ${lkr(paymentAmount)}`,
-      );
+      notifySuccess(`Payment saved · ${lkr(paymentAmount)}`);
     } catch (saveError) {
       console.error("Failed to save invoice payment", saveError);
       setError(
@@ -301,7 +299,7 @@ export default function InvoicePaymentDialog({
             disabled={disabled || outstanding <= 0 || invoice.status === "paid"}
           >
             <Plus />
-            Record payment
+            New payment
           </Button>
         </DialogTrigger>
       )}
@@ -311,8 +309,8 @@ export default function InvoicePaymentDialog({
       >
         <RuledDialogHeader
           eyebrow={`Payment · Invoice ${invoice.taxInvoiceNo || "–"}`}
-          lead={isEditing ? "Edit" : "Record a"}
-          title={isEditing ? "payment." : "payment."}
+          lead={isEditing ? "Edit" : "New"}
+          title="payment."
           description={`Outstanding on this invoice: LKR ${money(outstanding)}.`}
         />
 
@@ -351,7 +349,7 @@ export default function InvoicePaymentDialog({
         <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From (client account)</Label>
+              <Label>From account</Label>
               <div className="flex h-9 items-center truncate rounded-md border bg-surface-muted px-3 text-sm">
                 {clientAccount?.name || (
                   <span className="text-destructive">
@@ -367,7 +365,7 @@ export default function InvoicePaymentDialog({
               <ArrowRight className="size-4" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>To (crediting)</Label>
+              <Label>To account</Label>
               <AccountSelect
                 value={creditingAccountId}
                 onValueChange={setCreditingAccountId}
@@ -441,7 +439,7 @@ export default function InvoicePaymentDialog({
             Cancel
           </Button>
           <Button disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Saving…" : isEditing ? "Save changes" : "Record payment"}
+            {saving ? "Saving…" : isEditing ? "Save changes" : "Save payment"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

@@ -94,7 +94,7 @@ export default function CreateModal({
       form.reset();
       setOpen(false);
       onCreated?.(data.name.trim());
-      notifySuccess(`${entityLabel} added · ${data.name.trim()}`);
+      notifySuccess(`${entityLabel} created · ${data.name.trim()}`);
     } catch (error) {
       console.error(`Failed to create ${entityLabel}`, error);
       setFormError(
@@ -127,7 +127,7 @@ export default function CreateModal({
       >
         <RuledDialogHeader
           eyebrow={`Settings · ${entityLabel}s`}
-          lead="Add a"
+          lead="New"
           title={`${lower}.`}
           description={`New ${lower}s appear in the pickers across the app straight away.`}
         />
@@ -161,7 +161,7 @@ export default function CreateModal({
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
-            {isSubmitting ? "Adding…" : `Add ${lower}`}
+            {isSubmitting ? "Creating…" : `Create ${lower}`}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

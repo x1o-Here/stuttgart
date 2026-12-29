@@ -29,8 +29,8 @@ export const transactionFormSchema = z.object({
   department: z.string().min(1, "Department is required"),
   vehicle: z.string().optional(),
   voucherNo: z.number().min(0, "Voucher number must be positive"),
-  creditingAccount: z.string().min(1, "Crediting account is required"),
-  debitingAccount: z.string().min(1, "Debiting account is required"),
+  creditingAccount: z.string().min(1, "To account is required"),
+  debitingAccount: z.string().min(1, "From account is required"),
   amount: z.number().min(0, "Amount must be positive"),
 });
 
@@ -166,7 +166,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                   ))}
                   <SelectItem value="__new__">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create new department
+                    New department
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -207,7 +207,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                   ))}
                   <SelectItem value="__new__">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create new vehicle
+                    New vehicle
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -247,9 +247,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
-                <FieldLabel htmlFor="debitingAccount">
-                  Receipts Account
-                </FieldLabel>
+                <FieldLabel htmlFor="debitingAccount">From account</FieldLabel>
                 <AccountSelect
                   id="debitingAccount"
                   name={field.name}
@@ -275,9 +273,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
-                <FieldLabel htmlFor="creditingAccount">
-                  Payments Account
-                </FieldLabel>
+                <FieldLabel htmlFor="creditingAccount">To account</FieldLabel>
                 <AccountSelect
                   id="creditingAccount"
                   name={field.name}

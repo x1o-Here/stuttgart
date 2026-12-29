@@ -45,7 +45,7 @@ export async function post(tx: Tx, input: PostingInput): Promise<Transaction> {
     if (!(input.amount > 0)) throw new BadRequestException("Amount must be greater than zero.");
     if (!input.debitAccountId && !input.creditAccountId) throw new BadRequestException("Pick at least one account.");
     if (input.debitAccountId && input.debitAccountId === input.creditAccountId) {
-        throw new BadRequestException("The crediting and debiting accounts must be different.");
+        throw new BadRequestException("The From and To accounts must be different.");
     }
     await assertAccounts(tx, input.companyId, [input.debitAccountId, input.creditAccountId]);
 

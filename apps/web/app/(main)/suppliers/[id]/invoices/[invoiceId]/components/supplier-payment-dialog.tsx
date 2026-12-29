@@ -192,9 +192,7 @@ export function SupplierPaymentDialog({
       );
       setOpen(false);
       setJustAdded(false);
-      notifySuccess(
-        `${payment ? "Payment saved" : "Payment recorded"} · ${lkr(amountValue)}`,
-      );
+      notifySuccess(`Payment saved · ${lkr(amountValue)}`);
     } catch (err) {
       console.error("Failed to save supplier payment", err);
       setError(
@@ -222,7 +220,7 @@ export function SupplierPaymentDialog({
         ) : (
           <Button disabled={invoice.outstandingAmount <= 0}>
             <Plus />
-            Record payment
+            New payment
           </Button>
         )}
       </DialogTrigger>
@@ -232,11 +230,11 @@ export function SupplierPaymentDialog({
       >
         <RuledDialogHeader
           eyebrow={`Payment · Invoice ${invoice.taxInvoiceNo}`}
-          lead={isEditing ? "Edit" : justAdded ? "Pay" : "Record a"}
+          lead={isEditing ? "Edit" : justAdded ? "Pay" : "New"}
           title={justAdded ? "this invoice?" : "payment."}
           description={
             justAdded
-              ? `Invoice added. Record what you paid now: the full LKR ${money(invoice.outstandingAmount)}, or less for a partial payment.`
+              ? `Invoice created. Enter what you paid now: the full LKR ${money(invoice.outstandingAmount)}, or less to pay part of it.`
               : `Outstanding on this invoice: LKR ${money(invoice.outstandingAmount)}.`
           }
         />
@@ -271,7 +269,7 @@ export function SupplierPaymentDialog({
         <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From (debiting)</Label>
+              <Label>From account</Label>
               <AccountSelect
                 value={fromId}
                 onValueChange={setFromId}
@@ -289,7 +287,7 @@ export function SupplierPaymentDialog({
               <ArrowRight className="size-4" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>To (supplier account)</Label>
+              <Label>To account</Label>
               <div className="flex h-9 items-center truncate rounded-md border bg-surface-muted px-3 text-sm">
                 {supplierAccount?.name ?? (
                   <span className="text-destructive">No supplier account</span>
@@ -342,7 +340,7 @@ export function SupplierPaymentDialog({
             {justAdded ? "Not now" : "Cancel"}
           </Button>
           <Button disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Saving…" : isEditing ? "Save changes" : "Record payment"}
+            {saving ? "Saving…" : isEditing ? "Save changes" : "Save payment"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

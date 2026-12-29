@@ -181,7 +181,7 @@ export function SupplierInvoiceForm({
         );
         // ?pay=1: the invoice page asks for a payment straight away.
         leavePage(router, `/suppliers/${supplier.id}/invoices/${id}?pay=1`);
-        notifySuccess(`Invoice recorded · ${normalizedTaxNo}`);
+        notifySuccess(`Invoice created · ${normalizedTaxNo}`);
       }
     } catch (err) {
       console.error("Failed to save supplier invoice", err);
@@ -213,12 +213,12 @@ export function SupplierInvoiceForm({
           label: isEditing ? `Invoice ${invoice.taxInvoiceNo}` : supplier.name,
         }}
         eyebrow={`${supplier.name} · Purchase invoice`}
-        lead={isEditing ? "Edit" : "Submit a"}
+        lead={isEditing ? "Edit" : "New"}
         title="tax invoice."
         description={
           isEditing && paid > 0
             ? `LKR ${money(paid)} already paid. The total can’t go below it.`
-            : "Record the supplier’s invoice exactly as printed."
+            : "Enter the supplier’s invoice exactly as printed."
         }
       />
 
@@ -455,7 +455,7 @@ export function SupplierInvoiceForm({
                 : "Submitting…"
               : isEditing
                 ? "Save changes"
-                : "Submit invoice"}
+                : "Create invoice"}
           </Button>
         </div>
       </div>

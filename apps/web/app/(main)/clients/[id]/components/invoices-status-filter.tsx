@@ -11,14 +11,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ClientInvoice, InvoiceStatus } from "./invoices-columns";
+import {
+  type ClientInvoice,
+  INVOICE_STATUS_LABEL,
+  type InvoiceStatus,
+} from "./invoices-columns";
 
 const STATUS_OPTIONS: { value: InvoiceStatus | "all"; label: string }[] = [
   { value: "all", label: "All statuses" },
   { value: "draft", label: "Draft" },
-  { value: "issued", label: "Issued" },
-  { value: "paid", label: "Complete" },
-  { value: "partial", label: "Partial" },
+  { value: "issued", label: INVOICE_STATUS_LABEL.issued },
+  { value: "paid", label: INVOICE_STATUS_LABEL.paid },
+  { value: "partial", label: INVOICE_STATUS_LABEL.partial },
   { value: "overdue", label: "Overdue" },
   { value: "cancelled", label: "Cancelled" },
 ];

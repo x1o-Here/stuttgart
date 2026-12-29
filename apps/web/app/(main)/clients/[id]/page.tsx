@@ -69,11 +69,11 @@ export default function ClientDetailPage() {
       ),
     },
     {
-      label: "VAT No",
+      label: "TIN",
       value: <span className="font-mono">{client.vatNo || "–"}</span>,
     },
     {
-      label: "Contact",
+      label: "Phone",
       value: <span className="font-mono">{client.contactNo || "–"}</span>,
     },
     {

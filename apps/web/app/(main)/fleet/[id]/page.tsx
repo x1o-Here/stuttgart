@@ -151,7 +151,7 @@ function VehicleDetailContent() {
       <LoadError
         variant="page"
         what="this vehicle"
-        back={{ href: "/fleet", label: "fleet" }}
+        back={{ href: "/fleet", label: "Fleet" }}
       />
     );
   }
@@ -161,8 +161,8 @@ function VehicleDetailContent() {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
-          <span className="text-muted-foreground">This vehicle</span> isn’t in
-          the fleet.
+          <span className="text-muted-foreground">This vehicle</span> doesn’t
+          exist.
         </p>
         <Link
           href="/fleet"
@@ -282,7 +282,7 @@ function VehicleDetailContent() {
         className="flex flex-1 flex-col gap-4"
       >
         <TabsList>
-          <TabsTrigger value="trips">Trips</TabsTrigger>
+          <TabsTrigger value="trips">Journey records</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="parts">Spare parts</TabsTrigger>
         </TabsList>
@@ -290,7 +290,7 @@ function VehicleDetailContent() {
           <section className="flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <TableCaption
-                label="Running charts"
+                label="Journey records"
                 count={chartsUnknown ? undefined : charts.length}
               />
               <Button asChild size="sm" variant="outline">
@@ -439,7 +439,7 @@ function VehicleDetailContent() {
                 href="/inventory"
                 className="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Assign parts from Inventory
+                Fit parts from Inventory
               </Link>
             </div>
             {partsLoading ? (
@@ -459,7 +459,7 @@ function VehicleDetailContent() {
                     <TableRow className="hover:bg-transparent">
                       <TableHead className={PART_TH}>Part ID</TableHead>
                       <TableHead className={PART_TH}>Description</TableHead>
-                      <TableHead className={PART_TH}>Assigned on</TableHead>
+                      <TableHead className={PART_TH}>Fitted on</TableHead>
                       <TableHead className={PART_TH}>
                         <span className="sr-only">Actions</span>
                       </TableHead>

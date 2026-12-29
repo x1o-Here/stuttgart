@@ -97,9 +97,9 @@ export default function AddClientDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="New client · Receivables"
-            lead="Register a"
-            title="new client."
+            eyebrow="Finance · Receivables"
+            lead="New"
+            title="client."
             description="Also opens a matching client account in the chart of accounts."
           />
           <form id="add-client-form" onSubmit={form.handleSubmit(onSubmit)}>

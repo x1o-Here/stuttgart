@@ -70,7 +70,7 @@ export default function RunningChartPage() {
     <div className="page">
       <PageHeader
         back={{ href: `/fleet/${chart.vehicleId}`, label: chart.vehicleName }}
-        eyebrow={`Fleet · ${chart.vehicleName}`}
+        eyebrow={`Journey record · ${chart.vehicleName}`}
         lead="Running chart"
         title={<span className="font-mono">{serial}</span>}
         description={
@@ -115,7 +115,7 @@ export default function RunningChartPage() {
           [
             ["Serial no", serial, true],
             ["Start date", formatDate(chart.startDate), false],
-            ["Vehicle no", chart.vehicleName, true],
+            ["Vehicle", chart.vehicleName, true],
             ["Driver", chart.driverName, false],
             ["Assistant", chart.assistantName ?? "–", false],
           ] as const
@@ -187,7 +187,7 @@ export default function RunningChartPage() {
 
       <Section label="Fuel">
         <Table
-          head={["Date", "Litres", "Rupees", "Meter reading", "Paid from"]}
+          head={["Date", "Litres", "Rupees", "Meter reading", "From account"]}
           rows={chart.fuel.map((f) => [
             formatDate(f.date),
             formatNumber(f.litres),

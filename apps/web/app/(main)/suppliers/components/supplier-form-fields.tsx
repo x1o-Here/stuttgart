@@ -115,7 +115,7 @@ export function SupplierFormSections({
                   ))}
                   <SelectItem value="__new__">
                     <Plus />
-                    Create new supplier type
+                    New supplier type
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -143,7 +143,7 @@ export function SupplierFormSections({
           name="contactNo"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Contact No</FormLabel>
+              <FormLabel>Phone</FormLabel>
               <FormControl>
                 <Input
                   type="tel"
