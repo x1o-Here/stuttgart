@@ -148,7 +148,7 @@ export default function InvoicePreview({
         {exportTopGap ? (
           <div
             aria-hidden
-            style={{ height: "calc(297mm / 8)" }}
+            style={{ height: "calc(297mm / 8 - 0.5in)" }}
             className="shrink-0"
           />
         ) : null}
