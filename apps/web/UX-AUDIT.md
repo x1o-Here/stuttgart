@@ -4,7 +4,7 @@ Where the app is confusing, gets in the way, or leaves people guessing: wording,
 
 - **Date:** 29 December 2026, on `core/revamp-ux` at `1021d3d`
 - **Method:** a review of the labels, fields, checks and messages in the code, plus the main screens viewed with sample data. No users were interviewed, so severity is a judgement. Confirm the top items with the people who enter data every day.
-- **Status:** X1 to X8 and X10 were fixed on 29 December 2026 and are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
+- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8 and T9 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
 
 **Severity**
 
@@ -56,8 +56,8 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | Idea | Words used today | Use |
 |---|---|---|
-| Account money leaves | Receipts Account, Debiting account, Debiting From, From (debiting), From account, Paid from | **From account** |
-| Account money enters | Payments Account, Crediting account, Crediting To, To (crediting), To account | **To account** |
+| Account money leaves | Receipts Account, Debiting account, Debiting From, From (debiting), From account, Paid from | **From Account** |
+| Account money enters | Payments Account, Crediting account, Crediting To, To (crediting), To account | **To Account** |
 | Someone we bill | Client, Customer | **Client** |
 | Vehicle | Vehicle, Vehicle no, Vehicle number, Fleet | **Vehicle**, with **Fleet** only as the menu name |
 | Journey record | Running chart, chart, Trips (tab name) | **Journey record** for the whole thing, **Running chart** for the sheet, **Trip** for one row. Trips will later be added on their own. |
@@ -81,15 +81,15 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| T1 | High | The form asks for "Receipts Account → Payments Account". Money is taken **from** Receipts and added **to** Payments. Errors for the same fields say "Debiting account" and "Crediting account". | "Receipts" suggests money coming in. A wrong guess reverses the entry on both accounts. | "From account" and "To account", with the same words in errors and table headings. | `components/logistics/transaction-form-fields.tsx:242`, `:270`, `:31` |
-| T2 | High | An amount of 0, or the same account on both sides, passes the form's own check. The server rejects both, and its message is now shown (X2). | The user only finds out after pressing save. | Check both in the form: "Enter an amount above 0" and "Choose two different accounts". | `components/logistics/transaction-form-fields.tsx:33` |
-| T3 | Medium | Amount and voucher number start at 0. The "0.00" and "0001" examples never show. | Typing can leave stray zeros, and voucher 0 gets saved by accident. | Start both empty. | `components/logistics/add-transaction-dialog.tsx:38`, `:40` |
-| T4 | Medium | Voucher number has no suggestion, although invoices, charts and memos all suggest the next number. | People must look up the last voucher. | Suggest the next number, or mark it optional. | `components/logistics/transaction-form-fields.tsx:104` |
-| T5 | Medium | Transactions made by an invoice, payment or running chart have no actions menu, and no reason is given. | It looks like a missing permission. | Show "From invoice 26DEC_DMKT_0016" with a link. | `components/logistics/transaction-actions.tsx:98` |
-| T6 | Medium | A filter button reads "Active". Its menu lists ledger states with no explanation. | "Active" doesn't say what is hidden. | "Hide corrected and deleted entries", as an on/off choice. | `components/logistics/transactions-tag-filter.tsx:47` |
+| T1 | High · **Fixed** | The form asks for "Receipts Account → Payments Account". Money is taken **from** Receipts and added **to** Payments. Errors for the same fields say "Debiting account" and "Crediting account". | "Receipts" suggests money coming in. A wrong guess reverses the entry on both accounts. | "From Account" and "To Account", with the same words in errors and table headings. | `components/logistics/transaction-form-fields.tsx:242`, `:270`, `:31` |
+| T2 | High · **Fixed** | An amount of 0, or the same account on both sides, passes the form's own check. The server rejects both, and its message is now shown (X2). | The user only finds out after pressing save. | Check both in the form: "Enter an amount above 0" and "Choose two different accounts". | `components/logistics/transaction-form-fields.tsx:33` |
+| T3 | Medium · **Fixed** | Amount and voucher number start at 0. The "0.00" and "0001" examples never show. | Typing can leave stray zeros, and voucher 0 gets saved by accident. | Start both empty. | `components/logistics/add-transaction-dialog.tsx:38`, `:40` |
+| T4 | Medium · **Fixed** | Voucher number has no suggestion, although invoices, charts and memos all suggest the next number. | People must look up the last voucher. | Suggest the next number, or mark it optional. | `components/logistics/transaction-form-fields.tsx:104` |
+| T5 | Medium · **Fixed** | Transactions made by an invoice, payment or running chart have no actions menu, and no reason is given. | It looks like a missing permission. | Show "From invoice 26DEC_DMKT_0016" with a link. | `components/logistics/transaction-actions.tsx:98` |
+| T6 | Medium · **Fixed** | A filter button reads "Active". Its menu lists ledger states with no explanation. | "Active" doesn't say what is hidden. | "Hide corrected and deleted entries", as an on/off choice. | `components/logistics/transactions-tag-filter.tsx:47` |
 | T7 | Medium | Transactions live only on the Dashboard. The menu has no "Transactions" item. | The most used list has no obvious home. | Add **Transactions** to the menu and keep a short recent list on the Dashboard. | `data/sidebar-items.ts` |
-| T8 | Low | Search says "description or amount", but also looks at names, vouchers and dates. | Useful searches go undiscovered. | "Search transactions". | `components/logistics/data-table.tsx:131` |
-| T9 | Low | The Sort button never shows the current order. | You must open it to check. | "Sort: Newest first". | `components/shared/transactions-sort-popover.tsx:50` |
+| T8 | Low · **Fixed** | Search says "description or amount", but also looks at names, vouchers and dates. | Useful searches go undiscovered. | "Search transactions". | `components/logistics/data-table.tsx:131` |
+| T9 | Low · **Fixed** | The Sort button never shows the current order. | You must open it to check. | "Sort: Newest first". | `components/shared/transactions-sort-popover.tsx:50` |
 
 ---
 
@@ -218,7 +218,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 ## 13. Suggested order of work
 
-1. **Prevent wrong or lost records:** ~~X1, X2, X3~~ (done), T1, T2, I1, I2, R1, R2, S1, G1. Most are small changes in one place.
+1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), I1, I2, R1, R2, S1, G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
 3. **Unblock people:** U1, U2, U3, I3, S3, F1.
 4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), I4 (rate for all rows), I9.

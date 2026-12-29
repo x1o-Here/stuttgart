@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { LoadError } from "@/components/shared/load-error";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,7 +36,9 @@ function ReportsContent() {
         "Account");
 
   const { vatRegistered } = useActiveCompany();
-  const [selectedTab, setTab] = useState("overview");
+  const [selectedTab, setTab] = useState(
+    useSearchParams().get("tab") === "vat" ? "vat" : "overview",
+  );
   // VAT reports only exist for companies registered for VAT.
   const tab = vatRegistered ? selectedTab : "overview";
 
@@ -105,7 +108,10 @@ export default function Reports() {
   return (
     <AccountsLedgerProvider mode="all">
       <ReportFilterProvider>
-        <ReportsContent />
+        {/* useSearchParams needs a Suspense boundary to prerender. */}
+        <Suspense>
+          <ReportsContent />
+        </Suspense>
       </ReportFilterProvider>
     </AccountsLedgerProvider>
   );

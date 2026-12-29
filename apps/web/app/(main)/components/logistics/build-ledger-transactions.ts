@@ -23,6 +23,7 @@ export function buildLedgerTransactions(accounts: Account[]): Transaction[] {
           voucher: tx.voucher,
           description: tx.description,
           amount: tx.amount,
+          source: tx.source,
           creditingAccount: "-",
           debitingAccount: "-",
         });

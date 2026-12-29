@@ -137,7 +137,7 @@ export default function InvoicePaymentsTable({
       {
         id: "creditingAccountName",
         accessorFn: (row) => row.creditingAccountName,
-        header: "To account",
+        header: "To Account",
         cell: ({ row }) => (
           <span className="block whitespace-normal">
             {row.original.creditingAccountName?.trim() || "–"}

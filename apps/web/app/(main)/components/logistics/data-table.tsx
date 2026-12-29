@@ -22,8 +22,12 @@ import { TransactionsSortPopover } from "@/components/shared/transactions-sort-p
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
 import { dateSearchText } from "@/lib/helpers/format-date";
+import type { TransactionSource } from "@/lib/helpers/transaction-source";
 import TransactionsDepartmentFilter from "./transactions-department-filter";
-import { TransactionsTagFilter } from "./transactions-tag-filter";
+import {
+  HIDE_HISTORY_FILTER,
+  TransactionsHistoryToggle,
+} from "./transactions-tag-filter";
 import TransactionsVehicleFilter from "./transactions-vehicle-filter";
 
 interface DataTableProps<TData, TValue> {
@@ -38,8 +42,14 @@ const fuzzyFilter = (
 ) => {
   const searchValue = value.toLowerCase();
 
-  return Object.values(row.original as Record<string, unknown>).some(
-    (cellValue) => {
+  return Object.entries(row.original as Record<string, unknown>).some(
+    ([key, cellValue]) => {
+      // Record ids aren’t on screen; matching them looks like a wrong result.
+      if (/id$/i.test(key)) return false;
+      if (key === "source") {
+        const label = (cellValue as TransactionSource | undefined)?.label;
+        return label?.toLowerCase().includes(searchValue) ?? false;
+      }
       if (cellValue === undefined || cellValue === null) return false;
 
       // Dates
@@ -71,9 +81,8 @@ export function DashboardTransactionsTable<TData, TValue>({
     { id: "date", desc: true },
     { id: "createdAt", desc: true },
   ]);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([
-    { id: "tags", value: ["active"] },
-  ]);
+  const [columnFilters, setColumnFilters] =
+    useState<ColumnFiltersState>(HIDE_HISTORY_FILTER);
   const [pagination, setPagination] = useState({
     pageIndex: 0,
     pageSize: 10,
@@ -126,7 +135,7 @@ export function DashboardTransactionsTable<TData, TValue>({
           />
 
           <Input
-            placeholder="Search by description or amount"
+            placeholder="Search transactions"
             className="min-w-48 flex-1"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -135,7 +144,7 @@ export function DashboardTransactionsTable<TData, TValue>({
           <TransactionsDepartmentFilter table={table} />
           <TransactionsVehicleFilter table={table} />
 
-          <TransactionsTagFilter table={table} />
+          <TransactionsHistoryToggle table={table} />
         </div>
       </div>
 

@@ -88,6 +88,12 @@ export function saveInvoicePayment(
   );
 }
 
+/** Voucher number for a new transaction, or null where the API isn't in use. */
+export async function nextVoucherNo(activeCompany: string) {
+  if (!api()) return null;
+  return ledgerApi.nextVoucherNo(activeCompany);
+}
+
 /** Running number for a new invoice, or null where the API isn't in use. */
 export async function nextInvoiceSequence(activeCompany: string) {
   if (!api()) return null;

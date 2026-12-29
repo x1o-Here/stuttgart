@@ -10,17 +10,18 @@ interface InvoicesSortPopoverProps {
 }
 
 const INVOICE_SORT_OPTIONS: readonly SortOption[] = [
-  { label: "Date · newest first", column: "date", direction: "desc" },
-  { label: "Date · oldest first", column: "date", direction: "asc" },
-  { label: "Total · high to low", column: "totalAmount", direction: "desc" },
-  { label: "Total · low to high", column: "totalAmount", direction: "asc" },
+  { label: "Open invoices first", column: "isActive", direction: "desc" },
+  { label: "Newest first", column: "date", direction: "desc" },
+  { label: "Oldest first", column: "date", direction: "asc" },
+  { label: "Total, high to low", column: "totalAmount", direction: "desc" },
+  { label: "Total, low to high", column: "totalAmount", direction: "asc" },
   {
-    label: "Outstanding · high to low",
+    label: "Outstanding, high to low",
     column: "outstandingAmount",
     direction: "desc",
   },
   {
-    label: "Outstanding · low to high",
+    label: "Outstanding, low to high",
     column: "outstandingAmount",
     direction: "asc",
   },
@@ -29,12 +30,7 @@ const INVOICE_SORT_OPTIONS: readonly SortOption[] = [
 export function InvoicesSortPopover({
   onSortChange,
 }: InvoicesSortPopoverProps) {
-  // Default order is open invoices first, then newest — no single option.
   return (
-    <SortPopover
-      onSortChange={onSortChange}
-      options={INVOICE_SORT_OPTIONS}
-      initialLabel={null}
-    />
+    <SortPopover onSortChange={onSortChange} options={INVOICE_SORT_OPTIONS} />
   );
 }

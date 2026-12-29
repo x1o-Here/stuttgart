@@ -405,7 +405,7 @@ function VehicleDetailContent() {
                 }
               />
               <Input
-                placeholder="Search by description, account or amount"
+                placeholder="Search transactions"
                 value={globalFilter}
                 onChange={(e) => setGlobalFilter(e.target.value)}
               />

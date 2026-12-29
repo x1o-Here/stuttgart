@@ -289,7 +289,7 @@ export default function SupplierInvoicePage() {
                   <TableHead className={TH}>Date</TableHead>
                   <TableHead className={TH}>Description</TableHead>
                   <TableHead className={TH}>Cheque no</TableHead>
-                  <TableHead className={TH}>From account</TableHead>
+                  <TableHead className={TH}>From Account</TableHead>
                   <TableHead className={`text-right ${TH}`}>
                     Amount (LKR)
                   </TableHead>

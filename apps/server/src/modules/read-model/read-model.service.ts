@@ -117,7 +117,10 @@ export class ReadModelService {
                 department: { select: { name: true } },
                 vehicle: { select: { name: true } },
                 invoicePayment: {
-                    select: { id: true, invoice: { select: { id: true, taxInvoiceNo: true, clientSnapshot: true } } },
+                    select: {
+                        id: true,
+                        invoice: { select: { id: true, clientId: true, taxInvoiceNo: true, clientSnapshot: true } },
+                    },
                 },
                 supplierPayment: {
                     select: {
@@ -127,8 +130,12 @@ export class ReadModelService {
                         },
                     },
                 },
-                vatPayment: { select: { id: true } },
-                invoice: { select: { id: true, taxInvoiceNo: true, clientSnapshot: true } },
+                vatPayment: { select: { id: true, quarterKey: true } },
+                runningChartAdvance: { select: { chart: { select: { id: true, serialNo: true } } } },
+                runningChartFuel: { select: { chart: { select: { id: true, serialNo: true } } } },
+                runningChartExpense: { select: { chart: { select: { id: true, serialNo: true } } } },
+                runningChartSettlement: { select: { id: true, serialNo: true } },
+                invoice: { select: { id: true, clientId: true, taxInvoiceNo: true, clientSnapshot: true } },
                 supplierInvoice: {
                     select: { id: true, taxInvoiceNo: true, supplier: { select: { id: true, name: true } } },
                 },
@@ -152,6 +159,7 @@ export class ReadModelService {
                 const inv = t.invoicePayment.invoice;
                 Object.assign(base, {
                     invoiceId: inv.id,
+                    clientId: inv.clientId,
                     invoiceNo: inv.taxInvoiceNo,
                     clientName: (inv.clientSnapshot as { name?: string } | null)?.name ?? "",
                     paymentId: t.invoicePayment.id,
@@ -170,6 +178,7 @@ export class ReadModelService {
             if (t.invoice) {
                 Object.assign(base, {
                     invoiceId: t.invoice.id,
+                    clientId: t.invoice.clientId,
                     invoiceNo: t.invoice.taxInvoiceNo,
                     clientName: (t.invoice.clientSnapshot as { name?: string } | null)?.name ?? "",
                 });
@@ -182,7 +191,15 @@ export class ReadModelService {
                     invoiceNo: t.supplierInvoice.taxInvoiceNo,
                 });
             }
-            if (t.vatPayment) base.vatPaymentId = t.vatPayment.id;
+            if (t.vatPayment) {
+                Object.assign(base, { vatPaymentId: t.vatPayment.id, vatQuarter: quarterLabel(t.vatPayment.quarterKey) });
+            }
+            const chart =
+                t.runningChartAdvance?.chart ??
+                t.runningChartFuel?.chart ??
+                t.runningChartExpense?.chart ??
+                t.runningChartSettlement;
+            if (chart) Object.assign(base, { runningChartId: chart.id, runningChartNo: chart.serialNo });
             if (t.debitAccountId && out[t.debitAccountId]) {
                 out[t.debitAccountId].push({ id: t.id, data: { ...base, type: "debit" } });
             }

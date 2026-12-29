@@ -641,7 +641,7 @@ export default function ClientAnalyticsPage() {
                 <TableHead className={`${TH} text-right`}>
                   Amount (LKR)
                 </TableHead>
-                <TableHead className={TH}>To account</TableHead>
+                <TableHead className={TH}>To Account</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

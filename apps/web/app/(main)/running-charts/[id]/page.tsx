@@ -187,7 +187,7 @@ export default function RunningChartPage() {
 
       <Section label="Fuel">
         <Table
-          head={["Date", "Litres", "Rupees", "Meter reading", "From account"]}
+          head={["Date", "Litres", "Rupees", "Meter reading", "From Account"]}
           rows={chart.fuel.map((f) => [
             formatDate(f.date),
             formatNumber(f.litres),
@@ -248,7 +248,7 @@ export default function RunningChartPage() {
           aside={`→ ${chart.vehicleAccountName}`}
         >
           <Table
-            head={["Voucher no", "Amount", "From account"]}
+            head={["Voucher no", "Amount", "From Account"]}
             rows={chart.advances.map((a) => [
               a.voucherNo || "–",
               formatMoney(a.amount),
@@ -278,7 +278,7 @@ export default function RunningChartPage() {
           aside={`${chart.vehicleAccountName} →`}
         >
           <Table
-            head={["Description", "Amount", "To account"]}
+            head={["Description", "Amount", "To Account"]}
             rows={chart.expenses.map((e) => [
               e.description,
               formatMoney(e.amount),

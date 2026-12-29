@@ -2,9 +2,11 @@
 
 import type { ColumnDef, FilterFnOption } from "@tanstack/react-table";
 import { MoveDownRight, MoveUpRight } from "lucide-react";
+import { TransactionDescription } from "@/components/shared/transaction-description";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
+import type { TransactionSource } from "@/lib/helpers/transaction-source";
 import { tagsColumnFilterFn } from "@/lib/helpers/transaction-tags";
 
 export type Transaction = {
@@ -16,6 +18,7 @@ export type Transaction = {
   createdAt?: Date;
   tags?: string[];
   runningBalance?: number;
+  source?: TransactionSource;
 };
 
 export const transactionsColumns: ColumnDef<Transaction>[] = [
@@ -72,6 +75,13 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
     accessorKey: "description",
     header: "Description",
     size: 300,
+    cell: ({ row }) => (
+      <TransactionDescription
+        description={row.original.description}
+        source={row.original.source}
+        tags={row.original.tags}
+      />
+    ),
     meta: { globalFilter: true },
   },
   {

@@ -1,8 +1,10 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { TransactionDescription } from "@/components/shared/transaction-description";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
+import type { TransactionSource } from "@/lib/helpers/transaction-source";
 import { tagsColumnFilterFn } from "@/lib/helpers/transaction-tags";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { TransactionActions } from "./transaction-actions";
@@ -21,6 +23,8 @@ export type Transaction = {
   createdAt?: Date;
   tags?: string[];
   amount: number;
+  /** Set when a document made the entry. */
+  source?: TransactionSource;
 };
 
 function DepartmentBadge({ departmentName }: { departmentName: string }) {
@@ -78,6 +82,13 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
     accessorKey: "description",
     header: "Description",
     size: 220,
+    cell: ({ row }) => (
+      <TransactionDescription
+        description={row.original.description}
+        source={row.original.source}
+        tags={row.original.tags}
+      />
+    ),
     meta: { globalFilter: true },
   },
   {
@@ -91,16 +102,18 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
     header: "V/No",
     size: 50,
     meta: { globalFilter: true },
+    // 0 is stored for "no voucher".
+    cell: ({ row }) => row.original.voucher || "—",
   },
   {
-    accessorKey: "creditingAccount",
-    header: "To account",
+    accessorKey: "debitingAccount",
+    header: "From Account",
     size: 150,
     meta: { globalFilter: true },
   },
   {
-    accessorKey: "debitingAccount",
-    header: "From account",
+    accessorKey: "creditingAccount",
+    header: "To Account",
     size: 150,
     meta: { globalFilter: true },
   },

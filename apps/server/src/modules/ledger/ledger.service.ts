@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { hasRestrictedTags } from "@stuttgart/shared/helpers/transaction-tags";
+import { hasRestrictedTags, RESTRICTED_TAGS } from "@stuttgart/shared/helpers/transaction-tags";
 import type { AccountCreate, TransactionInput } from "@stuttgart/shared/schemas/ledger";
 import type { Transaction } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -43,6 +43,18 @@ export class LedgerService {
             });
             return { id: account.id };
         });
+    }
+
+    /**
+     * One above the highest voucher number in use. Corrected and deleted entries
+     * don't count, so fixing a mistyped number also fixes the suggestion.
+     */
+    async nextVoucherNo(companyId: string) {
+        const { _max } = await this.prisma.transaction.aggregate({
+            where: { companyId, NOT: { tags: { hasSome: [...RESTRICTED_TAGS] } } },
+            _max: { voucherNo: true },
+        });
+        return { voucherNo: (_max.voucherNo ?? 0) + 1 };
     }
 
     /** Was add-transaction-dialog.tsx. */
@@ -113,6 +125,20 @@ export class LedgerService {
         }
         if (original.tags.some((tag) => DOCUMENT_ENTRY_TAGS.includes(tag))) {
             throw new BadRequestException("This entry belongs to a running chart. Edit or delete the running chart instead.");
+        }
+        const payment = await tx.transaction.findUniqueOrThrow({
+            where: { id },
+            select: {
+                invoicePayment: { select: { id: true } },
+                supplierPayment: { select: { id: true } },
+                vatPayment: { select: { id: true } },
+            },
+        });
+        if (payment.invoicePayment || payment.supplierPayment) {
+            throw new BadRequestException("This entry belongs to a payment. Edit or delete the payment on its invoice instead.");
+        }
+        if (payment.vatPayment) {
+            throw new BadRequestException("This entry belongs to a VAT payment. Delete the payment in Reports → VAT instead.");
         }
         return original;
     }

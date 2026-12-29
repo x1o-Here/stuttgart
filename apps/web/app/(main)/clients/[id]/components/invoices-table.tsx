@@ -58,14 +58,17 @@ const fuzzyFilter = (
   });
 };
 
+/** Open invoices, then the newest. */
+const OPEN_FIRST: SortingState = [
+  { id: "isActive", desc: true },
+  { id: "date", desc: true },
+];
+
 export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
   const router = useRouter();
   const { id: clientId } = useParams<{ id: string }>();
   const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "isActive", desc: true },
-    { id: "date", desc: true },
-  ]);
+  const [sorting, setSorting] = useState<SortingState>(OPEN_FIRST);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
   const table = useReactTable({
@@ -119,7 +122,11 @@ export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
         <div className="flex flex-wrap items-center gap-2">
           <InvoicesSortPopover
             onSortChange={(column, direction) => {
-              setSorting([{ id: column, desc: direction === "desc" }]);
+              setSorting(
+                column === "isActive"
+                  ? OPEN_FIRST
+                  : [{ id: column, desc: direction === "desc" }],
+              );
             }}
           />
           <Input

@@ -127,7 +127,7 @@ function buildCsv(
   if (options.includePayments) {
     lines.push(csvLine(["Payments"]));
     lines.push(
-      csvLine(["Date", "Invoice No", "Description", "Amount", "To account"]),
+      csvLine(["Date", "Invoice No", "Description", "Amount", "To Account"]),
     );
     for (const payment of payload.payments) {
       lines.push(

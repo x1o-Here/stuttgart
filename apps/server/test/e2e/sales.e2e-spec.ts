@@ -217,6 +217,16 @@ describe("sales", () => {
         expect(await balance(db, ids.bank)).toBe(2000);
     });
 
+    it("blocks changing a payment's entry from the ledger", async () => {
+        const api = as(app, ids.general);
+        const id = (await api.post(`${base()}/invoices/${invoiceId}/payments`, pay(300))).body.id;
+        const { transactionId } = await db.invoicePayment.findUniqueOrThrow({ where: { id } });
+        const res = await api.post(`/companies/${CO}/transactions/${transactionId}/delete`);
+        expect(res.status).toBe(400);
+        expect(res.body.message).toContain("belongs to a payment");
+        expect(Number((await invoice()).outstandingAmount)).toBe(880);
+    });
+
     it("blocks overpaying and completing an invoice that isn't fully paid", async () => {
         const api = as(app, ids.general);
         const over = await api.post(`${base()}/invoices/${invoiceId}/payments`, pay(2000));

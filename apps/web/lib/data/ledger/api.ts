@@ -28,6 +28,13 @@ export const ledgerApi = {
   // Accounts & transactions
   createAccount: (companyId: string, input: AccountCreate) =>
     write(api.post(`${co(companyId)}/accounts`, input)),
+  /** One above the highest voucher number in use. */
+  nextVoucherNo: async (companyId: string) => {
+    const { data } = await api.get<{ voucherNo: number }>(
+      `${co(companyId)}/transactions/next-voucher`,
+    );
+    return data.voucherNo;
+  },
   createTransaction: (companyId: string, input: TransactionInput) =>
     write(api.post(`${co(companyId)}/transactions`, input)),
   correctTransaction: (

@@ -887,7 +887,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                   Meter reading <OptionalMark />
                 </th>
                 <th className={`${TH} border-l`}>
-                  From account → {fuelAccount.name}
+                  From Account → {fuelAccount.name}
                 </th>
                 <th className="w-12 border-b pr-4 md:pr-6" />
               </tr>
@@ -950,7 +950,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
                         <AccountPicker
-                          label="From account"
+                          label="From Account"
                           value={f.fromAccountId || pettyCashId}
                           accounts={fuelFromAccounts}
                           onChange={(fromAccountId) => set({ fromAccountId })}
@@ -1036,7 +1036,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                 </th>
                 <th className={TH}>Amount</th>
                 <th className={`${TH} border-l`}>
-                  From account → {vehicleAccountName}
+                  From Account → {vehicleAccountName}
                 </th>
                 <th className="w-12 border-b pr-4 md:pr-6" />
               </tr>
@@ -1080,7 +1080,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
                         <AccountPicker
-                          label="From account"
+                          label="From Account"
                           value={a.fromAccountId || pettyCashId}
                           accounts={otherAccounts}
                           onChange={(fromAccountId) => set({ fromAccountId })}
@@ -1111,7 +1111,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                 <th className={TH}>Description</th>
                 <th className={TH}>Amount</th>
                 <th className={`${TH} border-l`}>
-                  {vehicleAccountName} → To account
+                  {vehicleAccountName} → To Account
                 </th>
                 <th className="w-12 border-b pr-4 md:pr-6" />
               </tr>
@@ -1150,7 +1150,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
                     <td className={`${TD} border-l bg-surface-muted/50`}>
                       <div className="w-56">
                         <AccountPicker
-                          label="To account"
+                          label="To Account"
                           value={e.toAccountId || expensesAccountId}
                           accounts={otherAccounts}
                           onChange={(toAccountId) => set({ toAccountId })}

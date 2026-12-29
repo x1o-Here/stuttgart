@@ -27,6 +27,7 @@ import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { hasRestrictedTags } from "@/lib/helpers/transaction-tags";
 import type { Transaction } from "./columns";
 import {
+  type TransactionFormInput,
   TransactionFormSections,
   type TransactionFormValues,
   transactionFormSchema,
@@ -36,6 +37,17 @@ import {
 interface TransactionActionsProps {
   transaction: Transaction;
 }
+
+const formValues = (transaction: Transaction): TransactionFormInput => ({
+  date: transaction.date || new Date(),
+  description: transaction.description || "",
+  department: transaction.department || "",
+  vehicle: transaction.vehicle || "",
+  voucherNo: transaction.voucher || null,
+  creditingAccount: transaction.creditingAccountId || "",
+  debitingAccount: transaction.debitingAccountId || "",
+  amount: transaction.amount || null,
+});
 
 export function TransactionActions({ transaction }: TransactionActionsProps) {
   const [openDropdown, setOpenDropdown] = useState(false);
@@ -47,18 +59,9 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { user, activeCompany } = useAuth();
 
-  const form = useForm<TransactionFormValues>({
+  const form = useForm<TransactionFormInput, unknown, TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
-    defaultValues: {
-      date: transaction.date || new Date(),
-      description: transaction.description || "",
-      department: transaction.department || "",
-      vehicle: transaction.vehicle || "",
-      voucherNo: transaction.voucher || 0,
-      creditingAccount: transaction.creditingAccountId || "",
-      debitingAccount: transaction.debitingAccountId || "",
-      amount: transaction.amount || 0,
-    },
+    defaultValues: formValues(transaction),
     mode: "onSubmit",
   });
 
@@ -108,7 +111,8 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
     }
   }
 
-  if (hasRestrictedTags(transaction.tags)) {
+  // The description says why: a link to its document, or "Corrected entry".
+  if (transaction.source || hasRestrictedTags(transaction.tags)) {
     return null;
   }
 
@@ -132,16 +136,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
-              form.reset({
-                date: transaction.date || new Date(),
-                description: transaction.description || "",
-                department: transaction.department || "",
-                vehicle: transaction.vehicle || "",
-                voucherNo: transaction.voucher || 0,
-                creditingAccount: transaction.creditingAccountId || "",
-                debitingAccount: transaction.debitingAccountId || "",
-                amount: transaction.amount || 0,
-              });
+              form.reset(formValues(transaction));
               setEditError("");
               edit.setOpen(true);
               setOpenDropdown(false);
@@ -171,13 +166,14 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow={`Correction · V/No ${transaction.voucher ?? "–"}`}
+            eyebrow={`Correction · V/No ${transaction.voucher || "–"}`}
             lead="Edit"
             title="transaction."
             description="Saving reverses the original entry and records the corrected one, so the ledger keeps a full history."
           />
           <form
             id="edit-transaction-form"
+            noValidate
             onSubmit={form.handleSubmit(onSubmit)}
           >
             <FieldGroup className="gap-0">

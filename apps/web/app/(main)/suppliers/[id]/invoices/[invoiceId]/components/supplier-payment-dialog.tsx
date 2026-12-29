@@ -269,7 +269,7 @@ export function SupplierPaymentDialog({
         <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From account</Label>
+              <Label>From Account</Label>
               <AccountSelect
                 value={fromId}
                 onValueChange={setFromId}
@@ -287,7 +287,7 @@ export function SupplierPaymentDialog({
               <ArrowRight className="size-4" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>To account</Label>
+              <Label>To Account</Label>
               <div className="flex h-9 items-center truncate rounded-md border bg-surface-muted px-3 text-sm">
                 {supplierAccount?.name ?? (
                   <span className="text-destructive">No supplier account</span>

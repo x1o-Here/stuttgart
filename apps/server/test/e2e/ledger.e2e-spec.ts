@@ -93,6 +93,21 @@ describe("ledger", () => {
         expect(await db.auditLog.count({ where: { action: "delete", entityStatus: false } })).toBe(1);
     });
 
+    it("suggests the next voucher number, ignoring corrected and deleted entries", async () => {
+        const api = as(app, ids.general);
+        const next = async () => (await api.get(`/companies/${CO}/transactions/next-voucher`)).body.voucherNo;
+        expect(await next()).toBe(1);
+        await api.post(`/companies/${CO}/transactions`, tx({ voucherNo: 12 }));
+        expect(await next()).toBe(13);
+        const typo = (await api.post(`/companies/${CO}/transactions`, tx({ voucherNo: 9000 }))).body.id;
+        expect(await next()).toBe(9001);
+        await api.post(`/companies/${CO}/transactions/${typo}/correct`, tx({ voucherNo: 13 }));
+        expect(await next()).toBe(14);
+        const last = await db.transaction.findFirstOrThrow({ where: { voucherNo: 13 } });
+        await api.post(`/companies/${CO}/transactions/${last.id}/delete`);
+        expect(await next()).toBe(13);
+    });
+
     it("rejects bad transactions without touching balances", async () => {
         const api = as(app, ids.general);
         const cases = [

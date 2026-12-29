@@ -8,6 +8,10 @@ import { ledgerApi } from "@/lib/data/ledger/api";
 import { onLiveCollection, poll } from "@/lib/data/live";
 import { db } from "@/lib/firebase/firebase-client";
 import { toDate } from "@/lib/helpers/to-date";
+import {
+  type TransactionSource,
+  transactionSource,
+} from "@/lib/helpers/transaction-source";
 
 export type Transaction = {
   id: string;
@@ -21,6 +25,8 @@ export type Transaction = {
   createdAt?: Date;
   tags?: string[];
   runningBalance?: number;
+  /** Set when a document (invoice, payment, running chart) made the entry. */
+  source?: TransactionSource;
 };
 
 export type Account = {
@@ -55,6 +61,7 @@ function mapTransactionDoc(tx: {
     tags: t.tags || [],
     date: toDate(t.date) || new Date(),
     createdAt: toDate(t.createdAt),
+    source: transactionSource(t),
   };
 }
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import {
     type AccountCreate,
     accountCreateSchema,
@@ -22,6 +22,11 @@ export class LedgerController {
         @Body({ schema: accountCreateSchema }) body: AccountCreate,
     ) {
         return this.ledger.createAccount(companyId, user, body);
+    }
+
+    @Get("transactions/next-voucher")
+    nextVoucherNo(@Param("companyId") companyId: string) {
+        return this.ledger.nextVoucherNo(companyId);
     }
 
     @Post("transactions")
