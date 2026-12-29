@@ -3,7 +3,11 @@
 // Compiler would keep showing stale rows/filters. Opt this file out.
 "use no memo";
 
-import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
+import type {
+  ColumnDefTemplate,
+  Row,
+  Table as TanstackTable,
+} from "@tanstack/react-table";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +20,25 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+
+/**
+ * Column functions are called, not mounted as components. As components they
+ * would be thrown away whenever the columns are rebuilt, closing any dialog
+ * opened from a row and losing what was typed. So they can't use hooks
+ * themselves; put those in a component the function returns.
+ */
+function renderColumn<TContext extends object>(
+  template: ColumnDefTemplate<TContext> | undefined,
+  context: TContext,
+) {
+  return typeof template === "function" ? template(context) : template;
+}
+
+/** Follow the record, not its position, so an open dialog never changes record. */
+function rowKey<TData>(row: Row<TData>) {
+  const id = (row.original as { id?: unknown } | null)?.id;
+  return typeof id === "string" && id ? id : row.id;
+}
 
 type RuledTableProps<TData> = {
   table: TanstackTable<TData>;
@@ -65,7 +88,7 @@ export function RuledTable<TData>({
                 >
                   {header.isPlaceholder
                     ? null
-                    : flexRender(
+                    : renderColumn(
                         header.column.columnDef.header,
                         header.getContext(),
                       )}
@@ -78,7 +101,7 @@ export function RuledTable<TData>({
           {rows.length ? (
             rows.map((row) => (
               <TableRow
-                key={row.id}
+                key={rowKey(row)}
                 data-state={row.getIsSelected() && "selected"}
                 className={cn(
                   "text-foreground/80 hover:bg-surface-muted",
@@ -90,11 +113,14 @@ export function RuledTable<TData>({
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell
-                    key={cell.id}
+                    key={cell.column.id}
                     className="overflow-hidden border-b py-3.5 first:pl-5 last:pr-5"
                     style={{ width: `${cell.column.getSize()}px` }}
                   >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {renderColumn(
+                      cell.column.columnDef.cell,
+                      cell.getContext(),
+                    )}
                   </TableCell>
                 ))}
               </TableRow>

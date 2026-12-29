@@ -54,8 +54,18 @@ export const companyInputSchema = z.object({
 });
 export type CompanyInput = z.infer<typeof companyInputSchema>;
 
-/** PATCH /companies/:id/settings (Settings → Organization). */
-export const companySettingsSchema = z.object({ vatRegistered: z.boolean() });
+/** PATCH /companies/:id/settings (Settings → Organization). Only the given fields change. */
+export const companySettingsSchema = z.object({
+  vatRegistered: z.boolean().optional(),
+  invoiceCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(10, "Use 10 characters or fewer")
+    .regex(/^[A-Z0-9]*$/, "Use only letters and numbers")
+    .optional(),
+  chequePayee: z.string().trim().max(160, "Too long").optional(),
+});
 export type CompanySettingsInput = z.infer<typeof companySettingsSchema>;
 
 export const companyStatusSchema = z.object({ active: z.boolean() });
@@ -68,6 +78,10 @@ export type CompanyDto = {
   telephoneNo: string;
   tin: string;
   vatRegistered: boolean;
+  /** Middle part of new invoice numbers (26JUL_DMKT_0124); empty leaves it out. */
+  invoiceCode: string;
+  /** Name cheques are made out to on invoices; empty uses the company name. */
+  chequePayee: string;
   entityStatus: boolean;
 };
 

@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useInvoiceChangeAccess } from "@/lib/data/invoice-changes";
 import { onLiveCollection, onLiveDoc } from "@/lib/data/live";
 import { formatDate } from "@/lib/helpers/format-date";
 import {
@@ -24,6 +25,7 @@ import {
   roundMoney,
 } from "../../invoice-model";
 import DeleteInvoiceDialog from "./components/delete-invoice-dialog";
+import InvoiceLockNotice from "./components/invoice-lock-notice";
 import InvoicePaymentsSection from "./components/invoice-payments-section";
 import InvoiceSummaryCard from "./components/invoice-summary-card";
 
@@ -118,7 +120,14 @@ export default function ClientInvoiceDetailPage() {
     [payments],
   );
 
-  const locked = invoice?.status === "paid" || invoice?.status === "cancelled";
+  const paid = invoice?.status === "paid";
+  const { data: access, isError: accessFailed } = useInvoiceChangeAccess(
+    activeCompany,
+    invoiceId,
+    paid,
+  );
+  const locked =
+    invoice?.status === "cancelled" || (paid && !access?.canChange);
 
   if (loading && failed) {
     return (
@@ -211,11 +220,20 @@ export default function ClientInvoiceDetailPage() {
           </>
         }
       />
+      {paid ? (
+        <InvoiceLockNotice
+          invoiceId={invoice.id}
+          taxInvoiceNo={invoice.taxInvoiceNo}
+          access={access}
+          failed={accessFailed && !access}
+        />
+      ) : null}
       <InvoiceSummaryCard invoice={invoice} paidAmount={paidAmount} />
       <InvoicePaymentsSection
         clientId={clientId}
         invoice={invoice}
         payments={payments}
+        locked={locked}
         loading={paymentsLoading}
         failed={paymentsLoading && paymentsFailed}
       />

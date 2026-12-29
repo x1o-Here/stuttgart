@@ -155,6 +155,7 @@ export default function CreateClientInvoicePage() {
         client={client}
         template={effectiveTemplate}
         vatRegistered={company?.vatRegistered ?? true}
+        invoiceCode={company?.invoiceCode}
       />
     </div>
   );

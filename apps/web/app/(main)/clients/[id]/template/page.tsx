@@ -189,6 +189,7 @@ export default function ClientInvoiceTemplatePage() {
             template={previewTemplate}
             client={client}
             vatRegistered={company?.vatRegistered ?? true}
+            chequePayee={company?.chequePayee || company?.name}
             preview
           />
         </div>

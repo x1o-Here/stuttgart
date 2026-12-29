@@ -11,11 +11,12 @@ import { useAuth } from "@/contexts/auth-context";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { dataChanged } from "@/lib/data/live";
 import CompanyFormDialog from "../../users/components/company-form-dialog";
+import { InvoiceSettings } from "../components/invoice-settings";
 import { VatSetting } from "../components/organization-settings";
 
 /**
  * Settings → Organization: the active company's details (same form as
- * Users → Companies) and its tax setting.
+ * Users → Companies), its tax setting and its invoice settings.
  */
 export default function OrganizationSettingsPage() {
   const { role } = useAuth();
@@ -107,6 +108,15 @@ export default function OrganizationSettingsPage() {
       <section className="flex flex-col gap-3 px-5 py-5">
         <SectionLabel>Tax</SectionLabel>
         <VatSetting company={company} canManage={canManage} />
+      </section>
+
+      <section className="flex flex-col gap-3 px-5 py-5">
+        <SectionLabel>Invoices</SectionLabel>
+        <InvoiceSettings
+          key={company.id}
+          company={company}
+          canManage={canManage}
+        />
       </section>
 
       {canManage ? null : (

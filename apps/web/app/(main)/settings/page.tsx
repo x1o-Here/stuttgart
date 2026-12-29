@@ -102,7 +102,7 @@ export default function SettingsPage() {
       name: "Organization",
       description: `${
         companyLoading ? "Loading…" : company?.name || "Active company"
-      }: company details printed on invoices, and VAT registration.`,
+      }: company details, VAT registration and invoice settings.`,
       icon: Building2,
       href: "/settings/organization",
       aside: (

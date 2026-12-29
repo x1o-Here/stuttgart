@@ -72,7 +72,7 @@ export class ReadModelService {
         if (!c) return null;
         return {
             id: c.id,
-            data: { id: c.id, name: c.name, address: c.address, telephoneNo: c.telephoneNo, tin: c.tin, vatRegistered: c.vatRegistered, entityStatus: c.entityStatus },
+            data: { id: c.id, name: c.name, address: c.address, telephoneNo: c.telephoneNo, tin: c.tin, vatRegistered: c.vatRegistered, invoiceCode: c.invoiceCode, chequePayee: c.chequePayee, entityStatus: c.entityStatus },
         };
     }
 

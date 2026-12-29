@@ -201,7 +201,7 @@ describe("sales", () => {
     });
 
     it("paying in full marks the invoice paid; deleting a payment reopens it", async () => {
-        const api = as(app, ids.general);
+        const api = as(app, ids.manager); // a paid invoice is locked for general users
         await api.post(`${base()}/invoices/${invoiceId}/payments`, pay(1000));
         const last = (await api.post(`${base()}/invoices/${invoiceId}/payments`, pay(180))).body.id;
         expect((await invoice()).status).toBe("paid");
@@ -293,6 +293,114 @@ describe("sales", () => {
         expect((await api.put(`${base()}/template`, body)).status).toBe(200);
         const row = await db.invoiceTemplate.findUniqueOrThrow({ where: { clientId } });
         expect(row.settings).toEqual(settings);
+    });
+
+    it("a client needs only a name", async () => {
+        const api = as(app, ids.general);
+        const blank = { address: "", vatNo: "", contactNo: "" };
+        expect((await api.post(`/companies/${CO}/clients`, { name: "Walk-in", ...blank })).status).toBe(201);
+        expect((await api.post(`/companies/${CO}/clients`, { name: " ", ...blank })).status).toBe(400);
+    });
+
+    describe("changing a paid invoice", () => {
+        let paymentId: string;
+        const requests = () => `/companies/${CO}/invoices/${invoiceId}/change-requests`;
+        const access = async (uid: string) =>
+            (await as(app, uid).get(`/companies/${CO}/invoices/${invoiceId}/change-access`)).body;
+        const ask = async (reason = "Wrong bank account") =>
+            as(app, ids.general).post(requests(), { reason });
+        const decide = (id: string, approve: boolean, note = "", uid: string = ids.manager) =>
+            as(app, uid).post(`/companies/${CO}/invoice-change-requests/${id}/decide`, { approve, note });
+        const unread = async (uid: string) => (await as(app, uid).get("/notifications")).body.unread;
+        const moveToCash = (uid: string) =>
+            as(app, uid).put(`${base()}/invoices/${invoiceId}/payments/${paymentId}`, pay(1180, { creditingAccountId: ids.cash }));
+
+        beforeEach(async () => {
+            paymentId = (await as(app, ids.general).post(`${base()}/invoices/${invoiceId}/payments`, pay(1180))).body.id;
+            expect((await invoice()).status).toBe("paid");
+        });
+
+        it("is refused to a general user in every way", async () => {
+            const api = as(app, ids.general);
+            const results = [
+                await moveToCash(ids.general),
+                await api.delete(`${base()}/invoices/${invoiceId}/payments/${paymentId}`),
+                await api.put(`${base()}/invoices/${invoiceId}`, invoiceBody()),
+                await api.delete(`${base()}/invoices/${invoiceId}`),
+            ];
+            expect(results.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+            expect(results[0].body.message).toBe("This invoice is paid. A manager has to approve the change first.");
+            expect(await balance(db, ids.bank)).toBe(2180);
+            expect((await access(ids.general)).canChange).toBe(false);
+        });
+
+        it("is open to a manager without asking", async () => {
+            expect((await moveToCash(ids.manager)).status).toBe(200);
+            expect(await balance(db, ids.cash)).toBe(1180);
+            expect((await invoice()).status).toBe("paid");
+            expect((await as(app, ids.manager).post(requests(), { reason: "x" })).status).toBe(400);
+        });
+
+        it("request → manager's notifications → approval opens it to that user only", async () => {
+            const { body: request, status } = await ask();
+            expect(status).toBe(201);
+            const inbox = (await as(app, ids.manager).get("/notifications")).body;
+            expect(inbox.unread).toBe(1);
+            expect(inbox.items).toEqual([
+                expect.objectContaining({ id: request.id, requestedBy: "General", reason: "Wrong bank account", status: "pending" }),
+            ]);
+            expect((await as(app, ids.outsider).get("/notifications")).body).toEqual({ items: [], unread: 0 });
+            expect((await moveToCash(ids.general)).status).toBe(403); // asking isn't enough
+
+            expect((await decide(request.id, true)).status).toBe(200);
+            expect(await unread(ids.manager)).toBe(0);
+            expect(await unread(ids.general)).toBe(1);
+            await as(app, ids.general).post("/notifications/seen");
+            expect(await unread(ids.general)).toBe(0);
+
+            await db.user.create({ data: { id: "u-second", username: "Second", email: "s@test.lk", companies: { create: { companyId: CO } } } });
+            expect((await moveToCash("u-second")).status).toBe(403);
+            expect((await moveToCash(ids.general)).status).toBe(200);
+            // Still open for a second change after the first.
+            expect((await as(app, ids.general).put(`${base()}/invoices/${invoiceId}`, invoiceBody())).status).toBe(200);
+        });
+
+        it("an approval runs out", async () => {
+            const id = (await ask()).body.id;
+            await decide(id, true);
+            await db.invoiceChangeRequest.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+            expect((await moveToCash(ids.general)).status).toBe(403);
+            expect((await ask("Again")).status).toBe(201);
+        });
+
+        it("declining keeps it locked and tells the user why", async () => {
+            const id = (await ask()).body.id;
+            await decide(id, false, "Already reconciled");
+            const state = await access(ids.general);
+            expect(state).toMatchObject({ canChange: false, request: { status: "declined", note: "Already reconciled", decidedBy: "Manager" } });
+            expect((await moveToCash(ids.general)).status).toBe(403);
+        });
+
+        it("only managers and admins of the company answer, once", async () => {
+            const id = (await ask()).body.id;
+            expect((await ask()).status).toBe(409); // one open request at a time
+            expect((await decide(id, true, "", ids.general)).status).toBe(403);
+            expect((await decide(id, true, "", ids.outsider)).status).toBe(403);
+            expect((await as(app, ids.outsider).post(`/companies/${OTHER_CO}/invoice-change-requests/${id}/decide`, { approve: true, note: "" })).status).toBe(404);
+            expect((await decide(id, false, "", ids.admin)).status).toBe(200);
+            const late = await decide(id, true);
+            expect(late.status).toBe(409);
+            expect(late.body.message).toBe("Admin has already declined this request.");
+        });
+    });
+
+    it("the invoice number code and cheque payee are company settings", async () => {
+        const patch = (uid: string, body: object) => as(app, uid).patch(`/companies/${CO}/settings`, body);
+        const saved = await patch(ids.manager, { invoiceCode: " kdy ", chequePayee: "Main Co (Pvt) Ltd" });
+        expect(saved.body).toMatchObject({ invoiceCode: "KDY", chequePayee: "Main Co (Pvt) Ltd", vatRegistered: true });
+        expect((await patch(ids.manager, { vatRegistered: false })).body).toMatchObject({ invoiceCode: "KDY", vatRegistered: false });
+        expect((await patch(ids.manager, { invoiceCode: "A_1" })).status).toBe(400);
+        expect((await patch(ids.general, { invoiceCode: "X" })).status).toBe(403);
     });
 
     describe("invoice numbers", () => {

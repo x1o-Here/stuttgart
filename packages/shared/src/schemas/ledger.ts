@@ -138,5 +138,5 @@ export type InvoiceSummaryDto = {
   date: string;
   totalIncludingVat: number;
   outstandingAmount: number;
-  status: "draft" | "issued" | "partial" | "paid" | "overdue" | "cancelled";
+  status: "draft" | "issued" | "partial" | "paid" | "cancelled";
 };

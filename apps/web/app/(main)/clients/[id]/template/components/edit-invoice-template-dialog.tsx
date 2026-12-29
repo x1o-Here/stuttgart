@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -488,62 +490,80 @@ export default function EditInvoiceTemplateDialog({
           <section className="flex flex-col gap-3 border-b px-6 py-5">
             <SectionLabel>03 / Signing section</SectionLabel>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                placeholder="Left label"
-                aria-label="Left label"
-                value={draft.signing.leftLabel}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      leftLabel: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Left name"
-                aria-label="Left name"
-                value={draft.signing.leftName}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      leftName: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Right label"
-                aria-label="Right label"
-                value={draft.signing.rightLabel}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      rightLabel: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Right name"
-                aria-label="Right name"
-                value={draft.signing.rightName}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      rightName: event.target.value,
-                    },
-                  }))
-                }
-              />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-left-title">
+                  Left signature: title
+                </Label>
+                <Input
+                  id="signature-left-title"
+                  placeholder="Prepared by"
+                  value={draft.signing.leftLabel}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        leftLabel: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-left-name">
+                  Left signature: name <OptionalMark />
+                </Label>
+                <Input
+                  id="signature-left-name"
+                  value={draft.signing.leftName}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        leftName: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-right-title">
+                  Right signature: title
+                </Label>
+                <Input
+                  id="signature-right-title"
+                  placeholder="Authorized by"
+                  value={draft.signing.rightLabel}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        rightLabel: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-right-name">
+                  Right signature: name <OptionalMark />
+                </Label>
+                <Input
+                  id="signature-right-name"
+                  value={draft.signing.rightName}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        rightName: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
             </div>
           </section>
 

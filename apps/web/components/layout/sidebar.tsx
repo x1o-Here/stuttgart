@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { visibleSidebarGroups } from "@/data/sidebar-items";
 import { getActiveSidebarRoute } from "@/lib/active-route";
 import { roleLabel } from "@/lib/auth/roles";
+import { useNotifications } from "@/lib/data/invoice-changes";
 import { auth } from "@/lib/firebase/firebase-client";
 import { notifyError } from "@/lib/helpers/notify";
 import { guardedNavigate, leavePage } from "@/stores/use-leave-guard";
@@ -193,6 +194,8 @@ export default function AppSidebar() {
   const activeRoute = getActiveSidebarRoute(pathname);
   const { role } = useAuth();
   const { setOpenMobile } = useSidebar();
+  const { data: notifications } = useNotifications();
+  const unread = notifications?.unread ?? 0;
 
   return (
     <Sidebar collapsible="icon">
@@ -209,12 +212,15 @@ export default function AppSidebar() {
             <SidebarMenu>
               {group.items.map((item) => {
                 const isActive = activeRoute === item.key;
+                const badge = item.key === "notifications" ? unread : 0;
                 return (
                   <SidebarMenuItem key={item.key}>
                     <SidebarMenuButton
                       asChild
                       isActive={isActive}
-                      tooltip={item.title}
+                      tooltip={
+                        badge ? `${item.title} (${badge} new)` : item.title
+                      }
                       className="h-9 text-muted-foreground data-[active=true]:font-medium data-[active=true]:text-foreground"
                     >
                       <Link
@@ -222,8 +228,22 @@ export default function AppSidebar() {
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setOpenMobile(false)}
                       >
-                        <item.icon />
+                        <span className="relative">
+                          <item.icon className="size-4" />
+                          {badge > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-0.5 -right-0.5 hidden size-1.5 rounded-full bg-brand group-data-[collapsible=icon]:block"
+                            />
+                          )}
+                        </span>
                         <span className="flex-1">{item.title}</span>
+                        {badge > 0 && (
+                          <span className="rounded-sm bg-foreground px-1.5 font-mono text-[11px] leading-5 tabular-nums text-background group-data-[collapsible=icon]:hidden">
+                            {badge}
+                            <span className="sr-only"> new</span>
+                          </span>
+                        )}
                         {isActive && (
                           <span
                             aria-hidden="true"

@@ -104,6 +104,9 @@ export function setCompanyVatRegistered(
     : firestore.setCompanyVatRegistered({ company, vatRegistered, user });
 }
 
+/** Settings → Organization → Invoices. API only: Firestore is read-only since the move. */
+export const updateCompanySettings = identityApi.updateCompanySettings;
+
 /**
  * Creates the user and emails them a "set your password" link.
  * Firestore mode: any failure rolls the new account back and throws.

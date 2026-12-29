@@ -25,6 +25,8 @@ type InvoicePreviewProps = {
   exportTopGap?: boolean;
   /** false: no VAT lines, titled "Invoice" (company not registered for VAT). */
   vatRegistered?: boolean;
+  /** Who cheques are made out to; the supplier on the invoice when not given. */
+  chequePayee?: string;
 };
 
 function formatAmount(value: number) {
@@ -118,6 +120,7 @@ export default function InvoicePreview({
   preview = false,
   exportTopGap = false,
   vatRegistered = true,
+  chequePayee = "",
 }: InvoicePreviewProps) {
   const columns = template.columns;
   const rows =
@@ -125,6 +128,7 @@ export default function InvoicePreview({
       ? [null, null, null, null, null]
       : lineItems;
   const totals = calculateInvoiceTotals(totalAmount, vatRegistered);
+  const payee = chequePayee || template.supplier.name;
 
   return (
     <div className="mx-auto w-full max-w-[210mm]">
@@ -295,13 +299,16 @@ export default function InvoicePreview({
           <p className="mb-10 text-[11px] leading-relaxed text-zinc-700">
             Please make an arrangement to pay the above mentioned bill amount.
             <br />
-            Cheques should be drawn in favour &quot;D.M.K TRANSPORT (PVT)
-            LTD&quot;
-            <br />
+            {payee ? (
+              <>
+                Cheques should be drawn in favour &quot;{payee}&quot;
+                <br />
+              </>
+            ) : null}
             <br />
             Thanking you
             <br />
-            Your faithfull
+            Yours faithfully
           </p>
 
           <div className="mt-auto grid grid-cols-2 gap-12 pt-16">

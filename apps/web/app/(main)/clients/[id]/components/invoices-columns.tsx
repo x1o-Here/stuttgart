@@ -13,7 +13,6 @@ export type InvoiceStatus =
   | "issued"
   | "paid"
   | "partial"
-  | "overdue"
   | "cancelled";
 
 export type ClientInvoice = {
@@ -44,8 +43,6 @@ export function invoiceStatusVariant(status: InvoiceStatus) {
       return "success" as const;
     case "partial":
       return "warning" as const;
-    case "overdue":
-      return "danger" as const;
     case "issued":
       return "info" as const;
     default:
@@ -58,7 +55,6 @@ export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   issued: "Unpaid",
   partial: "Partly paid",
   paid: "Paid",
-  overdue: "Overdue",
   cancelled: "Cancelled",
 };
 

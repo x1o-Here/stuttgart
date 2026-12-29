@@ -81,7 +81,7 @@ export default function DeleteInvoiceDialog({
       eyebrow={`Delete · ${taxInvoiceNo || invoiceId}`}
       lead="Delete"
       title="this invoice?"
-      description="It is cancelled and removed from the client’s invoice list. This can’t be undone from the list."
+      description="The invoice and its account entry are deleted, and any cash memos on it go back to draft. Its number can then be used on another invoice. This can’t be undone."
       confirmLabel={deleting ? "Deleting…" : "Delete invoice"}
       cancelLabel="Keep it"
       pending={deleting}

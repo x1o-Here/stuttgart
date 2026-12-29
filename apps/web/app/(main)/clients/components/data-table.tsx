@@ -63,7 +63,7 @@ export default function ClientsDataTable<TValue>({
         emptyMessage={
           data.length
             ? "No clients match this search."
-            : "No clients yet. Create the first one from the header."
+            : "No clients yet. Add the first one with New client."
         }
         onRowClick={(client) => router.push(`/clients/${client.id}`)}
       />

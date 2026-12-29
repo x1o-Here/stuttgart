@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { onLiveDoc } from "@/lib/data/live";
 import InvoicePreview from "../../../components/invoice-preview";
 import {
@@ -39,9 +40,17 @@ export default function InvoiceDocumentPage() {
     typeof params.invoiceId === "string" ? params.invoiceId : undefined;
   const previewRef = useRef<HTMLDivElement>(null);
   const [invoice, setInvoice] = useState<ClientInvoiceDocument | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [invoiceLoading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [invoiceFailed, setFailed] = useState(false);
+  // Wait for the company too, so the cheque line never prints a wrong name.
+  const {
+    company,
+    loading: companyLoading,
+    error: companyFailed,
+  } = useActiveCompany();
+  const failed = invoiceFailed || companyFailed;
+  const loading = invoiceLoading || companyLoading || companyFailed;
   const [exporting, setExporting] = useState(false);
   const [busyAction, setBusyAction] = useState<PdfAction | null>(null);
   const [exportError, setExportError] = useState("");
@@ -267,6 +276,7 @@ export default function InvoiceDocumentPage() {
                 totalAmount={invoice.totalAmount}
                 status={invoice.status}
                 vatRegistered={invoiceHasVat(invoice)}
+                chequePayee={company?.chequePayee || company?.name}
                 exportTopGap={exporting}
               />
             </div>

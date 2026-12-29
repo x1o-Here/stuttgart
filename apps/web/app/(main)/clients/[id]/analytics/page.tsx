@@ -68,7 +68,6 @@ const VALID_STATUSES: InvoiceStatus[] = [
   "issued",
   "paid",
   "partial",
-  "overdue",
   "cancelled",
 ];
 
@@ -77,7 +76,6 @@ const STATUS_COLORS: Record<string, string> = {
   draft: "var(--chart-4)",
   issued: "var(--info)",
   partial: "var(--chart-3)",
-  overdue: "var(--destructive)",
   paid: "var(--success)",
   cancelled: "var(--muted-foreground)",
 };
@@ -131,7 +129,6 @@ function buildSummary(
   let vatBilled = 0;
   let activeInvoices = 0;
   let paidInvoices = 0;
-  let overdueInvoices = 0;
 
   for (const invoice of invoices) {
     totalBilled += invoice.totalIncludingVat;
@@ -141,7 +138,6 @@ function buildSummary(
       totalOutstanding += invoice.outstandingAmount;
     }
     if (invoice.status === "paid") paidInvoices += 1;
-    if (invoice.status === "overdue") overdueInvoices += 1;
   }
 
   const totalCollected = payments.reduce(
@@ -156,7 +152,6 @@ function buildSummary(
     vatBilled: roundMoney(vatBilled),
     activeInvoices,
     paidInvoices,
-    overdueInvoices,
     paymentCount: payments.length,
   };
 }
@@ -440,7 +435,6 @@ export default function ClientAnalyticsPage() {
     { label: "VAT billed", value: money(summary.vatBilled), unit: "LKR" },
     { label: "Active invoices", value: String(summary.activeInvoices) },
     { label: "Paid invoices", value: String(summary.paidInvoices) },
-    { label: "Overdue invoices", value: String(summary.overdueInvoices) },
     { label: "Payments logged", value: String(summary.paymentCount) },
   ];
 
@@ -469,7 +463,8 @@ export default function ClientAnalyticsPage() {
         }
       />
 
-      <div className="cell-grid sm:grid-cols-2 lg:grid-cols-4">
+      {/* Seven cells: four money figures, then three counts, with no gap. */}
+      <div className="cell-grid sm:grid-cols-2 sm:*:last:col-span-2 lg:grid-cols-12 lg:*:col-span-3 lg:*:nth-[n+5]:col-span-4 lg:*:last:col-span-4">
         {metrics.map((metric) => (
           <MetricCard
             key={metric.label}

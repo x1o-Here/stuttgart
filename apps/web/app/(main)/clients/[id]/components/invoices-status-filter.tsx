@@ -17,14 +17,12 @@ import {
   type InvoiceStatus,
 } from "./invoices-columns";
 
+/** The three states a live invoice can have. Deleted invoices aren’t listed. */
 const STATUS_OPTIONS: { value: InvoiceStatus | "all"; label: string }[] = [
   { value: "all", label: "All statuses" },
-  { value: "draft", label: "Draft" },
   { value: "issued", label: INVOICE_STATUS_LABEL.issued },
-  { value: "paid", label: INVOICE_STATUS_LABEL.paid },
   { value: "partial", label: INVOICE_STATUS_LABEL.partial },
-  { value: "overdue", label: "Overdue" },
-  { value: "cancelled", label: "Cancelled" },
+  { value: "paid", label: INVOICE_STATUS_LABEL.paid },
 ];
 
 type InvoicesStatusFilterProps = {

@@ -4,7 +4,7 @@ Where the app is confusing, gets in the way, or leaves people guessing: wording,
 
 - **Date:** 29 December 2026, on `core/revamp-ux` at `1021d3d`
 - **Method:** a review of the labels, fields, checks and messages in the code, plus the main screens viewed with sample data. No users were interviewed, so severity is a judgement. Confirm the top items with the people who enter data every day.
-- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2 and A5 to A10 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
+- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12 and I14 to I17 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
 
 **Severity**
 
@@ -22,13 +22,13 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 |---|---|---|
 | 1 | **Fixed.** Typing a date by hand changes it while you type, and can save the wrong year. | [X1](#2-problems-found-across-the-whole-app) |
 | 2 | **Fixed.** Many saves and deletes fail without any message. The dialog just stays open. | [X2](#2-problems-found-across-the-whole-app) |
-| 3 | Once a client invoice is fully paid, a wrong payment can't be corrected or removed in the app. | [I1](#6-clients-and-client-invoices) |
+| 3 | **Fixed.** Once a client invoice is fully paid, a wrong payment can't be corrected or removed in the app. | [I1](#6-clients-and-client-invoices) |
 | 4 | "Receipts Account" is where the money leaves from. It reads the wrong way round. | [T1](#4-recording-transactions) |
 | 5 | A running chart can't be saved until you delete an empty advance row and type 0 for Bata. | [R1, R2](#8-running-charts-trips) |
 | 6 | A user's role or companies can't be changed after the invite. | [U1](#11-users-employees-and-sign-in) |
 | 7 | Supplier invoice numbers must be exactly 15 characters, but the page says to copy the number as printed. | [S1](#7-suppliers-and-supplier-invoices) |
 | 8 | **Fixed.** When a list fails to load, it looks empty, or shows zero outstanding. | [X3](#2-problems-found-across-the-whole-app) |
-| 9 | Every client invoice asks for cheques to "D.M.K TRANSPORT (PVT) LTD", whichever company issued it. | [I2](#6-clients-and-client-invoices) |
+| 9 | **Fixed.** Every client invoice asks for cheques to "D.M.K TRANSPORT (PVT) LTD", whichever company issued it. | [I2](#6-clients-and-client-invoices) |
 | 10 | Sign-in has no "Forgot password", and blames the password for every failure. | [U2, U3](#11-users-employees-and-sign-in) |
 
 ---
@@ -45,7 +45,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | X6 | Medium · **Fixed** | In eight dialogs, an error stays on a field after it is fixed, until you press save again. | It looks as if the correction was rejected. | Check the field again as it changes. | `reValidateMode: "onSubmit"`, e.g. `components/logistics/add-transaction-dialog.tsx:44` |
 | X7 | Medium · **Fixed** | Long forms show one error at a time, at the bottom of the page, without marking the field. | On a chart with ten trips, "Enter whole-number start and end meters for trip 7" means hunting for the row. | Mark every wrong cell, scroll to the first, and list the total. | `running-charts/components/running-chart-form.tsx:395`, `clients/[id]/components/create-invoice-form.tsx:812` |
 | X8 | Medium · **Fixed** | Lists show dates in the browser's format (12/29/2026 on a US-English setup), while date boxes say "December 29, 2026". | 05/12 can be read as 5 December or 12 May. | Use one unambiguous format everywhere: "29 Dec 2026". | `components/shared/calendar-popover.tsx:26` and the list columns |
-| X9 | Medium | Disabled buttons explain themselves only in a hover tooltip, or not at all. A paid invoice's Edit and Delete give no reason. | Touch users never see the reason. | Put the reason in a line of text beside the action. | `clients/[id]/invoices/[invoiceId]/page.tsx:170`, `:182` |
+| X9 | Medium | Disabled buttons explain themselves only in a hover tooltip, or not at all. A paid invoice's Edit and Delete gave no reason (fixed with I1). | Touch users never see the reason. | Put the reason in a line of text beside the action. | `clients/[id]/invoices/[invoiceId]/page.tsx:170`, `:182` |
 | X10 | Low · **Fixed** | Titles are split into styled phrases: "Clients and receivables.", "Employees and their accounts.", "Team and access." | The page name differs from the menu item that opened it. | Use the menu name as the title. | Page headers |
 
 ---
@@ -114,23 +114,23 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| I1 | High | When the last payment is recorded, the invoice locks. Its payments can't be edited or deleted, and neither can the invoice. | One wrong amount or account can't be put right. The supplier side has no such lock, and the server allows the correction. | Keep payment actions available on paid invoices, with a clear confirmation. | `clients/[id]/invoices/[invoiceId]/components/invoice-payments-table.tsx:89`, `:159`, `:166` |
-| I2 | High | The printed invoice always asks for cheques to "D.M.K TRANSPORT (PVT) LTD". | Another company's clients are told to pay the wrong business. | Use the company's name, or a "Cheques payable to" field in Settings. | `clients/[id]/components/invoice-preview.tsx:306` |
-| I3 | High | New clients must have a VAT number, an address and a contact number. | Clients not registered for VAT can't be added without inventing a number. | Require only the name. | `packages/shared/src/schemas/clients.ts:5` |
-| I4 | Medium | Ticking a cash memo adds its trips with quantity and rate empty. Every row must be filled in by hand. | Ten trips means twenty more boxes. | Start quantity at 1 and offer "Apply rate to all rows". | `clients/[id]/components/create-invoice-form.tsx:262` |
-| I5 | Medium | An incomplete row says "Complete the default fields in row 3." | "Default fields" isn't a term users know. | Name them: "Row 3 needs a vehicle and a rate." | `clients/[id]/components/create-invoice-form.tsx:367` |
-| I6 | Medium | "Overdue" is offered as a filter and counted in Analytics, but invoices have no due date and nothing marks them overdue. The Draft and Cancelled filters also find nothing: new invoices aren't drafts, and deleted ones are hidden. | "0 overdue" is false reassurance. | Add a due date, or remove the figure and the three filters. | `clients/[id]/components/invoices-status-filter.tsx:18`, `clients/[id]/analytics/page.tsx:420` |
-| I7 | Medium | Typing a payment above the balance replaces it with the maximum. | Typing 50000 on a 4,500 balance leaves 4500 in the box, ready to save. | Keep what was typed and show the error. | `clients/[id]/invoices/[invoiceId]/components/invoice-payment-dialog.tsx:401` |
-| I8 | Medium | Client payments start empty. Supplier payments start with the full amount, and that dialog opens by itself after saving. | The same task behaves in two ways. | Fill in the outstanding amount in both. | `clients/[id]/invoices/[invoiceId]/components/invoice-payment-dialog.tsx:137` |
-| I9 | Medium | Documents → Invoices has no "New invoice" button. An empty list says to go to a client's page. | The natural place to start is a dead end. | Add the button, with a client picker as the first step. | `finances/invoices/page.tsx:42` |
-| I10 | Medium | Lists under Documents have no search, filter or sort. | Finding one memo among hundreds means scrolling. | Add search and a status filter to all three. | `finances/components/finance-section.tsx` |
-| I11 | Medium | With no clients at all, the list says "No clients match this search." | It suggests a search is active. | "No clients yet. Add the first one." | `clients/components/data-table.tsx:63` |
-| I12 | Medium | Every new number uses the code DMKT, for example `26JUL_DMKT_0124`, and must end in its running number. | Other companies must retype it each time. | Make the code a company setting. | `packages/shared/src/invoices/invoice-number.ts:9` |
+| I1 | High · **Fixed** | When the last payment is recorded, the invoice locks. Its payments can't be edited or deleted, and neither can the invoice. | One wrong amount or account can't be put right. The supplier side has no such lock, and the server allows the correction. | Keep payment actions available on paid invoices, with a clear confirmation. **Decided:** a paid invoice stays locked. A general user asks with a reason, and the request goes to the managers' Notifications. An approval opens that invoice to that user for 24 hours. Admins and managers change it directly. | `clients/[id]/invoices/[invoiceId]/components/invoice-payments-table.tsx:89`, `:159`, `:166` |
+| I2 | High · **Fixed** | The printed invoice always asks for cheques to "D.M.K TRANSPORT (PVT) LTD". | Another company's clients are told to pay the wrong business. | Use the company's name, or a "Cheques payable to" field in Settings. **Decided:** both. The setting wins, and the company's name prints when it is empty. | `clients/[id]/components/invoice-preview.tsx:306` |
+| I3 | High · **Fixed** | New clients must have a VAT number, an address and a contact number. | Clients not registered for VAT can't be added without inventing a number. | Require only the name. | `packages/shared/src/schemas/clients.ts:5` |
+| I4 | Medium · **Fixed** | Ticking a cash memo adds its trips with quantity and rate empty. Every row must be filled in by hand. | Ten trips means twenty more boxes. | Start quantity at 1 and offer "Apply rate to all rows". | `clients/[id]/components/create-invoice-form.tsx:262` |
+| I5 | Medium · **Fixed** | An incomplete row says "Complete the default fields in row 3." | "Default fields" isn't a term users know. | Name them: "Row 3 needs a vehicle and a rate." | `clients/[id]/components/create-invoice-form.tsx:367` |
+| I6 | Medium · **Fixed** | "Overdue" is offered as a filter and counted in Analytics, but invoices have no due date and nothing marks them overdue. The Draft and Cancelled filters also find nothing: new invoices aren't drafts, and deleted ones are hidden. | "0 overdue" is false reassurance. | Add a due date, or remove the figure and the three filters. **Decided:** remove them. | `clients/[id]/components/invoices-status-filter.tsx:18`, `clients/[id]/analytics/page.tsx:420` |
+| I7 | Medium · **Fixed** | Typing a payment above the balance replaces it with the maximum. | Typing 50000 on a 4,500 balance leaves 4500 in the box, ready to save. | Keep what was typed and show the error. **Decided:** and don't let it be saved. | `clients/[id]/invoices/[invoiceId]/components/invoice-payment-dialog.tsx:401` |
+| I8 | Medium · **Fixed** | Client payments start empty. Supplier payments start with the full amount, and that dialog opens by itself after saving. | The same task behaves in two ways. | Fill in the outstanding amount in both. | `clients/[id]/invoices/[invoiceId]/components/invoice-payment-dialog.tsx:137` |
+| I9 | Medium · **Fixed** | Documents → Invoices has no "New invoice" button. An empty list says to go to a client's page. | The natural place to start is a dead end. | Add the button, with a client picker as the first step. | `finances/invoices/page.tsx:42` |
+| I10 | Medium · **Fixed** | Lists under Documents have no search, filter or sort. | Finding one memo among hundreds means scrolling. | Add search and a status filter to all three. | `finances/components/finance-section.tsx` |
+| I11 | Medium · **Fixed** | With no clients at all, the list says "No clients match this search." | It suggests a search is active. | "No clients yet. Add the first one." | `clients/components/data-table.tsx:63` |
+| I12 | Medium · **Fixed** | Every new number uses the code DMKT, for example `26JUL_DMKT_0124`, and must end in its running number. | Other companies must retype it each time. | Make the code a company setting. **Decided:** Settings → Organization → Invoices. Existing companies keep DMKT; new ones start without a code. | `packages/shared/src/invoices/invoice-number.ts:9` |
 | I13 | Medium | The template dialog mixes column names, types, order, signatures and a formula builder. It sends people to "Users → Companies", which only admins and managers can open. | Changing a signature name means passing a formula editor. | Split into Columns, Signatures and Calculation. Link to Settings → Organization. | `clients/[id]/template/components/edit-invoice-template-dialog.tsx:336` |
-| I14 | Low | Signature boxes are called "Left label", "Left name", "Right label" and "Right name", as placeholders that vanish when filled. | You can't tell which is which afterwards. | Visible labels: "Left signature: title" and "Left signature: name". | `clients/[id]/template/components/edit-invoice-template-dialog.tsx:484` |
-| I15 | Low | Payments can be filtered by "Half or more" and "Under half". | Half of what isn't stated. | Remove it, since most invoices have few payments. | `clients/[id]/invoices/[invoiceId]/components/invoice-payments-table.tsx:264` |
-| I16 | Low | Deleting says it is "cancelled and removed" and "can't be undone from the list". | It hints at an undo elsewhere, and there is none. | "The invoice is deleted and its number can't be restored. This can't be undone." Check the number rule first. | `clients/[id]/invoices/[invoiceId]/components/delete-invoice-dialog.tsx:74` |
-| I17 | Low | The printed invoice ends "Thanking you / Your faithfull". | A spelling mistake on a document clients see. | "Yours faithfully". | `clients/[id]/components/invoice-preview.tsx:312` |
+| I14 | Low · **Fixed** | Signature boxes are called "Left label", "Left name", "Right label" and "Right name", as placeholders that vanish when filled. | You can't tell which is which afterwards. | Visible labels: "Left signature: title" and "Left signature: name". | `clients/[id]/template/components/edit-invoice-template-dialog.tsx:484` |
+| I15 | Low · **Fixed** | Payments can be filtered by "Half or more" and "Under half". | Half of what isn't stated. | Remove it, since most invoices have few payments. | `clients/[id]/invoices/[invoiceId]/components/invoice-payments-table.tsx:264` |
+| I16 | Low · **Fixed** | Deleting says it is "cancelled and removed" and "can't be undone from the list". | It hints at an undo elsewhere, and there is none. | "The invoice is deleted and its number can't be restored. This can't be undone." Check the number rule first. | `clients/[id]/invoices/[invoiceId]/components/delete-invoice-dialog.tsx:74` |
+| I17 | Low · **Fixed** | The printed invoice ends "Thanking you / Your faithfull". | A spelling mistake on a document clients see. | "Yours faithfully". | `clients/[id]/components/invoice-preview.tsx:312` |
 
 ---
 
@@ -168,7 +168,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| M1 | Medium | A memo on an invoice says "delete the invoice to change this memo". An invoice with payments can't be deleted. Until the invoice is fully paid, it is enough to edit it and untick the memo, but the message doesn't say so. | It points people to a drastic step that often isn't possible. | "On invoice 26DEC_DMKT_0016. Edit that invoice and untick this memo to change it." For paid invoices, fix I1 first. | `cash-memos/[id]/page.tsx:23`, `cash-memos/components/cash-memo-actions.tsx:96` |
+| M1 | Medium | A memo on an invoice says "delete the invoice to change this memo". An invoice with payments can't be deleted. Until the invoice is fully paid, it is enough to edit it and untick the memo, but the message doesn't say so. | It points people to a drastic step that often isn't possible. | "On invoice 26DEC_DMKT_0016. Edit that invoice and untick this memo to change it." For paid invoices, a manager's approval may be needed first (I1). | `cash-memos/[id]/page.tsx:23`, `cash-memos/components/cash-memo-actions.tsx:96` |
 | M2 | Medium | Each trip needs two pickers: the chart, then the trip. | Ten trips take twenty choices. | List the vehicle's unbilled trips with checkboxes. | `cash-memos/components/cash-memo-form.tsx:320` |
 | M3 | Medium | Changing the vehicle clears all chosen trips without asking. | One wrong click loses the work. | Ask first: "Changing the vehicle removes 6 trips." | `cash-memos/components/cash-memo-form.tsx:271` |
 | M4 | Medium | "This vehicle has no running charts with trips left to bill." is shown without a next step. | It is unclear whether the chart is missing or already billed. | Add "New running chart" for this vehicle. | `cash-memos/components/cash-memo-form.tsx:313` |
@@ -218,16 +218,16 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 ## 13. Suggested order of work
 
-1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), I1, I2, R1, R2, S1, G1. Most are small changes in one place.
+1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), R1, R2, S1, G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
-3. **Unblock people:** U1, U2, U3, I3, S3, F1.
-4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), I4 (rate for all rows), I9.
+3. **Unblock people:** U1, U2, U3, ~~I3~~ (done), S3, F1.
+4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), ~~I4, I9~~ (done).
 5. **Polish:** the remaining Medium and Low items.
 
 ## 14. Questions only you can answer
 
 - Must supplier tax invoice numbers really be 15 characters, and is that a tax rule? (S1, S2)
-- Was the lock on paid client invoices intentional? (I1)
+- ~~Was the lock on paid client invoices intentional? (I1)~~ Yes, and a manager can now open it.
 - Does fuel loss affect the accounts or the driver's pay? (R11)
 - Should technicians be able to remove parts? (F1)
 

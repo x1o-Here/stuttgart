@@ -1,9 +1,11 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
+import { CHART_STATUS_LABEL } from "@stuttgart/shared/running-charts/status";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -15,17 +17,39 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useRunningCharts } from "@/lib/data/running-charts";
-import { formatDate } from "@/lib/helpers/format-date";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import { formatMoney } from "../../running-charts/components/chart-format";
 import { RunningChartActions } from "../../running-charts/components/running-chart-actions";
 import { ChartStatusBadge } from "../../running-charts/components/status-badge";
-import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
+import {
+  FIN_TD,
+  FIN_TH,
+  FinanceSection,
+  matchesSearch,
+} from "../components/finance-section";
+
+const STATUSES = (["draft", "partial", "complete"] as const).map((value) => ({
+  value,
+  label: CHART_STATUS_LABEL[value],
+}));
 
 export default function FinanceRunningChartsPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
   const { data, isLoading, error } = useRunningCharts(activeCompany ?? "");
-  const charts = data ?? [];
+  const all = data ?? [];
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const charts = all.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      matchesSearch(search, [
+        formatSequence(item.serialNo),
+        item.vehicleName,
+        item.driverName,
+        dateSearchText(item.startDate),
+      ]),
+  );
 
   return (
     <FinanceSection
@@ -34,6 +58,15 @@ export default function FinanceRunningChartsPage() {
       loading={isLoading}
       // A failed refresh keeps the list already on screen.
       error={data === undefined ? error : null}
+      filter={{
+        search,
+        onSearch: setSearch,
+        placeholder: "Search by serial, vehicle, driver or date",
+        status,
+        onStatus: setStatus,
+        statuses: STATUSES,
+        total: all.length,
+      }}
       empty="No running charts yet."
       action={
         <Button asChild size="sm" variant="outline">

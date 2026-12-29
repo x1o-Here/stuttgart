@@ -1,5 +1,6 @@
 export type SidebarRouteKey =
   | "dashboard"
+  | "notifications"
   | "reports"
   | "accounts"
   | "clients"
@@ -14,6 +15,7 @@ export type SidebarRouteKey =
 
 const ROUTE_PREFIX_MAP: Record<SidebarRouteKey, string[]> = {
   dashboard: ["/"],
+  notifications: ["/notifications"],
   reports: ["/report", "/reports"],
   accounts: ["/account", "/accounts"],
   clients: ["/client", "/clients"],

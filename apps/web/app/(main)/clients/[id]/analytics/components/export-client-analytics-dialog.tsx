@@ -92,7 +92,6 @@ function buildCsv(
     lines.push(csvLine(["Outstanding", payload.summary.totalOutstanding]));
     lines.push(csvLine(["Active invoices", payload.summary.activeInvoices]));
     lines.push(csvLine(["Paid invoices", payload.summary.paidInvoices]));
-    lines.push(csvLine(["Overdue invoices", payload.summary.overdueInvoices]));
     lines.push(csvLine(["VAT billed", payload.summary.vatBilled]));
     lines.push("");
   }
@@ -175,7 +174,6 @@ function buildPdf(
         ["Outstanding", money(payload.summary.totalOutstanding)],
         ["Active invoices", String(payload.summary.activeInvoices)],
         ["Paid invoices", String(payload.summary.paidInvoices)],
-        ["Overdue invoices", String(payload.summary.overdueInvoices)],
         ["VAT billed", money(payload.summary.vatBilled)],
       ],
       styles: { fontSize: 9 },

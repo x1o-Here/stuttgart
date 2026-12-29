@@ -25,7 +25,6 @@ const VALID_STATUSES: InvoiceStatus[] = [
   "issued",
   "paid",
   "partial",
-  "overdue",
   "cancelled",
 ];
 

@@ -1,4 +1,5 @@
 import {
+  Bell,
   ChartColumn,
   ContactRound,
   Factory,
@@ -34,6 +35,12 @@ const SIDEBAR_GROUPS: SidebarGroupItems[] = [
         title: "Dashboard",
         href: "/",
         icon: LayoutDashboard,
+      },
+      {
+        key: "notifications",
+        title: "Notifications",
+        href: "/notifications",
+        icon: Bell,
       },
       { key: "reports", title: "Reports", href: "/reports", icon: ChartColumn },
     ],

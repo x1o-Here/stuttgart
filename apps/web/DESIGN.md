@@ -90,6 +90,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 - **Sidebar** (`components/layout/sidebar.tsx`): shadcn `Sidebar collapsible="icon"`. Collapse with the top-bar button, the rail or ⌘B; the state is saved in the `sidebar_state` cookie. Collapsed items show tooltips. On phones it is a sheet.
 - Items and groups come from `data/sidebar-items.ts`; `visibleSidebarGroups` applies the role rules.
+- **Notifications** (`/notifications`) shows a count beside its name, or a dot when the sidebar is collapsed: requests waiting for a manager, or answers a general user hasn't seen. Technicians don't have it.
 - The company switcher is in the sidebar header, and also on the profile page.
 - **Command menu** (⌘K): pages, create actions, vehicles, accounts and themes.
 - Programmatic navigation goes through the leave guard, so unsaved forms are protected.
@@ -104,7 +105,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 - From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); Documents (the menu item for journey records, invoices and cash memos, at `/finances`); company, never "workspace"; TIN; Phone; Opening balance; Fitted (parts).
 - Journey record for the whole thing, Running chart for the sheet, Trip for one row.
-- Invoices: Unpaid, Partly paid, Paid. VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
+- Invoices: Unpaid, Partly paid, Paid. There is no due date, so nothing is ever "Overdue". VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
 - "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment or an edit.
 
 **Dates**: always `formatDate` ("29 Dec 2026") or `formatDateTime` from `lib/helpers/format-date.ts`, never `toLocaleDateString`. Searches over dates use `dateSearchText`.
@@ -113,7 +114,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Checks on full-page forms**: `useProblems` with a `findProblems()` keyed by field, each control wrapped in `CheckedField`, and `ProblemCount` in the footer. Saving marks every wrong field and goes to the first; a mark clears once its field is right.
 
-**Tables**: `RuledTable` with `TableCaption` above and `TablePager` below. The header is sticky, mono and uppercase; amounts align right; dates are muted mono. Toolbar controls sit in one `flex flex-wrap gap-2` row, and every select has an `aria-label`. Date filters pass a `placeholder` ("From", "To").
+**Tables**: `RuledTable` with `TableCaption` above and `TablePager` below. The header is sticky, mono and uppercase; amounts align right; dates are muted mono. Toolbar controls sit in one `flex flex-wrap gap-2` row, and every select has an `aria-label`. Date filters pass a `placeholder` ("From", "To"). Column functions are called, not mounted, so they can't use hooks: this keeps a dialog opened from a row alive when the data refreshes.
 
 **Tabs**: the shadcn segmented control. Route tabs (Documents) copy its look with links and `aria-current`.
 
@@ -152,6 +153,17 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 - Charts with several series have a legend and a table view. With more than four, use `ChartLegendPopover`.
 
 ## Domain rules
+
+**Paid client invoices** (`clients/[id]/invoices/[invoiceId]`)
+- A paid invoice and its payments are locked for general users, and the server enforces it. `InvoiceLockNotice` says why and offers **Ask to change it**.
+- Admins and managers answer on Notifications with **Approve** or **Decline** (reason optional). An approval opens that one invoice to that one user for 24 hours (`INVOICE_CHANGE_HOURS`).
+- Admins and managers change paid invoices directly. Requests, answers and changes are all in the audit log.
+
+**Invoice settings** (Settings → Organization → Invoices)
+- **Invoice number code** goes into new numbers (`26DEC_DMKT_0124`; empty gives `26DEC_0124`). **Cheques payable to** prints on every invoice, or the company's name when empty.
+
+**Amounts over the limit**
+- Keep what was typed, show the reason under the box and disable Save. Never rewrite the number.
 
 **Inventory** (`app/(main)/inventory`)
 - A table screen with a status chip per part: In stock `success`, Assigned `info`, Scrapped `neutral`.

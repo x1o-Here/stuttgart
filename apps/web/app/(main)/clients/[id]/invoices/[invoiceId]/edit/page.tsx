@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { type CompanyRecord, mapCompanyDoc } from "@/lib/companies/types";
+import { useInvoiceChangeAccess } from "@/lib/data/invoice-changes";
 import { onLiveDoc } from "@/lib/data/live";
 import CreateInvoiceForm from "../../../components/create-invoice-form";
 import {
@@ -51,7 +53,7 @@ export default function EditClientInvoicePage() {
             snapshot.id,
             snapshot.data() as Record<string, unknown>,
           );
-          if (mapped.status === "paid" || mapped.status === "cancelled") {
+          if (mapped.status === "cancelled") {
             setInvoice(null);
             setNotFound(true);
           } else {
@@ -87,14 +89,25 @@ export default function EditClientInvoicePage() {
     };
   }, [activeCompany, clientId, invoiceId]);
 
+  const paid = invoice?.status === "paid";
+  const { data: access, isError: accessFailed } = useInvoiceChangeAccess(
+    activeCompany,
+    invoiceId,
+    paid,
+  );
+  // Once the form is open it stays open, so nothing typed is lost if the
+  // invoice gets paid or the approval runs out. The server checks on save.
+  const [opened, setOpened] = useState(false);
+  if (invoice && !opened && (!paid || access?.canChange)) setOpened(true);
+
   const editTemplate = useMemo(() => {
     if (!invoice) return null;
     return withCompanySupplier(invoice.template, company);
   }, [company, invoice]);
 
-  const pageLoading = loading || companyLoading;
+  const pageLoading = loading || companyLoading || (paid && !opened && !access);
 
-  if (pageLoading && failed) {
+  if (pageLoading && (failed || accessFailed)) {
     return (
       <LoadError
         variant="page"
@@ -131,6 +144,24 @@ export default function EditClientInvoicePage() {
     );
   }
 
+  if (!opened) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Paid invoice</span>
+        <p className="heading text-2xl">
+          <span className="text-muted-foreground">A manager has to</span>{" "}
+          approve changes first.
+        </p>
+        <Link
+          href={`/clients/${clientId}/invoices/${invoice.id}`}
+          className="font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Ask from the invoice page
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="contents">
       <CreateInvoiceForm
@@ -138,6 +169,7 @@ export default function EditClientInvoicePage() {
         template={editTemplate}
         invoice={invoice}
         vatRegistered={company?.vatRegistered ?? true}
+        invoiceCode={company?.invoiceCode}
       />
     </div>
   );

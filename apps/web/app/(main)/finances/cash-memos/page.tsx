@@ -4,6 +4,7 @@ import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -15,16 +16,33 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemos } from "@/lib/data/cash-memos";
-import { formatDate } from "@/lib/helpers/format-date";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import { CashMemoActions } from "../../cash-memos/components/cash-memo-actions";
 import { CashMemoStatusBadge } from "../../cash-memos/components/memo-status-badge";
-import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
+import {
+  FIN_TD,
+  FIN_TH,
+  FinanceSection,
+  matchesSearch,
+} from "../components/finance-section";
 
 export default function FinanceCashMemosPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
   const { data, isLoading, error } = useCashMemos(activeCompany ?? "");
-  const memos = data ?? [];
+  const all = data ?? [];
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const memos = all.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      matchesSearch(search, [
+        formatSequence(item.billNo),
+        item.vehicleName,
+        item.clientName,
+        dateSearchText(item.date),
+      ]),
+  );
 
   return (
     <FinanceSection
@@ -33,6 +51,18 @@ export default function FinanceCashMemosPage() {
       loading={isLoading}
       // A failed refresh keeps the list already on screen.
       error={data === undefined ? error : null}
+      filter={{
+        search,
+        onSearch: setSearch,
+        placeholder: "Search by memo no, vehicle, client or date",
+        status,
+        onStatus: setStatus,
+        statuses: [
+          { value: "draft", label: "Draft" },
+          { value: "invoiced", label: "Invoiced" },
+        ],
+        total: all.length,
+      }}
       empty="No cash memos yet."
       action={
         <Button asChild size="sm" variant="outline">

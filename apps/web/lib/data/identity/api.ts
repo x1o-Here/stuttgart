@@ -2,6 +2,7 @@ import type {
   AuditLogDto,
   CompanyDto,
   CompanyInput,
+  CompanySettingsInput,
   MeDto,
   RoleValue,
   UserDto,
@@ -64,6 +65,13 @@ export const identityApi = {
 
   setCompanyVatRegistered: async (id: string, vatRegistered: boolean) => {
     await api.patch(`/companies/${id}/settings`, { vatRegistered });
+  },
+
+  updateCompanySettings: async (
+    id: string,
+    input: Pick<CompanySettingsInput, "invoiceCode" | "chequePayee">,
+  ) => {
+    await api.patch(`/companies/${id}/settings`, input);
   },
 
   auditLogs: async () => {
