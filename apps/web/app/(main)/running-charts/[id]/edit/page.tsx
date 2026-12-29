@@ -16,20 +16,20 @@ export default function EditRunningChartPage() {
 
   if (isLoading || !activeCompany) {
     return (
-      <div className="h-full bg-card p-4 md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading running chart..." variant="skeleton" />
       </div>
     );
   }
   if (!chart) {
     return (
-      <div className="flex h-full items-center justify-center bg-card p-6 text-sm text-muted-foreground">
+      <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
         This running chart could not be found.
       </div>
     );
   }
   return (
-    <div className="h-full overflow-y-auto bg-card font-sans">
+    <div className="contents">
       {/* key: a refetch doesn't reset what the user is typing */}
       <RunningChartForm key={chart.id} chart={chart} />
     </div>

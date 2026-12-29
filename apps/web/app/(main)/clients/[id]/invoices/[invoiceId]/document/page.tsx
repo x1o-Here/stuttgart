@@ -196,7 +196,7 @@ export default function InvoiceDocumentPage() {
         : "/clients";
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -204,7 +204,7 @@ export default function InvoiceDocumentPage() {
             ? `Invoice ${invoice.taxInvoiceNo}`
             : "Invoice details",
         }}
-        eyebrow={"( Invoice details )"}
+        eyebrow={"Invoice details"}
         lead="Tax invoice"
         title={invoice?.taxInvoiceNo || (loading ? "…" : "Not found")}
         description={invoice ? invoice.client.name : undefined}
@@ -234,7 +234,7 @@ export default function InvoiceDocumentPage() {
         }
       />
 
-      <div className="flex-1 bg-canvas px-4 py-6 md:px-8 md:py-10">
+      <div className="flex-1 bg-dot-grid px-4 py-6 md:px-8 md:py-10">
         {loading ? (
           <div className="rounded-md border bg-card p-6">
             <LoadingState

@@ -105,9 +105,9 @@ export default function EmployeesPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( People · Employees )"
+        eyebrow="People · Employees"
         lead="Employees and"
         title="their accounts."
         description={
@@ -127,7 +127,7 @@ export default function EmployeesPage() {
           />
         </div>
       ) : isError ? (
-        <p className="m-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
+        <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
           Couldn’t load employees. Please try again.
         </p>
       ) : (

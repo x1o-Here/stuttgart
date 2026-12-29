@@ -575,7 +575,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
   );
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -585,7 +585,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
               ? vehicle.name
               : "Dashboard",
         }}
-        eyebrow={`( Fleet · ${vehicle?.name ?? "Running chart"} )`}
+        eyebrow={`Fleet · ${vehicle?.name ?? "Running chart"}`}
         lead={isEditing ? "Edit" : "New"}
         title="running chart."
         description={serialNo ? `Serial ${serialNo}` : "Not numbered yet"}
@@ -1130,7 +1130,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         </div>
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
         {error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : (
@@ -1170,7 +1170,7 @@ export default function RunningChartForm({ chart, initialVehicleId }: Props) {
         pending={saving}
         destructive={false}
         confirmDisabled={!settlementAccountId}
-        eyebrow={`( Settle · Running chart ${serialNo} )`}
+        eyebrow={`Settle · Running chart ${serialNo}`}
         lead={returned ? "Return" : "Pay"}
         title={`LKR ${formatMoney(Math.abs(totals.balance))}`}
         description={

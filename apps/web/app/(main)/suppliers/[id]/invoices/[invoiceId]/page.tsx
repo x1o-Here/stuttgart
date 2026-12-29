@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type * as React from "react";
+import { DotMeter } from "@/components/shared/dots";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TableCaption } from "@/components/shared/ruled-table";
@@ -70,7 +71,7 @@ export default function SupplierInvoicePage() {
 
   if (loading || invoiceLoading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice..."
           variant="skeleton"
@@ -82,8 +83,8 @@ export default function SupplierInvoicePage() {
 
   if (!supplier || !invoice) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This invoice</span> doesn’t
           exist.
@@ -104,7 +105,7 @@ export default function SupplierInvoicePage() {
   );
   // No input VAT was claimed when the company isn't registered for VAT.
   const hasVat = invoice.vatAmount !== 0 || invoice.totalIncludingVat === 0;
-  const entries: { label: string; value: React.ReactNode }[] = [
+  const facts: { label: string; value: React.ReactNode }[] = [
     {
       label: "Date",
       value: (
@@ -134,22 +135,31 @@ export default function SupplierInvoicePage() {
             value: <Money value={invoice.totalIncludingVat} />,
           },
         ]),
-    { label: "Paid", value: <Money value={paid} /> },
+    {
+      label: "Paid",
+      value: (
+        <span className="flex flex-col gap-2.5">
+          <Money value={paid} />
+          <DotMeter
+            value={paid}
+            max={invoice.totalIncludingVat}
+            label="Share of the invoice paid"
+            rows={2}
+          />
+        </span>
+      ),
+    },
     {
       label: "Outstanding",
       value: <Money value={invoice.outstandingAmount} strong />,
     },
   ];
-  const facts = entries.map((entry, index) => ({
-    ...entry,
-    label: `${String(index + 1).padStart(2, "0")} / ${entry.label}`,
-  }));
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: `/suppliers/${supplier.id}`, label: supplier.name }}
-        eyebrow={`( ${supplier.name} · Purchase invoice )`}
+        eyebrow={`${supplier.name} · Purchase invoice`}
         lead={hasVat ? "Tax invoice" : "Invoice"}
         title={<span className="font-mono">{invoice.taxInvoiceNo}</span>}
         description={`${invoice.lineItems.length} ${
@@ -175,9 +185,7 @@ export default function SupplierInvoicePage() {
         }
       />
 
-      <dl
-        className={`grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 ${hasVat ? "2xl:grid-cols-6" : "2xl:grid-cols-5"}`}
-      >
+      <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
         {facts.map((fact) => (
           <div
             key={fact.label}

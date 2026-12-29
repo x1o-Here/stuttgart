@@ -74,7 +74,7 @@ export function DeleteSupplierPaymentDialog({
           <Trash2 />
         </Button>
       }
-      eyebrow={`( Delete payment · LKR ${amountLabel} )`}
+      eyebrow={`Delete payment · LKR ${amountLabel}`}
       lead="Delete"
       title="this payment?"
       description="Both ledger entries are reversed and the invoice’s outstanding amount goes back up."

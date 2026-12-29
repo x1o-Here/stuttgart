@@ -48,7 +48,7 @@ export default function ShareReportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Share · ${reportName} )`}
+          eyebrow={`Share · ${reportName}`}
           lead="Share"
           title="this report."
           description="Anyone with access to this workspace can open the link."

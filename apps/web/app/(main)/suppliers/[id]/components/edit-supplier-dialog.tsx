@@ -103,7 +103,7 @@ export default function EditSupplierDialog({
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow={`( Supplier record · ${supplier.name} )`}
+            eyebrow={`Supplier record · ${supplier.name}`}
             lead="Edit"
             title="supplier details."
             description="Renaming the supplier also renames its linked account."

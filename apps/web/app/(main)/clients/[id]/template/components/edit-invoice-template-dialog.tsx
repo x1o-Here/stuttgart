@@ -323,7 +323,7 @@ export default function EditInvoiceTemplateDialog({
         className={`${ruledDialogContentClass} sm:max-w-4xl`}
       >
         <RuledDialogHeader
-          eyebrow={`( Invoice template · ${clientName} )`}
+          eyebrow={`Invoice template · ${clientName}`}
           lead="Manage"
           title="invoice template."
           description="Applies to new invoices for this client. Issued invoices keep the template they were created with."
@@ -336,7 +336,7 @@ export default function EditInvoiceTemplateDialog({
               Pulled from the active company. Update company details under Users
               → Companies.
             </p>
-            <dl className="grid gap-px overflow-hidden rounded-md border bg-border text-sm sm:grid-cols-2">
+            <dl className="cell-grid overflow-hidden rounded-md border text-sm sm:grid-cols-2">
               <div className="flex flex-col gap-1 bg-surface-muted px-3 py-2">
                 <dt className="eyebrow">Company name</dt>
                 <dd>{company?.name || "–"}</dd>

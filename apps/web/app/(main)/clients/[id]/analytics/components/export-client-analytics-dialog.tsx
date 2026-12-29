@@ -293,7 +293,7 @@ export default function ExportClientAnalyticsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Export · ${payload.clientName} )`}
+          eyebrow={`Export · ${payload.clientName}`}
           lead="Export"
           title="analytics."
           description="Choose what to include, then pick a format."

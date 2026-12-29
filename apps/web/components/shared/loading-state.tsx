@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { DotLoader } from "@/components/shared/dots";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export function LoadingState({
   if (variant === "bar") {
     return (
       <div className={cn("w-full space-y-2", className)}>
-        <div className="h-0.5 w-full overflow-hidden bg-border">
+        <div className="mask-dots h-1 w-full overflow-hidden bg-input">
           <div className="h-full w-1/3 animate-[loading-bar_1.1s_linear_infinite] bg-brand" />
         </div>
         {message ? <p className="eyebrow">{message}</p> : null}
@@ -34,7 +34,7 @@ export function LoadingState({
       <div className={cn("flex w-full flex-col gap-2", className)}>
         {message ? (
           <p className="eyebrow mb-1 flex items-center gap-2">
-            <Loader2 className="size-3 animate-spin" />
+            <DotLoader />
             {message}
           </p>
         ) : null}
@@ -55,7 +55,7 @@ export function LoadingState({
           className,
         )}
       >
-        <Loader2 className="size-4 shrink-0 animate-spin" />
+        <DotLoader />
         <span className="eyebrow">{message}</span>
       </div>
     );
@@ -68,7 +68,7 @@ export function LoadingState({
         className,
       )}
     >
-      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <DotLoader className="scale-150" />
       <p className="eyebrow">{message}</p>
     </div>
   );

@@ -107,9 +107,7 @@ export function PartDialog({ part }: { part?: SparePart }) {
       >
         <RuledDialogHeader
           eyebrow={
-            isEdit
-              ? `( Inventory · ${part.partId} )`
-              : "( Inventory · New part )"
+            isEdit ? `Inventory · ${part.partId}` : "Inventory · New part"
           }
           lead={isEdit ? "Edit" : "Add a"}
           title={isEdit ? "spare part." : "spare part to stock."}

@@ -117,7 +117,7 @@ export default function AddAccountDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( New account · Chart of accounts )"
+            eyebrow="New account · Chart of accounts"
             lead="Open a"
             title="new account."
             description="Accounts hold balances that transactions move money between."

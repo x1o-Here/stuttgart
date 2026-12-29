@@ -52,7 +52,7 @@ export default function ChangeClientStatusDialog({
           {deactivating ? "Deactivate" : "Activate"}
         </Button>
       }
-      eyebrow={`( Client status · ${deactivating ? "Active" : "Inactive"} )`}
+      eyebrow={`Client status · ${deactivating ? "Active" : "Inactive"}`}
       lead={deactivating ? "Deactivate" : "Activate"}
       title={`${clientName}?`}
       description={

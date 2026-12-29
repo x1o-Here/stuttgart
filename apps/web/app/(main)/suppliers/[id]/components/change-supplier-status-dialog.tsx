@@ -44,7 +44,7 @@ export default function ChangeSupplierStatusDialog({
           {deactivating ? "Deactivate" : "Activate"}
         </Button>
       }
-      eyebrow={`( Supplier status · ${deactivating ? "Active" : "Inactive"} )`}
+      eyebrow={`Supplier status · ${deactivating ? "Active" : "Inactive"}`}
       lead={deactivating ? "Deactivate" : "Activate"}
       title={`${supplier.name}?`}
       description={

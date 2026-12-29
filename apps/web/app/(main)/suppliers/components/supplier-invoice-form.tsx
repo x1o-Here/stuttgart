@@ -168,13 +168,13 @@ export function SupplierInvoiceForm({
   }
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
           label: isEditing ? `Invoice ${invoice.taxInvoiceNo}` : supplier.name,
         }}
-        eyebrow={`( ${supplier.name} · Purchase invoice )`}
+        eyebrow={`${supplier.name} · Purchase invoice`}
         lead={isEditing ? "Edit" : "Submit a"}
         title="tax invoice."
         description={
@@ -370,7 +370,7 @@ export function SupplierInvoiceForm({
         </div>
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}

@@ -22,7 +22,7 @@ function actionVariant(action?: string) {
     case "create":
       return "success" as const;
     case "update":
-      return "brand" as const;
+      return "info" as const;
     case "delete":
       return "danger" as const;
     default:

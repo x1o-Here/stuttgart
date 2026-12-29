@@ -86,7 +86,7 @@ export default function AddClientDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( New client · Receivables )"
+            eyebrow="New client · Receivables"
             lead="Register a"
             title="new client."
             description="Also opens a matching client account in the chart of accounts."

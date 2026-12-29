@@ -103,7 +103,7 @@ export default function ClientInvoiceTemplatePage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice template..."
           variant="skeleton"
@@ -115,8 +115,8 @@ export default function ClientInvoiceTemplatePage() {
 
   if (!client || !clientId) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This client</span> could not
           be found.
@@ -126,10 +126,10 @@ export default function ClientInvoiceTemplatePage() {
   }
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: `/clients/${clientId}`, label: client.name }}
-        eyebrow={`( ${client.name} )`}
+        eyebrow={`${client.name}`}
         lead="Invoice"
         title="template."
         description="Preview with sample data"
@@ -143,7 +143,7 @@ export default function ClientInvoiceTemplatePage() {
         }
       />
 
-      <div className="flex flex-col gap-2 px-4 py-4 md:px-6">
+      <div className="flex flex-col gap-2 p-5">
         <span className="eyebrow normal-case tracking-normal">
           About this template
         </span>
@@ -157,7 +157,7 @@ export default function ClientInvoiceTemplatePage() {
         </p>
       </div>
 
-      <div className="flex-1 bg-canvas px-4 py-6 md:px-8 md:py-10">
+      <div className="flex-1 bg-dot-grid px-4 py-6 md:px-8 md:py-10">
         <div className="mx-auto w-fit max-w-full overflow-x-auto rounded-md border bg-white shadow-card">
           <InvoicePreview
             template={previewTemplate}

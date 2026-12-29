@@ -291,7 +291,7 @@ function CustomReportPageContent() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading report..." variant="bar" />
       </div>
     );
@@ -299,8 +299,8 @@ function CustomReportPageContent() {
 
   if (error || !report) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This report</span>{" "}
           {error ? "could not be loaded." : "doesn’t exist."}
@@ -320,8 +320,6 @@ function CustomReportPageContent() {
       ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
       : "No period set";
   const accountCount = report.accountIds?.length || 0;
-  const tabTrigger =
-    "h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 font-normal text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
   const th =
     "font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 last:pr-4 md:first:pl-6 md:last:pr-6";
   const td = "py-2.5 first:pl-4 last:pr-4 md:first:pl-6 md:last:pr-6";
@@ -329,10 +327,10 @@ function CustomReportPageContent() {
     `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}`;
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        eyebrow="( Reports · Custom )"
+        eyebrow="Reports · Custom"
         title={report.name}
         description={`${period} · ${accountCount} account${accountCount === 1 ? "" : "s"}`}
         actions={
@@ -363,25 +361,25 @@ function CustomReportPageContent() {
       />
 
       {report.description ? (
-        <p className="max-w-3xl px-4 py-3 text-sm text-muted-foreground md:px-6">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           {report.description}
         </p>
       ) : null}
 
       <Tabs
+        data-plain
         defaultValue="accounts"
-        className="flex min-h-[24rem] flex-1 flex-col gap-0"
+        className="flex min-h-[24rem] flex-1 flex-col gap-4"
       >
-        <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0 px-4 md:px-6">
-          <TabsTrigger value="accounts" className={tabTrigger}>
-            01 / Account summary
-          </TabsTrigger>
-          <TabsTrigger value="transactions" className={tabTrigger}>
-            02 / Transactions
-          </TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="accounts">Account summary</TabsTrigger>
+          <TabsTrigger value="transactions">Transactions</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="accounts" className="mt-0 overflow-auto">
+        <TabsContent
+          value="accounts"
+          className="flex-none overflow-auto rounded-lg border bg-card"
+        >
           <Table>
             <TableHeader className="bg-surface-muted">
               <TableRow className="hover:bg-transparent">
@@ -433,7 +431,10 @@ function CustomReportPageContent() {
           </Table>
         </TabsContent>
 
-        <TabsContent value="transactions" className="mt-0 flex flex-col">
+        <TabsContent
+          value="transactions"
+          className="flex flex-none flex-col overflow-hidden rounded-lg border bg-card"
+        >
           <div className="flex flex-col gap-3 px-4 py-3 md:px-6">
             <div className="flex items-baseline gap-3">
               <span className="eyebrow normal-case tracking-normal">

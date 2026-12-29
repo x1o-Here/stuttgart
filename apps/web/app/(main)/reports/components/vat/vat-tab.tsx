@@ -192,20 +192,20 @@ export function VatTab() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col divide-y">
-      <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+    <div className="stack flex-1">
+      <div className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
         <Tile
-          label={`01 / Outgoing VAT · ${current?.quarter.label ?? "this quarter"}`}
+          label={`Outgoing VAT · ${current?.quarter.label ?? "this quarter"}`}
           value={money(current?.outputVat ?? 0)}
           caption={`${current?.outgoing.length ?? 0} client invoices`}
         />
         <Tile
-          label="02 / Incoming VAT · this quarter"
+          label="Incoming VAT · this quarter"
           value={money(current?.inputVat ?? 0)}
           caption={`${current?.incoming.length ?? 0} supplier invoices`}
         />
         <Tile
-          label="03 / Due VAT · this quarter"
+          label="Due VAT · this quarter"
           value={signed(current?.due ?? 0)}
           caption={
             (current?.due ?? 0) < 0
@@ -215,13 +215,13 @@ export function VatTab() {
           tone={(current?.due ?? 0) < 0 ? "muted" : "default"}
         />
         <Tile
-          label="04 / Payable outstanding"
+          label="Payable outstanding"
           value={money(totals.payableOutstanding)}
           caption="Ended quarters not yet paid"
           tone={totals.payableOutstanding > 0 ? "warning" : "default"}
         />
         <Tile
-          label="05 / VAT paid · this tax year"
+          label="VAT paid · this tax year"
           value={money(totals.paidThisYear)}
           caption="From 1 April"
         />

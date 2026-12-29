@@ -23,7 +23,7 @@ export default function CustomReportsCard() {
 
   return (
     <ReportPanel
-      label="04 / Custom reports"
+      label="Custom reports"
       caption={
         loading
           ? "Loading…"

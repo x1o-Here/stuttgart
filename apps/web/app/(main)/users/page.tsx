@@ -12,9 +12,6 @@ import CompaniesTable from "./components/companies-table";
 import CompanyFormDialog from "./components/company-form-dialog";
 import UsersTable from "./components/users-table";
 
-const TAB_TRIGGER =
-  "h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 font-normal text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
-
 const TAB_COPY: Record<string, { lead: string; title: string }> = {
   users: { lead: "Team and", title: "access." },
   companies: { lead: "Companies and", title: "suppliers." },
@@ -36,7 +33,7 @@ export default function UserManagementPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center bg-card font-sans">
+      <div className="flex h-full items-center justify-center">
         <LoadingState message="Checking access..." />
       </div>
     );
@@ -49,12 +46,11 @@ export default function UserManagementPage() {
   const copy = TAB_COPY[tab] ?? TAB_COPY.users;
 
   return (
-    <div className="flex h-full flex-col bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow={`( Administration · ${role === "admin" ? "Admin" : "Manager"} )`}
+        eyebrow={`Administration · ${role === "admin" ? "Admin" : "Manager"}`}
         lead={copy.lead}
         title={copy.title}
-        className="border-b"
         actions={
           tab === "users" ? (
             <AddUserDialog
@@ -72,38 +68,24 @@ export default function UserManagementPage() {
       <Tabs
         value={tab}
         onValueChange={setTab}
-        className="flex min-h-0 flex-1 flex-col gap-0"
+        data-plain
+        className="flex min-h-0 flex-1 flex-col gap-4"
       >
-        <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0 px-4 md:px-6">
-          <TabsTrigger value="users" className={TAB_TRIGGER}>
-            01 / Users
-          </TabsTrigger>
-          <TabsTrigger value="companies" className={TAB_TRIGGER}>
-            02 / Companies
-          </TabsTrigger>
-          <TabsTrigger value="audit-logs" className={TAB_TRIGGER}>
-            03 / Audit log
-          </TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="companies">Companies</TabsTrigger>
+          <TabsTrigger value="audit-logs">Audit log</TabsTrigger>
         </TabsList>
 
-        <TabsContent
-          value="users"
-          className="mt-0 flex min-h-0 flex-1 flex-col"
-        >
+        <TabsContent value="users" className="stack min-h-0 flex-1">
           <UsersTable refreshToken={usersRefreshToken} />
         </TabsContent>
 
-        <TabsContent
-          value="companies"
-          className="mt-0 flex min-h-0 flex-1 flex-col"
-        >
+        <TabsContent value="companies" className="stack min-h-0 flex-1">
           <CompaniesTable refreshToken={companiesRefreshToken} />
         </TabsContent>
 
-        <TabsContent
-          value="audit-logs"
-          className="mt-0 flex min-h-0 flex-1 flex-col"
-        >
+        <TabsContent value="audit-logs" className="stack min-h-0 flex-1">
           <AuditLogsTable />
         </TabsContent>
       </Tabs>

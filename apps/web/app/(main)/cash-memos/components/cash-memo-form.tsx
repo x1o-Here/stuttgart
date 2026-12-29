@@ -202,7 +202,7 @@ export default function CashMemoForm({ memo }: Props) {
   const pickedTripIds = new Set(rows.map((r) => r.tripId).filter(Boolean));
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -210,7 +210,7 @@ export default function CashMemoForm({ memo }: Props) {
             ? `Cash memo ${formatSequence(memo.billNo)}`
             : "Cash memos",
         }}
-        eyebrow="( Fleet · Cash memo )"
+        eyebrow="Fleet · Cash memo"
         lead={isEditing ? "Edit" : "New"}
         title="cash memo."
         description={billNo ? `Bill no ${billNo}` : "Not numbered yet"}
@@ -444,7 +444,7 @@ export default function CashMemoForm({ memo }: Props) {
         )}
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
         {error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : (

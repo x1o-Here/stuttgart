@@ -78,8 +78,8 @@ export default function SettingPage({ params }: PageProps) {
 
   if (!config) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This setting</span> doesn’t
           exist.
@@ -106,10 +106,10 @@ export default function SettingPage({ params }: PageProps) {
   const lower = label.toLowerCase();
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
         back={{ href: "/settings", label: "Settings" }}
-        eyebrow="( Settings · Lookup list )"
+        eyebrow="Settings · Lookup list"
         lead="Manage"
         title={`${lower}s.`}
         description={

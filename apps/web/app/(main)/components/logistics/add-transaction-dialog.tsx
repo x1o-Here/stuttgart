@@ -79,7 +79,7 @@ export function AddTransactionDialog() {
         className={ruledDialogContentClass}
       >
         <RuledDialogHeader
-          eyebrow="( New entry · Ledger )"
+          eyebrow="New entry · Ledger"
           lead="Record a"
           title="transaction."
           description="Moves money from one account to another and updates both balances."

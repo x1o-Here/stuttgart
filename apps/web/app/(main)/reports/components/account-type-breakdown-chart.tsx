@@ -15,7 +15,7 @@ import { ReportPanel } from "./report-panel";
 
 const chartConfig = {
   balance: { label: "Balance" },
-  activity: { label: "Volume (LKR)", color: "var(--chart-1)" },
+  activity: { label: "Volume (LKR)", color: "var(--muted-foreground)" },
 } satisfies ChartConfig;
 
 export default function AccountTypeBreakdownChart() {
@@ -61,7 +61,7 @@ export default function AccountTypeBreakdownChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="06 / By account type"
+      label="By account type"
       caption={`Transaction volume this month · ${selectedMonthYear}`}
     >
       {loading ? (

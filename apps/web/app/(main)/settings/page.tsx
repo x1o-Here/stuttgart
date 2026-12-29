@@ -34,30 +34,25 @@ function SettingsGroup({
   cards: SettingCard[];
 }) {
   return (
-    <section className="flex flex-col">
-      <div className="flex flex-col gap-1 border-b px-5 py-3">
-        <span className="eyebrow normal-case tracking-normal">{title}</span>
+    <div data-plain className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-base font-medium">{title}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card, index) => (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((card) => (
           <Link
             key={card.name}
             href={card.href}
-            className="group flex min-w-0 flex-col gap-6 border-b px-5 py-4 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none sm:border-r"
+            className="group flex min-w-0 flex-col gap-8 rounded-lg border bg-card p-5 transition-colors outline-none hover:border-input hover:bg-surface-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="eyebrow normal-case tracking-normal">
-                {String(index + 1).padStart(2, "0")} / {card.name}
-              </span>
+              <card.icon className="size-5 text-muted-foreground" />
               <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
             </div>
             <div className="flex items-end justify-between gap-4">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-center gap-2 font-medium text-foreground">
-                  <card.icon className="size-4 text-muted-foreground" />
-                  {card.name}
-                </span>
+                <span className="font-medium text-foreground">{card.name}</span>
                 <p className="text-sm text-muted-foreground">
                   {card.description}
                 </p>
@@ -67,7 +62,7 @@ function SettingsGroup({
           </Link>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -160,13 +155,12 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
-        eyebrow="( Administration · Settings )"
+        eyebrow="Administration · Settings"
         lead="System"
         title="settings."
         description="Organization options and lookup lists"
-        className="border-b"
       />
       <SettingsGroup
         title="Organization"

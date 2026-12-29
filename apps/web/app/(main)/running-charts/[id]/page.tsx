@@ -38,7 +38,7 @@ export default function RunningChartPage() {
 
   if (isLoading || !activeCompany) {
     return (
-      <div className="h-full bg-card p-4 md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading running chart..." variant="skeleton" />
       </div>
     );
@@ -46,8 +46,8 @@ export default function RunningChartPage() {
 
   if (!chart) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This running chart</span>{" "}
           could not be found.
@@ -65,10 +65,10 @@ export default function RunningChartPage() {
   const serial = formatSequence(chart.serialNo);
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: `/fleet/${chart.vehicleId}`, label: chart.vehicleName }}
-        eyebrow={`( Fleet · ${chart.vehicleName} )`}
+        eyebrow={`Fleet · ${chart.vehicleName}`}
         lead="Running chart"
         title={<span className="font-mono">{serial}</span>}
         description={
@@ -108,7 +108,7 @@ export default function RunningChartPage() {
         onDeleted={() => router.push(`/fleet/${chart.vehicleId}`)}
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-5">
+      <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-5">
         {(
           [
             ["Serial no", serial, true],
@@ -130,7 +130,7 @@ export default function RunningChartPage() {
         ))}
       </dl>
 
-      <Section label="02 / Trip details">
+      <Section label="Trip details">
         <Table
           head={[
             "Trip",
@@ -183,7 +183,7 @@ export default function RunningChartPage() {
         />
       </Section>
 
-      <Section label="03 / Fuel">
+      <Section label="Fuel">
         <Table
           head={["Date", "Litres", "Rupees", "Meter reading", "Paid from"]}
           rows={chart.fuel.map((f) => [
@@ -196,7 +196,7 @@ export default function RunningChartPage() {
           numeric={[1, 2, 3]}
           empty="No fuel recorded."
         />
-        <dl className="grid gap-px border-t bg-border sm:grid-cols-2 lg:grid-cols-5">
+        <dl className="cell-grid border-t sm:grid-cols-2 lg:grid-cols-5">
           {[
             ["Total distance", `${formatNumber(totals.totalDistance, 0)} km`],
             ["Total fuel", `${formatNumber(totals.totalFuel)} L`],
@@ -227,7 +227,7 @@ export default function RunningChartPage() {
         </dl>
       </Section>
 
-      <Section label="04 / Given to driver">
+      <Section label="Given to driver">
         <Table
           head={["Date", "Voucher no", "Amount"]}
           rows={chart.advances.map((a) => [
@@ -376,7 +376,7 @@ function Table({
             {head.map((h, i) => (
               <th
                 key={h}
-                className={`${TH} ${numeric.includes(i) ? "text-right" : ""}`}
+                className={`${TH} ${numeric.includes(i) ? "text-right" : ""} last:pr-4 md:last:pr-6`}
               >
                 {h}
               </th>

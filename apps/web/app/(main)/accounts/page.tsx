@@ -102,9 +102,9 @@ export default function AccountsPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Finance · Accounts )"
+        eyebrow="Finance · Accounts"
         lead="Chart of"
         title="accounts."
         description={
@@ -115,7 +115,7 @@ export default function AccountsPage() {
         actions={<AddAccountDialog />}
       />
 
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <div data-plain className="flex flex-wrap items-center gap-2">
         <Input
           placeholder="Search by account or type"
           value={(table.getState().globalFilter as string) ?? ""}
@@ -159,9 +159,13 @@ export default function AccountsPage() {
         </Select>
       </div>
 
-      <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scrollAreaRef}
+        data-plain
+        className="-m-1 min-h-0 flex-1 overflow-y-auto p-1"
+      >
         {loading ? (
-          <div className="p-4">
+          <div>
             <LoadingState
               message="Loading accounts..."
               variant="skeleton"
@@ -174,8 +178,8 @@ export default function AccountsPage() {
           </p>
         ) : (
           <>
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {visibleRows.map((row, index) => {
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {visibleRows.map((row) => {
                 const account = row.original;
                 const negative = account.balance < 0;
 
@@ -183,11 +187,10 @@ export default function AccountsPage() {
                   <Link
                     key={account.id}
                     href={`/accounts/${account.id}`}
-                    className="group flex min-w-0 flex-col gap-6 border-b px-5 py-4 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none sm:border-r"
+                    className="group flex min-w-0 flex-col gap-8 rounded-lg border bg-card p-5 transition-colors outline-none hover:border-input hover:bg-surface-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="eyebrow min-w-0 truncate normal-case tracking-normal">
-                        {String(index + 1).padStart(2, "0")} /{" "}
                         {account.accountType || "Unassigned"}
                       </span>
                       <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />

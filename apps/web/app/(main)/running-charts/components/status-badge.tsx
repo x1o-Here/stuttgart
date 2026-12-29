@@ -21,7 +21,7 @@ export function ChartStatusBadge({ status }: { status: RunningChartStatus }) {
 /** Draft, or Assigned while the trip is on a cash memo. */
 export function TripStatusBadge({ status }: { status: TripStatus }) {
   return status === "assigned" ? (
-    <Badge variant="brand">Assigned</Badge>
+    <Badge variant="info">Assigned</Badge>
   ) : (
     <Badge variant="neutral">Draft</Badge>
   );

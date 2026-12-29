@@ -89,7 +89,7 @@ export default function AddSupplierDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( New supplier · Payables )"
+            eyebrow="New supplier · Payables"
             lead="Register a"
             title="new supplier."
             description="Also opens a matching supplier account in the chart of accounts."

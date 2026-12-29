@@ -26,7 +26,7 @@ type RuledTableProps<TData> = {
 };
 
 /**
- * Edge-to-edge table body for ruled pages: sticky mono header on
+ * Table body for a panel: sticky mono header on
  * surface-muted, hairline rows, no vertical rules.
  */
 export function RuledTable<TData>({
@@ -45,7 +45,12 @@ export function RuledTable<TData>({
         className,
       )}
     >
-      <Table className="w-full table-fixed border-separate border-spacing-0">
+      <Table
+        className="w-full table-fixed border-separate border-spacing-0"
+        // The outer element scrolls, so the header can stick to it.
+        containerClassName="overflow-visible"
+        style={{ minWidth: Math.min(table.getTotalSize(), 880) }}
+      >
         <TableHeader className="sticky top-0 z-10 bg-surface-muted">
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow
@@ -55,7 +60,7 @@ export function RuledTable<TData>({
               {headerGroup.headers.map((header) => (
                 <TableHead
                   key={header.id}
-                  className="overflow-hidden border-b font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 last:pr-4"
+                  className="overflow-hidden border-b font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-5 last:pr-5"
                   style={{ width: `${header.getSize()}px` }}
                 >
                   {header.isPlaceholder
@@ -86,7 +91,7 @@ export function RuledTable<TData>({
                 {row.getVisibleCells().map((cell) => (
                   <TableCell
                     key={cell.id}
-                    className="overflow-hidden border-b py-3 first:pl-4 last:pr-4"
+                    className="overflow-hidden border-b py-3.5 first:pl-5 last:pr-5"
                     style={{ width: `${cell.column.getSize()}px` }}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -120,7 +125,7 @@ export function TableCaption({
 }) {
   return (
     <div className="flex items-baseline gap-3">
-      <span className="eyebrow normal-case tracking-normal">{label}</span>
+      <span className="text-sm font-medium">{label}</span>
       {count !== undefined && (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
           {count}
@@ -137,7 +142,7 @@ export function TablePager<TData>({ table }: { table: TanstackTable<TData> }) {
   const total = table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-3 border-t px-4 py-3">
+    <div className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3">
       <p className="font-mono text-xs tabular-nums text-muted-foreground">
         Page {page} of {pageCount} · {total} {total === 1 ? "row" : "rows"}
       </p>

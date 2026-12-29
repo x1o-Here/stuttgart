@@ -48,7 +48,7 @@ export default function ShareClientAnalyticsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Share · ${clientName} )`}
+          eyebrow={`Share · ${clientName}`}
           lead="Share"
           title="analytics."
           description="Anyone with access to this workspace can open the link."

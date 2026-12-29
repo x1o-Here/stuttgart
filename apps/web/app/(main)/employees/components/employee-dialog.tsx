@@ -127,8 +127,8 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
         <RuledDialogHeader
           eyebrow={
             isEdit
-              ? `( Employees · ${employee.employeeNo} )`
-              : "( Employees · New employee )"
+              ? `Employees · ${employee.employeeNo}`
+              : "Employees · New employee"
           }
           lead={isEdit ? "Edit" : "Add an"}
           title="employee."

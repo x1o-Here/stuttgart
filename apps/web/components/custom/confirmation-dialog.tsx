@@ -44,7 +44,7 @@ export default function ConfirmationDialog({
   open,
   onOpenChange,
   onConfirm,
-  eyebrow = "( Unsaved changes )",
+  eyebrow = "Unsaved changes",
   lead = "Discard",
   title = "your changes?",
   description = "You have unsaved changes. Closing now will discard them.",

@@ -156,7 +156,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow={`( Correction · V/No ${transaction.voucher ?? "–"} )`}
+            eyebrow={`Correction · V/No ${transaction.voucher ?? "–"}`}
             lead="Edit"
             title="transaction."
             description="Saving reverses the original entry and records the corrected one, so the ledger keeps a full history."
@@ -199,7 +199,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         }}
         onConfirm={handleDelete}
         pending={isDeleting}
-        eyebrow={`( Delete · ${formatted} )`}
+        eyebrow={`Delete · ${formatted}`}
         lead="Delete"
         title="this transaction?"
         description={`"${transaction.description || "Untitled"}" will be reversed on both accounts and marked as deleted. It stays in the ledger history.`}

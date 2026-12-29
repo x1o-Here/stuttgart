@@ -92,7 +92,7 @@ export default function DeleteModal({
           </Button>
         )
       }
-      eyebrow={`( Delete ${label} )`}
+      eyebrow={`Delete ${label}`}
       lead="Delete"
       title={`${itemName}?`}
       description={`This ${label} is removed from your lists. Existing transactions keep the name they were recorded with.${

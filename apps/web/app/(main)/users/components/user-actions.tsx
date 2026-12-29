@@ -154,7 +154,7 @@ export function UserActions({ user, onChanged }: UserActionsProps) {
         onOpenChange={(next) => {
           if (!loading) setConfirmOpen(next);
         }}
-        eyebrow={`( Access · ${user.username} )`}
+        eyebrow={`Access · ${user.username}`}
         lead="Send a"
         title="password reset?"
         description={`A reset link is emailed to ${user.email}. Their current password keeps working until they set a new one.`}
@@ -191,7 +191,7 @@ export function UserActions({ user, onChanged }: UserActionsProps) {
         onOpenChange={(next) => {
           if (!removing) setRemoveOpen(next);
         }}
-        eyebrow={`( Access · ${user.username} )`}
+        eyebrow={`Access · ${user.username}`}
         lead="Remove"
         title={`${user.username}?`}
         description={`They can no longer sign in, and ${user.email} is freed so a new account can use it. Their audit log history is kept.`}

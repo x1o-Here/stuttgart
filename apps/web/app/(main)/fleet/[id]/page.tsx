@@ -63,8 +63,6 @@ const vehicleTransactionColumns = transactionsColumns.filter(
 
 const PART_TH =
   "font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 last:pr-4";
-const TAB_TRIGGER =
-  "h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 font-normal text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
 const PART_TD = "py-2.5 first:pl-4 last:pr-4";
 
 function formatAmount(amount: number) {
@@ -139,7 +137,7 @@ function VehicleDetailContent() {
   if (!vehicle) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <span className="eyebrow">( Not found )</span>
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This vehicle</span> isn’t in
           the fleet.
@@ -156,7 +154,7 @@ function VehicleDetailContent() {
 
   const facts = [
     {
-      label: "01 / Description",
+      label: "Description",
       value: vehicle.description?.trim() ? (
         <span className="whitespace-pre-wrap break-words">
           {vehicle.description}
@@ -166,7 +164,7 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "02 / Transactions",
+      label: "Transactions",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
           {ledgerLoading ? "–" : transactions.length}
@@ -174,7 +172,7 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "03 / Total moved",
+      label: "Total moved",
       value: (
         <span className="flex items-baseline gap-2">
           <span className="font-mono text-xs text-muted-foreground">LKR</span>
@@ -185,7 +183,7 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "04 / Last activity",
+      label: "Last activity",
       value: (
         <span className="font-mono tabular-nums">
           {ledgerLoading || !lastActivity
@@ -195,7 +193,7 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "05 / Spare parts fitted",
+      label: "Spare parts fitted",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
           {partsLoading ? "–" : fittedParts.length}
@@ -203,7 +201,7 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "06 / Running charts",
+      label: "Running charts",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
           {chartsLoading ? "–" : charts.length}
@@ -216,7 +214,7 @@ function VehicleDetailContent() {
     <>
       <PageHeader
         back={{ href: "/fleet", label: "Fleet" }}
-        eyebrow="( Fleet · Vehicle )"
+        eyebrow="Fleet · Vehicle"
         title={<span className="font-mono">{vehicle.name}</span>}
         description={
           vehicle.createdAt
@@ -244,7 +242,7 @@ function VehicleDetailContent() {
         }
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
         {facts.map((fact) => (
           <div
             key={fact.label}
@@ -258,19 +256,17 @@ function VehicleDetailContent() {
         ))}
       </dl>
 
-      <Tabs defaultValue="trips" className="flex min-h-0 flex-1 flex-col gap-0">
-        <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0 px-4">
-          <TabsTrigger value="trips" className={TAB_TRIGGER}>
-            01 / Trips
-          </TabsTrigger>
-          <TabsTrigger value="transactions" className={TAB_TRIGGER}>
-            02 / Transactions
-          </TabsTrigger>
-          <TabsTrigger value="parts" className={TAB_TRIGGER}>
-            03 / Spare parts
-          </TabsTrigger>
+      <Tabs
+        data-plain
+        defaultValue="trips"
+        className="flex flex-1 flex-col gap-4"
+      >
+        <TabsList>
+          <TabsTrigger value="trips">Trips</TabsTrigger>
+          <TabsTrigger value="transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="parts">Spare parts</TabsTrigger>
         </TabsList>
-        <TabsContent value="trips" className="mt-0 flex flex-col">
+        <TabsContent value="trips" className="stack">
           <section className="flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <TableCaption
@@ -378,7 +374,7 @@ function VehicleDetailContent() {
         </TabsContent>
         <TabsContent
           value="transactions"
-          className="mt-0 flex min-h-[20rem] flex-1 flex-col"
+          className="stack min-h-[20rem] flex-1"
         >
           <div className="flex min-h-[20rem] flex-1 flex-col">
             <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
@@ -412,7 +408,7 @@ function VehicleDetailContent() {
             )}
           </div>
         </TabsContent>
-        <TabsContent value="parts" className="mt-0 flex flex-col">
+        <TabsContent value="parts" className="stack">
           <section className="flex flex-col">
             <div className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-3">
               <TableCaption
@@ -490,7 +486,7 @@ function VehicleDetailContent() {
 export default function VehicleDetailPage() {
   return (
     <AccountsLedgerProvider mode="all">
-      <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+      <div className="page">
         <VehicleDetailContent />
       </div>
     </AccountsLedgerProvider>

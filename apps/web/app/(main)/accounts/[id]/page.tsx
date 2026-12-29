@@ -68,7 +68,7 @@ function AccountPageContent({ accountId }: { accountId: string }) {
 
   if (loading) {
     return (
-      <div className="flex h-full flex-col bg-card font-sans">
+      <div className="page page-fill">
         <div className="p-4 md:p-6">
           <LoadingState
             message="Loading account..."
@@ -92,15 +92,15 @@ function AccountPageContent({ accountId }: { accountId: string }) {
   ).length;
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
         back={{ href: "/accounts", label: "Accounts" }}
-        eyebrow={`( Accounts · ${account.accountType || "Unassigned"} )`}
+        eyebrow={`Accounts · ${account.accountType || "Unassigned"}`}
         title={account.name}
         description={`${credits} credits · ${debits} debits`}
         actions={
           <HeaderFigure
-            label="( Current balance )"
+            label="Current balance"
             unit="LKR"
             value={formattedAmount}
             tone={account.balance < 0 ? "negative" : "default"}
@@ -118,8 +118,8 @@ function AccountPageContent({ accountId }: { accountId: string }) {
 
 function AccountNotFound() {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-      <span className="eyebrow">( Not found )</span>
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+      <span className="eyebrow">Not found</span>
       <p className="heading text-2xl">
         <span className="text-muted-foreground">This account</span> doesn’t
         exist.

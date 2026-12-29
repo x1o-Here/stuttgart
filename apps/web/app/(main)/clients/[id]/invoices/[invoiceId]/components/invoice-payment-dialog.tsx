@@ -302,7 +302,7 @@ export default function InvoicePaymentDialog({
         className={ruledDialogContentClass}
       >
         <RuledDialogHeader
-          eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo || "–"} )`}
+          eyebrow={`Payment · Invoice ${invoice.taxInvoiceNo || "–"}`}
           lead={isEditing ? "Edit" : "Record a"}
           title={isEditing ? "payment." : "payment."}
           description={`Outstanding on this invoice: LKR ${money(outstanding)}.`}

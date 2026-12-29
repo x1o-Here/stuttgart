@@ -67,8 +67,13 @@ export default function ReportsSummaryCards() {
     },
     {
       label: "Net cash flow",
-      value: `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net))}`,
-      tone: stats.net >= 0 ? "text-success" : "text-destructive",
+      value: `${stats.net > 0 ? "+" : stats.net < 0 ? "−" : ""}${money(Math.abs(stats.net))}`,
+      tone:
+        stats.net > 0
+          ? "text-success"
+          : stats.net < 0
+            ? "text-destructive"
+            : "text-foreground",
     },
     {
       label: "Transactions",
@@ -88,7 +93,7 @@ export default function ReportsSummaryCards() {
   ];
 
   return (
-    <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+    <div className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
       {cards.map((card) => (
         <div
           key={card.label}

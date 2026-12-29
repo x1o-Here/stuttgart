@@ -185,9 +185,7 @@ export default function VehicleFormDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <RuledDialogHeader
-          eyebrow={
-            isEdit ? `( Fleet · ${vehicle.name} )` : "( Fleet · New vehicle )"
-          }
+          eyebrow={isEdit ? `Fleet · ${vehicle.name}` : "Fleet · New vehicle"}
           lead={isEdit ? "Edit" : "Register a"}
           title={isEdit ? "vehicle." : "vehicle."}
           description="The vehicle number is what you pick when recording a transaction."

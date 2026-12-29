@@ -273,7 +273,7 @@ export default function AddUserDialog({
           className={`${ruledDialogContentClass} sm:max-w-lg`}
         >
           <RuledDialogHeader
-            eyebrow="( Administration · New user )"
+            eyebrow="Administration · New user"
             lead="Invite a"
             title="team member."
             description="They get an email with a link to set their own password."

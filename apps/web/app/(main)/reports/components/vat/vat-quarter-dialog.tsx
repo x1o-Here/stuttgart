@@ -134,7 +134,7 @@ function DeletePaymentButton({
           <Trash2 />
         </Button>
       }
-      eyebrow={`( VAT · ${quarterLabel} )`}
+      eyebrow={`VAT · ${quarterLabel}`}
       lead="Delete"
       title="this VAT payment?"
       description={`LKR ${money(payment.amount)} goes back to ${payment.accountName} and the quarter’s balance goes up again.`}
@@ -171,7 +171,7 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
       </DialogTrigger>
       <DialogContent className={ruledDialogContentClass}>
         <RuledDialogHeader
-          eyebrow={`( VAT · ${row.quarter.startDate.toLocaleDateString()} – ${row.quarter.endDate.toLocaleDateString()} )`}
+          eyebrow={`VAT · ${row.quarter.startDate.toLocaleDateString()} – ${row.quarter.endDate.toLocaleDateString()}`}
           lead="Quarter"
           title={`${row.quarter.label}.`}
           description={
@@ -182,18 +182,18 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
           }
         />
         <InvoiceList
-          label="01 / Outgoing VAT · client invoices"
+          label="Outgoing VAT · client invoices"
           invoices={row.outgoing}
           total={row.outputVat}
         />
         <InvoiceList
-          label="02 / Incoming VAT · supplier invoices"
+          label="Incoming VAT · supplier invoices"
           invoices={row.incoming}
           total={row.inputVat}
         />
         <section className="flex flex-col">
           <div className="flex items-baseline justify-between gap-3 px-6 py-3">
-            <SectionLabel>03 / VAT paid</SectionLabel>
+            <SectionLabel>VAT paid</SectionLabel>
             <span className="font-mono text-xs tabular-nums text-muted-foreground">
               LKR {money(row.paid)}
             </span>

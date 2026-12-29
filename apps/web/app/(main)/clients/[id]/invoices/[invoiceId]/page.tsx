@@ -117,7 +117,7 @@ export default function ClientInvoiceDetailPage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice..."
           variant="skeleton"
@@ -129,8 +129,8 @@ export default function ClientInvoiceDetailPage() {
 
   if (notFound || !invoice || !clientId) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This invoice</span> doesn’t
           exist.
@@ -146,13 +146,13 @@ export default function ClientInvoiceDetailPage() {
   }
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: `/clients/${clientId}`,
           label: invoice.client.name || "Client",
         }}
-        eyebrow={`( ${invoice.client.name || "Client"} · Invoices )`}
+        eyebrow={`${invoice.client.name || "Client"} · Invoices`}
         lead="Tax invoice"
         title={invoice.taxInvoiceNo || "Untitled"}
         description={

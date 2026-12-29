@@ -71,7 +71,7 @@ export function DeleteSupplierInvoiceDialog({
           Delete
         </Button>
       }
-      eyebrow={`( Delete · ${invoice.taxInvoiceNo} )`}
+      eyebrow={`Delete · ${invoice.taxInvoiceNo}`}
       lead="Delete"
       title="this invoice?"
       description="It’s removed from the supplier’s invoices and its tax invoice number becomes free to use again."

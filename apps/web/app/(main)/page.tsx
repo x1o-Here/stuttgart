@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { ReceiptText, Truck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import { BlueprintLorry } from "@/components/shared/blueprint-lorry";
+import { DitherField } from "@/components/shared/dots";
 import { LoadingState } from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
@@ -16,6 +16,7 @@ import { AddTransactionDialog } from "./components/logistics/add-transaction-dia
 import { buildLedgerTransactions } from "./components/logistics/build-ledger-transactions";
 import { transactionsColumns } from "./components/logistics/columns";
 import { DashboardTransactionsTable } from "./components/logistics/data-table";
+import { MonthOverview } from "./components/month-overview";
 
 function greeting(date: Date) {
   const hour = date.getHours();
@@ -30,24 +31,21 @@ function DashboardHero() {
   const companyName = companies.find((c) => c.id === activeCompany)?.name;
 
   return (
-    <section className="relative grid overflow-hidden md:grid-cols-[1.1fr_1fr]">
-      {/* Blueprint construction line */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-10 top-0 hidden h-px w-[140%] origin-top-left rotate-[17deg] bg-border md:block"
-      />
-      <div className="relative flex flex-col gap-2 px-4 py-4 md:px-6 md:py-5">
-        <span className="eyebrow">
-          {companyName ? `( Finance · ${companyName} )` : "( Finance )"}
-        </span>
-        <h1 className="heading text-2xl leading-tight md:text-3xl">
-          <span className="text-muted-foreground">{greeting(now)},</span>{" "}
-          <span className="text-foreground">{username || "there"}.</span>
-        </h1>
-        <p className="font-mono text-xs text-muted-foreground">
-          {format(now, "EEEE, d MMMM yyyy")}
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+    <section className="relative">
+      <DitherField className="absolute inset-y-0 right-0 hidden h-full w-3/5 opacity-55 md:block dark:opacity-60" />
+      <div className="relative flex max-w-2xl flex-col gap-6 p-5 md:p-8">
+        <div className="flex flex-col gap-2">
+          <span className="eyebrow">
+            {[companyName, format(now, "EEEE, d MMMM yyyy")]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <h1 className="heading text-3xl leading-tight md:text-4xl">
+            <span className="text-muted-foreground">{greeting(now)},</span>{" "}
+            {username || "there"}.
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <AddTransactionDialog />
           <Button asChild variant="outline">
             <Link href="/running-charts/new">
@@ -63,9 +61,6 @@ function DashboardHero() {
           </Button>
         </div>
       </div>
-      <div className="relative hidden items-end justify-center border-l px-6 pt-3 md:flex">
-        <BlueprintLorry className="h-40 w-auto" />
-      </div>
     </section>
   );
 }
@@ -79,24 +74,25 @@ function HomeContent() {
   );
 
   return (
-    <div className="h-full font-sans">
-      <div className="flex min-h-full flex-col divide-y bg-card">
-        <DashboardHero />
-        {loading ? (
-          <div className="p-6">
-            <LoadingState
-              message="Loading transactions..."
-              variant="skeleton"
-              rows={8}
-            />
-          </div>
-        ) : (
+    <div className="page">
+      <DashboardHero />
+      {loading ? (
+        <div className="p-5">
+          <LoadingState
+            message="Loading transactions..."
+            variant="skeleton"
+            rows={8}
+          />
+        </div>
+      ) : (
+        <>
+          <MonthOverview transactions={transactionsData} />
           <DashboardTransactionsTable
             columns={transactionsColumns}
             data={transactionsData}
           />
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

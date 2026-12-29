@@ -122,7 +122,7 @@ export default function CreateModal({
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( Settings · ${entityLabel}s )`}
+          eyebrow={`Settings · ${entityLabel}s`}
           lead="Add a"
           title={`${lower}.`}
           description={`New ${lower}s appear in the pickers across the app straight away.`}

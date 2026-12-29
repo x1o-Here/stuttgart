@@ -61,7 +61,7 @@ export function DeleteCashMemoDialog({
       onConfirm={() => void handleDelete()}
       keepOpen
       pending={deleting}
-      eyebrow={`( Delete · Cash memo ${billNo} )`}
+      eyebrow={`Delete · Cash memo ${billNo}`}
       lead="Delete"
       title={`cash memo ${billNo}?`}
       description="Its trips go back to draft on their running charts, so they can be put on another memo."

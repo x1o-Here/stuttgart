@@ -1,4 +1,4 @@
-import { type ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
 import { toDate } from "@/lib/helpers/to-date";
@@ -76,13 +76,13 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   {
     accessorKey: "description",
     header: "Description",
-    size: 240,
+    size: 220,
     meta: { globalFilter: true },
   },
   {
     accessorKey: "vehicle",
     header: "Lorry",
-    size: 75,
+    size: 105,
     meta: { globalFilter: true },
   },
   {
@@ -99,7 +99,7 @@ export const transactionsColumns: ColumnDef<Transaction>[] = [
   },
   {
     accessorKey: "debitingAccount",
-    header: "Debitng From",
+    header: "Debiting From",
     size: 150,
     meta: { globalFilter: true },
   },

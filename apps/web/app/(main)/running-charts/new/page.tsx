@@ -11,7 +11,7 @@ function NewRunningChart() {
 
 export default function NewRunningChartPage() {
   return (
-    <div className="h-full overflow-y-auto bg-card font-sans">
+    <div className="contents">
       <Suspense>
         <NewRunningChart />
       </Suspense>

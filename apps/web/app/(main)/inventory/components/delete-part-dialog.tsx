@@ -65,7 +65,7 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
           <Trash2 />
         </Button>
       }
-      eyebrow={`( Delete · ${part.partId} )`}
+      eyebrow={`Delete · ${part.partId}`}
       lead="Delete"
       title="this spare part?"
       description="It’s removed from inventory and its part ID becomes free to reuse. The change is kept in the audit log."

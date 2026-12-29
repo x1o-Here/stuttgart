@@ -46,7 +46,7 @@ export function invoiceStatusVariant(status: InvoiceStatus) {
     case "overdue":
       return "danger" as const;
     case "issued":
-      return "brand" as const;
+      return "info" as const;
     default:
       return "neutral" as const;
   }

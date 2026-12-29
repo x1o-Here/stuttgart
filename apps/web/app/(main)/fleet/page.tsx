@@ -146,9 +146,9 @@ export default function FleetPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Operations · Fleet )"
+        eyebrow="Operations · Fleet"
         lead="Fleet"
         title="register."
         description={

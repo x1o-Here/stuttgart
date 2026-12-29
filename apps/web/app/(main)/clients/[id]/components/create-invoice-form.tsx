@@ -582,7 +582,7 @@ export default function CreateInvoiceForm({
     : `/clients/${client.id}`;
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -590,7 +590,7 @@ export default function CreateInvoiceForm({
             ? `Invoice ${invoice.taxInvoiceNo || ""}`.trim()
             : client.name,
         }}
-        eyebrow={`( ${client.name} )`}
+        eyebrow={`${client.name}`}
         lead={isEditing ? "Edit" : "New"}
         title={isEditing ? "tax invoice." : "tax invoice."}
         description={
@@ -808,7 +808,7 @@ export default function CreateInvoiceForm({
         </dl>
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
         {error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : (

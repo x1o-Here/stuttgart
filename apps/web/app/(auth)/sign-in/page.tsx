@@ -15,7 +15,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { BlueprintLorry } from "@/components/shared/blueprint-lorry";
+import { DitherField } from "@/components/shared/dots";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -127,18 +129,19 @@ function SignInForm() {
   }
 
   return (
-    <div className="grid min-h-dvh bg-card lg:grid-cols-[minmax(0,30rem)_1fr]">
+    <div className="grid min-h-dvh bg-card font-sans lg:grid-cols-[minmax(0,30rem)_1fr]">
       <div className="flex flex-col">
-        <header className="flex h-14 items-center gap-2 border-b px-6">
-          <Regex className="size-6 text-destructive" strokeWidth={1.5} />
+        <header className="flex h-16 items-center gap-2 px-6 sm:px-10">
+          <Regex className="size-6 text-brand" strokeWidth={1.5} />
           <span className="font-bodoni text-2xl font-light text-foreground/80">
             Stuttgart
           </span>
+          <ThemeToggle className="-mr-2 ml-auto" />
         </header>
 
         <main className="flex flex-1 flex-col justify-center gap-8 px-6 py-10 sm:px-10">
           <div className="flex flex-col gap-3">
-            <span className="eyebrow">( Sign in · Ledger access )</span>
+            <span className="eyebrow">Sign in · Ledger access</span>
             <h1 className="heading text-3xl leading-tight">
               <span className="text-muted-foreground">Welcome back.</span> Sign
               in to continue.
@@ -236,26 +239,19 @@ function SignInForm() {
           </Button>
         </main>
 
-        <footer className="border-t px-6 py-4">
+        <footer className="px-6 py-6 sm:px-10">
           <p className="font-mono text-xs text-muted-foreground">
             Accounts are created by your administrator.
           </p>
         </footer>
       </div>
 
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-l bg-card lg:flex">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-10 top-0 h-px w-[160%] origin-top-left rotate-[24deg] bg-border"
-        />
-        <div className="relative flex h-14 items-center justify-end border-b px-8">
-          <span className="eyebrow">( Finance · Fleet · Operations )</span>
-        </div>
-        <div className="relative flex flex-1 items-center justify-center px-12">
-          <BlueprintLorry className="h-auto w-full max-w-2xl" />
-        </div>
-        <div className="relative border-t px-8 py-8">
-          <p className="heading max-w-lg text-4xl leading-tight">
+      <aside className="relative hidden overflow-hidden border-l bg-dot-grid lg:flex lg:flex-col lg:justify-end lg:p-10">
+        <DitherField className="absolute inset-0 size-full opacity-50 dark:opacity-25" />
+        <div className="relative flex w-full max-w-2xl flex-col gap-10 self-center rounded-xl border bg-card p-8 shadow-card lg:my-auto">
+          <span className="eyebrow">Finance · Fleet · Operations</span>
+          <BlueprintLorry className="h-auto w-full" />
+          <p className="heading text-3xl leading-tight">
             <span className="text-muted-foreground">Built like a ledger.</span>{" "}
             Runs your fleet.
           </p>

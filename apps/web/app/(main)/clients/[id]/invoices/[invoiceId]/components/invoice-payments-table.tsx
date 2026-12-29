@@ -237,10 +237,18 @@ export default function InvoicePaymentsTable({
             onChange={(event) => setSearch(event.target.value)}
           />
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateFrom} onChange={setDateFrom} />
+            <CalendarPopover
+              placeholder="From"
+              value={dateFrom}
+              onChange={setDateFrom}
+            />
           </div>
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateTo} onChange={setDateTo} />
+            <CalendarPopover
+              placeholder="To"
+              value={dateTo}
+              onChange={setDateTo}
+            />
           </div>
           <Select
             value={amountFilter}

@@ -64,7 +64,7 @@ export function DeleteRunningChartDialog({
       onConfirm={() => void handleDelete()}
       keepOpen
       pending={deleting}
-      eyebrow={`( Delete · Running chart ${serial} )`}
+      eyebrow={`Delete · Running chart ${serial}`}
       lead="Delete"
       title={`running chart ${serial}?`}
       description="Its advances, expenses and settlement are taken back out of the ledger, and the chart is removed from the vehicle's trips."

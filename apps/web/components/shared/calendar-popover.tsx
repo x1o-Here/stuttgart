@@ -16,6 +16,7 @@ type CalendarPopoverProps = {
   onChange: (date?: Date) => void;
   label?: string;
   disabled?: boolean;
+  placeholder?: string;
 };
 
 function formatDate(date: Date | undefined) {
@@ -36,6 +37,7 @@ export default function CalendarPopover({
   value,
   onChange,
   disabled = false,
+  placeholder = "Pick a date",
 }: CalendarPopoverProps) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState<Date | undefined>(value);
@@ -50,7 +52,7 @@ export default function CalendarPopover({
       <div className="relative flex gap-2">
         <Input
           value={inputValue}
-          placeholder="June 01, 2025"
+          placeholder={placeholder}
           className="bg-card pr-10 text-foreground"
           disabled={disabled}
           onChange={(e) => {

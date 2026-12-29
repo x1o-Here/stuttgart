@@ -44,7 +44,7 @@ export function getLookupColumns({
           </TruncatedText>
           {row.original.isSystem ||
           (isAccountType && isProtectedAccountType(row.original)) ? (
-            <Badge variant="brand" className="shrink-0">
+            <Badge variant="neutral" className="shrink-0">
               System
             </Badge>
           ) : null}

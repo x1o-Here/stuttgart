@@ -39,10 +39,10 @@ type StatusFilter = "active" | SparePartStatus | "all";
 
 const STATUS_META: Record<
   SparePartStatus,
-  { label: string; variant: "success" | "brand" | "neutral" }
+  { label: string; variant: "success" | "info" | "neutral" }
 > = {
   in_stock: { label: "In stock", variant: "success" },
-  assigned: { label: "Assigned", variant: "brand" },
+  assigned: { label: "Assigned", variant: "info" },
   scrapped: { label: "Scrapped", variant: "neutral" },
 };
 
@@ -131,7 +131,7 @@ export default function InventoryPage() {
             return <span className="text-muted-foreground">–</span>;
           }
           const chip =
-            "inline-flex max-w-full items-center gap-1.5 rounded-sm bg-brand-soft px-1.5 py-0.5 font-mono text-xs text-brand";
+            "inline-flex max-w-full items-center gap-1.5 rounded-sm bg-info-soft px-1.5 py-0.5 font-mono text-xs text-info";
           return technician ? (
             <span className={chip}>
               <span className="truncate">{vehicleName}</span>
@@ -189,9 +189,9 @@ export default function InventoryPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Operations · Inventory )"
+        eyebrow="Operations · Inventory"
         lead="Spare parts"
         title="inventory."
         description={
@@ -211,7 +211,7 @@ export default function InventoryPage() {
           />
         </div>
       ) : error ? (
-        <p className="m-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
+        <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       ) : (

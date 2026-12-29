@@ -15,7 +15,7 @@ export default function EditSupplierInvoicePage() {
 
   if (loading || invoiceLoading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice..."
           variant="skeleton"
@@ -27,8 +27,8 @@ export default function EditSupplierInvoicePage() {
 
   if (!supplier || !invoice) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This invoice</span> doesn’t
           exist.
@@ -38,7 +38,7 @@ export default function EditSupplierInvoicePage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-card font-sans">
+    <div className="contents">
       {/* key: reload the form if the stored invoice changes underneath */}
       <SupplierInvoiceForm
         key={invoice.id}

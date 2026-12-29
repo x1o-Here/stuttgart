@@ -58,7 +58,7 @@ export default function CashFlowCompositionChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="05 / Cash flow composition"
+      label="Cash flow composition"
       caption={`Credits vs debits · ${selectedMonthYear}`}
     >
       {loading ? (

@@ -23,9 +23,9 @@ export default function ClientsPage() {
   ).length;
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Sales · Clients )"
+        eyebrow="Sales · Clients"
         lead="Clients and"
         title="receivables."
         description={
@@ -36,7 +36,7 @@ export default function ClientsPage() {
         actions={
           <>
             <HeaderFigure
-              label="( Outstanding )"
+              label="Outstanding"
               unit="LKR"
               value={totalOutstanding.toLocaleString("en-US", {
                 minimumFractionDigits: 2,

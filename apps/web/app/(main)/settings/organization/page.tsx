@@ -24,7 +24,7 @@ export default function OrganizationSettingsPage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading organization..." variant="skeleton" />
       </div>
     );
@@ -32,8 +32,8 @@ export default function OrganizationSettingsPage() {
 
   if (!company) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">No active company</span> is
           selected.
@@ -50,10 +50,10 @@ export default function OrganizationSettingsPage() {
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/settings", label: "Settings" }}
-        eyebrow="( Settings · Organization )"
+        eyebrow="Settings · Organization"
         lead="Organization"
         title="settings."
         description={`${company.name} · switch companies from the sidebar to change another one`}
@@ -69,12 +69,12 @@ export default function OrganizationSettingsPage() {
 
       <section className="flex flex-col gap-3 px-5 py-5">
         <div className="flex flex-col gap-1">
-          <SectionLabel>01 / Company details</SectionLabel>
+          <SectionLabel>Company details</SectionLabel>
           <p className="text-sm text-muted-foreground">
             Printed on every invoice as the supplier.
           </p>
         </div>
-        <dl className="grid max-w-3xl gap-px overflow-hidden rounded-md border bg-border text-sm sm:grid-cols-2">
+        <dl className="cell-grid max-w-3xl overflow-hidden rounded-md border text-sm sm:grid-cols-2">
           {details.map((detail) => (
             <div
               key={detail.label}
@@ -95,7 +95,7 @@ export default function OrganizationSettingsPage() {
       </section>
 
       <section className="flex flex-col gap-3 px-5 py-5">
-        <SectionLabel>02 / Tax</SectionLabel>
+        <SectionLabel>Tax</SectionLabel>
         <VatSetting company={company} canManage={canManage} />
       </section>
 

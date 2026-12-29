@@ -109,7 +109,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( VAT · ${row.quarter.label} )`}
+          eyebrow={`VAT · ${row.quarter.label}`}
           lead="Record a"
           title="VAT payment."
           description={`Due for the quarter: LKR ${money(row.due)} · still payable: LKR ${money(row.balance)}.`}

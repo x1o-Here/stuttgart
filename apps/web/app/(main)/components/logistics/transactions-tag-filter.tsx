@@ -63,7 +63,7 @@ export function TransactionsTagFilter<TData>({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuLabel className="eyebrow font-normal">
-          ( Show )
+          Show
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {TAG_OPTIONS.map((status) => {

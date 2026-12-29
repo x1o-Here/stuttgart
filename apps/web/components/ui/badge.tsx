@@ -14,12 +14,13 @@ const badgeVariants = cva(
         secondary:
           "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         destructive:
-          "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "border-transparent bg-danger-solid text-white [a&]:hover:bg-danger-solid/90 focus-visible:ring-destructive/30",
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         neutral:
           "border-transparent bg-surface-muted text-muted-foreground ring-1 ring-inset ring-border",
-        brand: "border-transparent bg-brand-soft text-brand",
+        brand: "border-transparent bg-brand-soft text-brand-ink",
+        info: "border-transparent bg-info-soft text-info",
         success: "border-transparent bg-success-soft text-success",
         warning: "border-transparent bg-warning-soft text-warning",
         danger: "border-transparent bg-danger-soft text-destructive",

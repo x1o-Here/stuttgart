@@ -73,8 +73,8 @@ const VALID_STATUSES: InvoiceStatus[] = [
 // Invoice states use the app's status tokens (see DESIGN.md).
 const STATUS_COLORS: Record<string, string> = {
   draft: "var(--chart-4)",
-  issued: "var(--brand)",
-  partial: "var(--chart-2)",
+  issued: "var(--info)",
+  partial: "var(--chart-3)",
   overdue: "var(--destructive)",
   paid: "var(--success)",
   cancelled: "var(--muted-foreground)",
@@ -380,7 +380,7 @@ export default function ClientAnalyticsPage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading client analytics..."
           variant="skeleton"
@@ -392,8 +392,8 @@ export default function ClientAnalyticsPage() {
 
   if (notFound) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This client</span> could not
           be found.
@@ -422,13 +422,13 @@ export default function ClientAnalyticsPage() {
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: clientId ? `/clients/${clientId}` : "/clients",
           label: clientName || "Client",
         }}
-        eyebrow={`( ${clientName || "Client"} )`}
+        eyebrow={`${clientName || "Client"}`}
         lead="Client"
         title="analytics."
         description={`${invoices.length} invoices · ${payments.length} payments`}
@@ -446,19 +446,19 @@ export default function ClientAnalyticsPage() {
         }
       />
 
-      <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric, index) => (
+      <div className="cell-grid sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map((metric) => (
           <MetricCard
             key={metric.label}
-            label={`${String(index + 1).padStart(2, "0")} / ${metric.label}`}
+            label={metric.label}
             value={metric.value}
             unit={metric.unit}
           />
         ))}
       </div>
 
-      <div className="grid gap-px bg-border lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4 bg-card px-5 py-4">
+      <div data-plain className="grid gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card px-5 py-4">
           <SectionCaption label="Billed vs collected" />
           {monthly.length ? (
             <ChartContainer config={trendConfig} className="h-64 w-full">
@@ -489,7 +489,7 @@ export default function ClientAnalyticsPage() {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 bg-card px-5 py-4">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card px-5 py-4">
           <SectionCaption label="Status mix" />
           {statusBreakdown.length ? (
             <div className="grid gap-4 md:grid-cols-2">
@@ -678,7 +678,7 @@ const TD_NUM = "text-right font-mono tabular-nums last:pr-4";
 function SectionCaption({ label, count }: { label: string; count?: number }) {
   return (
     <div className="flex items-baseline gap-3">
-      <span className="eyebrow normal-case tracking-normal">{label}</span>
+      <h2 className="text-sm font-medium">{label}</h2>
       {count !== undefined && (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
           {count}

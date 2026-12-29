@@ -67,7 +67,7 @@ export default function DepartmentActivityTable() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="08 / Department activity"
+      label="Department activity"
       caption={selectedMonthYear}
       bodyClassName="p-0"
     >

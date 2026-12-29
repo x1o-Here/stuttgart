@@ -98,7 +98,7 @@ export default function EditClientDialog({
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( Client record · Edit )"
+            eyebrow="Client record · Edit"
             lead="Edit"
             title="client details."
             description="Renaming the client also renames its linked account."

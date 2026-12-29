@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { DataSourceBanner } from "@/components/layout/data-source-banner";
 import { RoleGate } from "@/components/layout/role-gate";
 import AppSidebar from "@/components/layout/sidebar";
+import { TopBar } from "@/components/layout/top-bar";
 import { LeaveGuardHost } from "@/components/shared/leave-guard-host";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { RequireAuth, useAuth } from "@/contexts/auth-context";
@@ -17,6 +19,30 @@ function LedgerProviders({ children }: { children: React.ReactNode }) {
   return <AccountsProvider>{children}</AccountsProvider>;
 }
 
+/** Mounts only once signed in, so reading the cookie can't break hydration. */
+function AppShell({ children }: { children: React.ReactNode }) {
+  const [defaultOpen] = useState(
+    () => !document.cookie.includes("sidebar_state=false"),
+  );
+
+  return (
+    <SidebarProvider
+      defaultOpen={defaultOpen}
+      className="h-svh bg-canvas font-sans"
+    >
+      <AppSidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar />
+        <main className="min-h-0 flex-1 overflow-auto bg-dot-grid">
+          <RoleGate>{children}</RoleGate>
+        </main>
+      </div>
+      <DataSourceBanner />
+      <LeaveGuardHost />
+    </SidebarProvider>
+  );
+}
+
 export default function MainLayout({
   children,
 }: {
@@ -24,18 +50,11 @@ export default function MainLayout({
 }) {
   return (
     <RequireAuth>
-      <SidebarProvider className="h-screen w-screen bg-canvas">
-        <LedgerProviders>
-          <LookupSubscription>
-            <AppSidebar />
-            <main className="min-w-0 flex-1 overflow-auto border-l">
-              <RoleGate>{children}</RoleGate>
-            </main>
-            <DataSourceBanner />
-            <LeaveGuardHost />
-          </LookupSubscription>
-        </LedgerProviders>
-      </SidebarProvider>
+      <LedgerProviders>
+        <LookupSubscription>
+          <AppShell>{children}</AppShell>
+        </LookupSubscription>
+      </LedgerProviders>
     </RequireAuth>
   );
 }

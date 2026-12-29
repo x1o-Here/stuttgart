@@ -81,7 +81,7 @@ export default function TwelveMonthTrendChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="07 / 12-month cash flow"
+      label="12-month cash flow"
       caption={"Credits, debits and net by month"}
     >
       {loading ? (

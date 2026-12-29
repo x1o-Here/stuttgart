@@ -148,8 +148,8 @@ export default function CompanyFormDialog({
           <RuledDialogHeader
             eyebrow={
               isCreate
-                ? "( Administration · New company )"
-                : `( Administration · ${company?.name ?? "Company"} )`
+                ? "Administration · New company"
+                : `Administration · ${company?.name ?? "Company"}`
             }
             lead={isCreate ? "Add a" : "Edit"}
             title={isCreate ? "company." : "company details."}

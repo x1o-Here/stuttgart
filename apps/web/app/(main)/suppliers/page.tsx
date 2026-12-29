@@ -154,9 +154,9 @@ export default function SuppliersPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Purchasing · Suppliers )"
+        eyebrow="Purchasing · Suppliers"
         lead="Suppliers and"
         title="payables."
         description={
@@ -167,7 +167,7 @@ export default function SuppliersPage() {
         actions={
           <>
             <HeaderFigure
-              label="( Outstanding )"
+              label="Outstanding"
               unit="LKR"
               value={money(totalOutstanding)}
             />

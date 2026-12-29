@@ -64,7 +64,7 @@ export default function CompleteInvoiceDialog({
         if (!completing) setOpen(next);
       }}
       trigger={<Button disabled={!canComplete}>Complete invoice</Button>}
-      eyebrow={`( Complete · Invoice ${invoice.taxInvoiceNo || "–"} )`}
+      eyebrow={`Complete · Invoice ${invoice.taxInvoiceNo || "–"}`}
       lead="Complete"
       title="this invoice?"
       description={

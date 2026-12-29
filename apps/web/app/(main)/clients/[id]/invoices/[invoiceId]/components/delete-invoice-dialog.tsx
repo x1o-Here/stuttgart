@@ -68,7 +68,7 @@ export default function DeleteInvoiceDialog({
           Delete
         </Button>
       }
-      eyebrow={`( Delete · ${taxInvoiceNo || invoiceId} )`}
+      eyebrow={`Delete · ${taxInvoiceNo || invoiceId}`}
       lead="Delete"
       title="this invoice?"
       description="It is cancelled and removed from the client’s invoice list. This can’t be undone from the list."

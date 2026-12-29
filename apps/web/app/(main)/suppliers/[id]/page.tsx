@@ -186,7 +186,7 @@ export default function SupplierDetailPage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading supplier..."
           variant="skeleton"
@@ -198,8 +198,8 @@ export default function SupplierDetailPage() {
 
   if (!supplier) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This supplier</span> doesn’t
           exist.
@@ -217,7 +217,7 @@ export default function SupplierDetailPage() {
   const active = supplier.status === "active";
   const facts = [
     {
-      label: "01 / Status",
+      label: "Status",
       value: (
         <Badge variant={active ? "success" : "neutral"}>
           {active ? "Active" : "Inactive"}
@@ -225,11 +225,11 @@ export default function SupplierDetailPage() {
       ),
     },
     {
-      label: "02 / TIN",
+      label: "TIN",
       value: <span className="font-mono">{supplier.tin || "–"}</span>,
     },
     {
-      label: "03 / Supplier type",
+      label: "Supplier type",
       value: supplier.supplierType ? (
         <Badge variant="neutral">{supplier.supplierType}</Badge>
       ) : (
@@ -237,11 +237,11 @@ export default function SupplierDetailPage() {
       ),
     },
     {
-      label: "04 / Contact",
+      label: "Contact",
       value: <span className="font-mono">{supplier.contactNo || "–"}</span>,
     },
     {
-      label: "05 / Address",
+      label: "Address",
       value: (
         <span className="whitespace-pre-wrap">{supplier.address || "–"}</span>
       ),
@@ -249,16 +249,16 @@ export default function SupplierDetailPage() {
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/suppliers", label: "Suppliers" }}
-        eyebrow={`( Suppliers · ${supplier.supplierType || "Supplier record"} )`}
+        eyebrow={`Suppliers · ${supplier.supplierType || "Supplier record"}`}
         title={supplier.name}
         description={supplier.tin ? `TIN ${supplier.tin}` : undefined}
         actions={
           <>
             <HeaderFigure
-              label="( Outstanding )"
+              label="Outstanding"
               unit="LKR"
               value={money(outstanding)}
             />
@@ -272,7 +272,7 @@ export default function SupplierDetailPage() {
         }
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-5">
+      <dl className="cell-grid sm:grid-cols-2 xl:grid-cols-5">
         {facts.map((fact) => (
           <div
             key={fact.label}
@@ -286,7 +286,7 @@ export default function SupplierDetailPage() {
         ))}
       </dl>
 
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <div data-plain className="flex flex-wrap items-center gap-2">
         <EditSupplierDialog supplier={supplier} />
         <ChangeSupplierStatusDialog supplier={supplier} />
       </div>

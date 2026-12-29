@@ -52,7 +52,7 @@ export function SortPopover({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-0">
         <div className="border-b px-3 py-2">
-          <span className="eyebrow">( Sort by )</span>
+          <span className="eyebrow">Sort by</span>
         </div>
         <Command>
           <CommandList>

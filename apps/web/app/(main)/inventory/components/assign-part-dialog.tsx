@@ -91,7 +91,7 @@ export function AssignPartDialog({ part }: { part: SparePart }) {
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( Inventory · ${part.partId} )`}
+          eyebrow={`Inventory · ${part.partId}`}
           lead="Assign to a"
           title="vehicle."
           description={part.description}

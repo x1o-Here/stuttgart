@@ -31,15 +31,15 @@ export default function CashMemoPage() {
 
   if (isLoading || !activeCompany) {
     return (
-      <div className="h-full bg-card p-4 md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading cash memo..." variant="skeleton" />
       </div>
     );
   }
   if (!memo) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This cash memo</span> could
           not be found.
@@ -57,10 +57,10 @@ export default function CashMemoPage() {
   ] as const;
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/finances/cash-memos", label: "Cash memos" }}
-        eyebrow={`( Fleet · ${memo.vehicleName} )`}
+        eyebrow={`Fleet · ${memo.vehicleName}`}
         lead="Cash memo"
         title={<span className="font-mono">{billNo}</span>}
         description={
@@ -111,7 +111,7 @@ export default function CashMemoPage() {
         onDeleted={() => router.push("/finances/cash-memos")}
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-4">
         {facts.map(([label, value, mono]) => (
           <div
             key={label}
@@ -127,7 +127,7 @@ export default function CashMemoPage() {
 
       <section className="flex flex-col">
         <div className="px-4 py-3 md:px-6">
-          <SectionLabel>02 / Trips</SectionLabel>
+          <SectionLabel>Trips</SectionLabel>
         </div>
         <div className="overflow-auto border-t">
           <table className="w-full min-w-max text-sm">

@@ -75,7 +75,7 @@ export function RemovePartDialog({
           Remove
         </Button>
       }
-      eyebrow={`( ${vehicleName} · ${part.partId} )`}
+      eyebrow={`${vehicleName} · ${part.partId}`}
       lead="Remove"
       title="this part?"
       description={part.description}

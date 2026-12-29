@@ -22,7 +22,7 @@ export type UserData = {
 };
 
 function roleVariant(role: string) {
-  if (role === "admin") return "brand" as const;
+  if (role === "admin") return "info" as const;
   if (role === "manager") return "warning" as const;
   return "neutral" as const;
 }

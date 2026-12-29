@@ -86,7 +86,7 @@ export function CompanyActions({ company, onChanged }: CompanyActionsProps) {
         onOpenChange={(next) => {
           if (!isSubmitting) setStatusOpen(next);
         }}
-        eyebrow={`( Company status · ${company.entityStatus ? "Active" : "Inactive"} )`}
+        eyebrow={`Company status · ${company.entityStatus ? "Active" : "Inactive"}`}
         lead={company.entityStatus ? "Deactivate" : "Activate"}
         title={`${company.name}?`}
         description={

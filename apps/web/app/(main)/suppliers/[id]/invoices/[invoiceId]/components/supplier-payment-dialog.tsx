@@ -223,7 +223,7 @@ export function SupplierPaymentDialog({
         className={ruledDialogContentClass}
       >
         <RuledDialogHeader
-          eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo} )`}
+          eyebrow={`Payment · Invoice ${invoice.taxInvoiceNo}`}
           lead={isEditing ? "Edit" : justAdded ? "Pay" : "Record a"}
           title={justAdded ? "this invoice?" : "payment."}
           description={

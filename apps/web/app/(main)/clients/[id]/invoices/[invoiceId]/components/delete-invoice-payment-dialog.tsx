@@ -76,7 +76,7 @@ export default function DeleteInvoicePaymentDialog({
           <Trash2 />
         </Button>
       }
-      eyebrow={`( Delete payment · LKR ${amountLabel} )`}
+      eyebrow={`Delete payment · LKR ${amountLabel}`}
       lead="Delete"
       title="this payment?"
       description="The linked account transactions are reversed and the invoice’s outstanding balance is updated."

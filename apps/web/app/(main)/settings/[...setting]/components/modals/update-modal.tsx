@@ -111,7 +111,7 @@ export default function UpdateModal({
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( Settings · ${initialData.name} )`}
+          eyebrow={`Settings · ${initialData.name}`}
           lead="Edit"
           title={`${lower}.`}
           description="Existing transactions keep the name they were recorded with."

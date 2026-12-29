@@ -12,7 +12,7 @@ export const ruledDialogContentClass =
   "max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-2xl";
 
 type RuledDialogHeaderProps = {
-  /** Mono label above the title, e.g. "( New entry · Ledger )". */
+  /** Mono label above the title, e.g. "New entry · Ledger". */
   eyebrow: React.ReactNode;
   /** Muted lead phrase of the two-tone title. */
   lead?: React.ReactNode;
@@ -37,9 +37,25 @@ export function RuledDialogHeader({
   );
 }
 
+const STEP = /^(\d{2}) \/ (.+)$/;
+
+/**
+ * Section caption. Text written as "01 / Details" is a step of a form: the
+ * number becomes a small marker, followed by the name and a dotted rail.
+ */
 export function SectionLabel({ children }: { children: React.ReactNode }) {
+  const step = typeof children === "string" ? children.match(STEP) : null;
+  if (!step) {
+    return <span className="text-sm font-medium">{children}</span>;
+  }
   return (
-    <span className="eyebrow normal-case tracking-normal">{children}</span>
+    <span className="flex w-full items-center gap-2.5">
+      <span className="flex h-5 min-w-6 items-center justify-center rounded-sm border border-input px-1 font-mono text-[10px] tabular-nums text-muted-foreground">
+        {step[1]}
+      </span>
+      <span className="shrink-0 text-sm font-medium">{step[2]}</span>
+      <span aria-hidden="true" className="rule-dots min-w-4 flex-1" />
+    </span>
   );
 }
 
