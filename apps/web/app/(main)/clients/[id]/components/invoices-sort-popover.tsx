@@ -6,6 +6,7 @@ import {
 } from "@/components/shared/transactions-sort-popover";
 
 interface InvoicesSortPopoverProps {
+  sorting: { id: string; desc: boolean }[];
   onSortChange: (column: string, direction: "asc" | "desc") => void;
 }
 
@@ -27,10 +28,6 @@ const INVOICE_SORT_OPTIONS: readonly SortOption[] = [
   },
 ];
 
-export function InvoicesSortPopover({
-  onSortChange,
-}: InvoicesSortPopoverProps) {
-  return (
-    <SortPopover onSortChange={onSortChange} options={INVOICE_SORT_OPTIONS} />
-  );
+export function InvoicesSortPopover(props: InvoicesSortPopoverProps) {
+  return <SortPopover {...props} options={INVOICE_SORT_OPTIONS} />;
 }

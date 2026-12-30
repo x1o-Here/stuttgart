@@ -18,6 +18,7 @@ import { useState } from "react";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
+import { useSavedState } from "@/hooks/use-saved-state";
 import { dateSearchText } from "@/lib/helpers/format-date";
 import type { ClientInvoice } from "./invoices-columns";
 import { InvoicesSortPopover } from "./invoices-sort-popover";
@@ -58,6 +59,8 @@ const fuzzyFilter = (
   });
 };
 
+const NO_FILTERS: ColumnFiltersState = [];
+
 /** Open invoices, then the newest. */
 const OPEN_FIRST: SortingState = [
   { id: "isActive", desc: true },
@@ -68,8 +71,14 @@ export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
   const router = useRouter();
   const { id: clientId } = useParams<{ id: string }>();
   const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState<SortingState>(OPEN_FIRST);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [sorting, setSorting] = useSavedState<SortingState>(
+    "client-invoices.sort",
+    OPEN_FIRST,
+  );
+  const [columnFilters, setColumnFilters] = useSavedState<ColumnFiltersState>(
+    "client-invoices.filters",
+    NO_FILTERS,
+  );
 
   const table = useReactTable({
     defaultColumn: {
@@ -121,6 +130,7 @@ export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <InvoicesSortPopover
+            sorting={sorting}
             onSortChange={(column, direction) => {
               setSorting(
                 column === "isActive"
@@ -141,7 +151,11 @@ export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
 
       <RuledTable
         table={table}
-        emptyMessage="No invoices yet. Create the first one from the header."
+        emptyMessage={
+          data.length
+            ? "No invoices match this search or status."
+            : "No invoices yet. Create the first one from the header."
+        }
         onRowClick={(invoice) =>
           router.push(`/clients/${clientId}/invoices/${invoice.id}`)
         }

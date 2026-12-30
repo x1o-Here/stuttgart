@@ -17,8 +17,9 @@ export type SortOption = {
 };
 
 interface SortPopoverProps {
+  /** The table's current sort; the first entry decides what is shown. */
+  sorting: { id: string; desc: boolean }[];
   onSortChange: (column: string, direction: "asc" | "desc") => void;
-  /** The first one must match the table's initial sort. */
   options?: readonly SortOption[];
 }
 
@@ -31,11 +32,18 @@ const TRANSACTION_OPTIONS: readonly SortOption[] = [
 
 /** Toolbar sort control: outline button + popover list with a check mark. */
 export function SortPopover({
+  sorting,
   onSortChange,
   options = TRANSACTION_OPTIONS,
 }: SortPopoverProps) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(options[0].label);
+  const selected = (
+    options.find(
+      (option) =>
+        option.column === sorting[0]?.id &&
+        (option.direction === "desc") === sorting[0].desc,
+    ) ?? options[0]
+  ).label;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -55,7 +63,6 @@ export function SortPopover({
               <CommandItem
                 key={opt.label}
                 onSelect={() => {
-                  setSelected(opt.label);
                   onSortChange(opt.column, opt.direction);
                   setOpen(false);
                 }}
@@ -71,8 +78,8 @@ export function SortPopover({
   );
 }
 
-export function TransactionsSortPopover({
-  onSortChange,
-}: Pick<SortPopoverProps, "onSortChange">) {
-  return <SortPopover onSortChange={onSortChange} />;
+export function TransactionsSortPopover(
+  props: Pick<SortPopoverProps, "sorting" | "onSortChange">,
+) {
+  return <SortPopover {...props} />;
 }

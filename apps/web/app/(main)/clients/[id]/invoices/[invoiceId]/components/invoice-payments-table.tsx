@@ -17,6 +17,7 @@ import { useMemo, useState } from "react";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { Input } from "@/components/ui/input";
+import { useSavedDate } from "@/hooks/use-saved-state";
 import { formatDate } from "@/lib/helpers/format-date";
 import type {
   ClientInvoiceDocument,
@@ -69,8 +70,11 @@ export default function InvoicePaymentsTable({
     { id: "date", desc: true },
   ]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [dateFrom, setDateFrom] = useState<Date | undefined>();
-  const [dateTo, setDateTo] = useState<Date | undefined>();
+  // Kept for this invoice only: dates that fit one hide another's payments.
+  const [dateFrom, setDateFrom] = useSavedDate(
+    `invoice-payments.${invoice.id}.from`,
+  );
+  const [dateTo, setDateTo] = useSavedDate(`invoice-payments.${invoice.id}.to`);
   const paidTotal = useMemo(
     () =>
       roundMoney(payments.reduce((sum, payment) => sum + payment.amount, 0)),
@@ -241,7 +245,14 @@ export default function InvoicePaymentsTable({
         </div>
       </div>
 
-      <RuledTable table={table} emptyMessage="No payments recorded yet." />
+      <RuledTable
+        table={table}
+        emptyMessage={
+          payments.length
+            ? "No payments match this search or dates."
+            : "No payments recorded yet."
+        }
+      />
     </div>
   );
 }

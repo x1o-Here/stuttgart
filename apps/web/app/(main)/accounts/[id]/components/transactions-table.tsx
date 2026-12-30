@@ -9,6 +9,7 @@ import {
   getCoreRowModel,
   getFilteredRowModel,
   getSortedRowModel,
+  type SortingState,
   useReactTable,
 } from "@tanstack/react-table";
 import { CircleX } from "lucide-react";
@@ -19,6 +20,7 @@ import { TransactionsSortPopover } from "@/components/shared/transactions-sort-p
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSavedState } from "@/hooks/use-saved-state";
 import { dateSearchText } from "@/lib/helpers/format-date";
 import type { TransactionSource } from "@/lib/helpers/transaction-source";
 import {
@@ -30,6 +32,11 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
 }
+
+const NEWEST_FIRST: SortingState = [
+  { id: "date", desc: true },
+  { id: "createdAt", desc: true },
+];
 
 const fuzzyFilter = (
   row: { original: unknown },
@@ -82,12 +89,14 @@ export function TransactionsDataTable<TData, TValue>({
   data,
 }: DataTableProps<TData, TValue>) {
   const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState([
-    { id: "date", desc: true },
-    { id: "createdAt", desc: true },
-  ]);
-  const [columnFilters, setColumnFilters] =
-    useState<ColumnFiltersState>(HIDE_HISTORY_FILTER);
+  const [sorting, setSorting] = useSavedState<SortingState>(
+    "account-ledger.sort",
+    NEWEST_FIRST,
+  );
+  const [columnFilters, setColumnFilters] = useSavedState<ColumnFiltersState>(
+    "account-ledger.filters",
+    HIDE_HISTORY_FILTER,
+  );
 
   const table = useReactTable({
     defaultColumn: {
@@ -127,6 +136,7 @@ export function TransactionsDataTable<TData, TValue>({
         />
         <div className="flex w-full flex-wrap items-center gap-2">
           <TransactionsSortPopover
+            sorting={sorting}
             onSortChange={(column, direction) => {
               setSorting([
                 { id: column, desc: direction === "desc" },

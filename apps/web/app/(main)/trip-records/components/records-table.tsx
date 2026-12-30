@@ -1,7 +1,10 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import { TRIP_RECORD_KIND_LABEL } from "@stuttgart/shared/running-charts/status";
+import {
+  TRIP_RECORD_KIND_LABEL,
+  type TripRecordKind,
+} from "@stuttgart/shared/running-charts/status";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -30,10 +33,13 @@ const NUMBER = `text-right font-mono tabular-nums ${FIN_TD}`;
 export function TripRecordsTable({
   records,
   showVehicle = true,
+  kind,
 }: {
   records: TripRecordRow[];
   /** Off on a vehicle's own page. */
   showVehicle?: boolean;
+  /** Set when every record is of this kind; leaves out the columns it doesn't need. */
+  kind?: TripRecordKind;
 }) {
   const router = useRouter();
   return (
@@ -41,7 +47,7 @@ export function TripRecordsTable({
       <TableHeader className="bg-surface-muted">
         <TableRow className="hover:bg-transparent">
           <TableHead className={FIN_TH}>Serial</TableHead>
-          <TableHead className={FIN_TH}>Type</TableHead>
+          {kind ? null : <TableHead className={FIN_TH}>Type</TableHead>}
           <TableHead className={FIN_TH}>Date</TableHead>
           {showVehicle ? (
             <TableHead className={FIN_TH}>Vehicle</TableHead>
@@ -51,7 +57,9 @@ export function TripRecordsTable({
           <TableHead className={`${FIN_TH} text-right`}>
             Distance (km)
           </TableHead>
-          <TableHead className={`${FIN_TH} text-right`}>Total cost</TableHead>
+          {kind === "series" ? null : (
+            <TableHead className={`${FIN_TH} text-right`}>Total cost</TableHead>
+          )}
           <TableHead className={FIN_TH}>Status</TableHead>
           <TableHead className={FIN_TH}>
             <span className="sr-only">Actions</span>
@@ -84,9 +92,11 @@ export function TripRecordsTable({
                   )}
                 </Link>
               </TableCell>
-              <TableCell className={FIN_TD}>
-                {TRIP_RECORD_KIND_LABEL[record.kind]}
-              </TableCell>
+              {kind ? null : (
+                <TableCell className={FIN_TD}>
+                  {TRIP_RECORD_KIND_LABEL[record.kind]}
+                </TableCell>
+              )}
               <TableCell
                 className={`font-mono text-xs tabular-nums text-muted-foreground ${FIN_TD}`}
               >
@@ -104,11 +114,13 @@ export function TripRecordsTable({
               <TableCell className={NUMBER}>
                 {record.totalDistance?.toLocaleString() ?? "–"}
               </TableCell>
-              <TableCell className={NUMBER}>
-                {record.totalExpenses === null
-                  ? "–"
-                  : formatMoney(record.totalExpenses)}
-              </TableCell>
+              {kind === "series" ? null : (
+                <TableCell className={NUMBER}>
+                  {record.totalExpenses === null
+                    ? "–"
+                    : formatMoney(record.totalExpenses)}
+                </TableCell>
+              )}
               <TableCell className={FIN_TD}>
                 {status === "unfinished" ? (
                   <span className="flex flex-col items-start gap-1">

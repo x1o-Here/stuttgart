@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
+import { useSavedState } from "@/hooks/use-saved-state";
 import { useSpareParts } from "@/hooks/use-spare-parts";
 import { canEditInventory, isTechnician } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/helpers/format-date";
@@ -38,6 +39,13 @@ import { PartDialog } from "./components/part-dialog";
 
 type PartRow = SparePart & { vehicleName: string | null };
 type StatusFilter = "active" | SparePartStatus | "all";
+const STATUS_FILTERS: readonly StatusFilter[] = [
+  "active",
+  "in_stock",
+  "assigned",
+  "scrapped",
+  "all",
+];
 
 const STATUS_META: Record<
   SparePartStatus,
@@ -64,7 +72,11 @@ export default function InventoryPage() {
   const { parts, loading, error } = useSpareParts();
   const vehicles = useLookupStore((s) => s.vehicles);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
+  const [statusFilter, setStatusFilter] = useSavedState<StatusFilter>(
+    "inventory.status",
+    "active",
+    STATUS_FILTERS,
+  );
   const canEdit = canEditInventory(role);
   const technician = isTechnician(role);
 
@@ -255,7 +267,7 @@ export default function InventoryPage() {
             emptyMessage={
               parts.length === 0
                 ? "No spare parts yet. Create the first one from the header."
-                : "No parts match this search."
+                : "No parts match this search or status."
             }
           />
         </div>

@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSavedState } from "@/hooks/use-saved-state";
 import { useSupplier, useSupplierInvoices } from "@/hooks/use-suppliers";
 import { formatDate } from "@/lib/helpers/format-date";
 import {
@@ -60,6 +61,8 @@ const invoiceSearch = (
   );
 };
 
+const STATUS_FILTERS = ["all", "issued", "partial", "paid"] as const;
+
 export default function SupplierDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
@@ -71,7 +74,11 @@ export default function SupplierDetailPage() {
     error: invoicesError,
   } = useSupplierInvoices(supplierId);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | SupplierInvoiceStatus>("all");
+  const [status, setStatus] = useSavedState<"all" | SupplierInvoiceStatus>(
+    "supplier-invoices.status",
+    "all",
+    STATUS_FILTERS,
+  );
 
   const filtered = useMemo(
     () =>
