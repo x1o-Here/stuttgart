@@ -25,6 +25,8 @@ type ConfirmationDialogProps = {
   description?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** A second way to go on, between Cancel and confirm. */
+  alternative?: { label: string; onSelect: () => void };
   /** Styles the confirm action as destructive (delete, discard). */
   destructive?: boolean;
   pending?: boolean;
@@ -53,6 +55,7 @@ export default function ConfirmationDialog({
   description = "You have unsaved changes. Closing now will discard them.",
   confirmLabel = "Discard",
   cancelLabel = "Keep editing",
+  alternative,
   destructive = true,
   pending = false,
   trigger,
@@ -88,6 +91,19 @@ export default function ConfirmationDialog({
           >
             {cancelLabel}
           </AlertDialogCancel>
+          {alternative ? (
+            <AlertDialogAction
+              className={buttonVariants({
+                variant: "outline",
+                // Over the main button's own text colour.
+                className: "text-foreground",
+              })}
+              disabled={pending}
+              onClick={alternative.onSelect}
+            >
+              {alternative.label}
+            </AlertDialogAction>
+          ) : null}
           <AlertDialogAction
             className={buttonVariants({
               variant: destructive ? "destructive" : "default",

@@ -3,6 +3,7 @@
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import CalendarPopover, {
   hasUnreadableDate,
 } from "@/components/shared/calendar-popover";
@@ -46,6 +47,7 @@ import {
   toDateInput,
   todayValue,
 } from "../../running-charts/components/chart-format";
+import { NoTripsLeft } from "./no-trips-left";
 import { TripChecklist } from "./trip-checklist";
 
 type Props = {
@@ -83,6 +85,13 @@ export default function CashMemoForm({ memo }: Props) {
   const [tripIds, setTripIds] = useState(
     () => new Set(memo?.trips.map((t) => t.id)),
   );
+  /** Picked while trips are ticked: waits for a yes, as it clears them. */
+  const [nextVehicle, setNextVehicle] = useState({
+    id: "",
+    name: "",
+    trips: 0,
+  });
+  const [askVehicle, setAskVehicle] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -136,6 +145,13 @@ export default function CashMemoForm({ memo }: Props) {
   );
 
   const vehicle = vehicles.find((v) => v.id === vehicleId);
+
+  /** The ticked trips are the old vehicle's, so they go. */
+  function changeVehicle(id: string) {
+    setVehicleId(id);
+    setTripIds(new Set());
+  }
+
   function tick(ids: string[], on: boolean) {
     setTripIds((current) => {
       const next = new Set(current);
@@ -273,9 +289,9 @@ export default function CashMemoForm({ memo }: Props) {
                   .vehicles.find((v) => v.name === name);
                 const nextId = picked?.id ?? "";
                 if (nextId === vehicleId) return;
-                setVehicleId(nextId);
-                // Trips belong to the vehicle's running records: start over.
-                setTripIds(new Set());
+                if (tripIds.size === 0) return changeVehicle(nextId);
+                setNextVehicle({ id: nextId, name, trips: tripIds.size });
+                setAskVehicle(true);
               }}
             />
           </CheckedField>
@@ -298,6 +314,18 @@ export default function CashMemoForm({ memo }: Props) {
           </Select>
         </div>
       </section>
+
+      <ConfirmationDialog
+        open={askVehicle}
+        onOpenChange={setAskVehicle}
+        onConfirm={() => changeVehicle(nextVehicle.id)}
+        eyebrow="Cash memo · Vehicle"
+        lead="Change to"
+        title={`${nextVehicle.name}?`}
+        description={`Changing the vehicle removes ${nextVehicle.trips === 1 ? "the trip" : `the ${nextVehicle.trips} trips`} you ticked.`}
+        confirmLabel="Change vehicle"
+        cancelLabel={`Keep ${vehicle?.name ?? "it"}`}
+      />
 
       {/* 02 / Trips */}
       <section className="flex flex-col">
@@ -323,9 +351,7 @@ export default function CashMemoForm({ memo }: Props) {
           </p>
         ) : records ? (
           records.length === 0 ? (
-            <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-              This vehicle has no trips left to bill.
-            </p>
+            <NoTripsLeft vehicleId={vehicleId} />
           ) : (
             <TripChecklist records={records} ticked={tripIds} onTick={tick} />
           )

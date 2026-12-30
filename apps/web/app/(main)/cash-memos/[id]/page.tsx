@@ -21,9 +21,8 @@ import {
   TH,
 } from "../../running-charts/components/chart-format";
 import { DeleteCashMemoDialog } from "../components/cash-memo-actions";
+import { MemoOnInvoice } from "../components/memo-on-invoice";
 import { CashMemoStatusBadge } from "../components/memo-status-badge";
-
-const LOCKED = "On an invoice; delete the invoice to change this memo";
 
 export default function CashMemoPage() {
   const params = useParams<{ id: string }>();
@@ -93,7 +92,7 @@ export default function CashMemoPage() {
         actions={
           <>
             {memo.invoice ? (
-              <Button variant="outline" disabled title={LOCKED}>
+              <Button variant="outline" disabled>
                 <Pencil />
                 Edit
               </Button>
@@ -108,7 +107,6 @@ export default function CashMemoPage() {
             <Button
               variant="outline"
               disabled={!!memo.invoice}
-              title={memo.invoice ? LOCKED : undefined}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 />
@@ -123,6 +121,8 @@ export default function CashMemoPage() {
         onOpenChange={setConfirmDelete}
         onDeleted={() => router.push("/finances/cash-memos")}
       />
+
+      {memo.invoice ? <MemoOnInvoice invoice={memo.invoice} /> : null}
 
       <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-4">
         {facts.map(([label, value, mono]) => (

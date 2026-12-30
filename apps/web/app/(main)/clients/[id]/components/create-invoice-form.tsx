@@ -24,8 +24,13 @@ import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
 import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
-import { fetchCashMemo, useCashMemos } from "@/lib/data/cash-memos";
+import {
+  type CashMemoDto,
+  fetchCashMemo,
+  useCashMemos,
+} from "@/lib/data/cash-memos";
 import { nextInvoiceSequence, saveInvoice } from "@/lib/data/ledger";
+import { formatDate } from "@/lib/helpers/format-date";
 import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
@@ -43,6 +48,7 @@ import {
   roundMoney,
   type TemplateColumn,
 } from "../invoice-model";
+import { type UntickedMemo, UntickMemoDialog } from "./untick-memo-dialog";
 import { VehiclePicker } from "./vehicle-picker";
 
 const NEEDS = new Intl.ListFormat("en", { type: "conjunction" });
@@ -67,7 +73,7 @@ type DraftLine = {
   rate: string;
   amount: string;
   customValues: Record<string, string>;
-  /** Set on rows filled from a cash memo's trips, so unticking the memo removes them. */
+  /** Set on rows filled from a cash memo's trips while this form is open. */
   memoId?: string;
 };
 
@@ -123,6 +129,37 @@ function lineFromInvoice(
         ]),
     ),
   };
+}
+
+/** What a memo's trip becomes on the invoice. */
+const tripRow = (memo: CashMemoDto, trip: CashMemoDto["trips"][number]) => ({
+  date: toDateInput(new Date(trip.date)),
+  vehicleNo: memo.vehicleName,
+  description: `${trip.start} → ${trip.end}`,
+});
+
+/**
+ * The rows a memo's trips became. Saved rows don't say which memo they're
+ * from, so those are found by date, vehicle and route, one row for each trip.
+ */
+function rowsOfMemo(lines: DraftLine[], memo: CashMemoDto) {
+  const found = new Set(
+    lines.filter((line) => line.memoId === memo.id).map((line) => line.id),
+  );
+  if (found.size > 0) return found;
+  for (const trip of memo.trips) {
+    const row = tripRow(memo, trip);
+    const match = lines.find(
+      (line) =>
+        !line.memoId &&
+        !found.has(line.id) &&
+        line.date === row.date &&
+        line.vehicleNo === row.vehicleNo &&
+        line.description.trim() === row.description,
+    );
+    if (match) found.add(match.id);
+  }
+  return found;
 }
 
 /** A row nothing has been typed into (the starting row of a new invoice). */
@@ -241,12 +278,16 @@ export default function CreateInvoiceForm({
   const [sharedRate, setSharedRate] = useState("");
 
   // The cash memos this invoice bills: none, one or many. Ticking a memo adds
-  // a row per trip; unticking it removes those rows. Editing rows afterwards
+  // a row per trip; unticking it asks whether they go too. Editing rows afterwards
   // never changes which memos are billed.
   const [cashMemoIds, setCashMemoIds] = useState<string[]>(
     () => invoice?.cashMemos.map((memo) => memo.id) ?? [],
   );
   const [memoLoading, setMemoLoading] = useState<string | null>(null);
+  const [unticked, setUnticked] = useState<UntickedMemo | null>(null);
+  const [askUntick, setAskUntick] = useState(false);
+  /** Rows left on the invoice by unticked memos, by memo. */
+  const [keptRows, setKeptRows] = useState<Record<string, string[]>>({});
   const { data: draftMemos = [] } = useCashMemos(activeCompany ?? "", {
     clientId: client.id,
     status: "draft",
@@ -269,18 +310,41 @@ export default function CreateInvoiceForm({
   }, [draftMemos, invoice]);
 
   async function toggleCashMemo(id: string, checked: boolean) {
-    if (!checked) {
-      setCashMemoIds((current) => current.filter((memoId) => memoId !== id));
-      setLines((current) => {
-        const kept = current.filter((line) => line.memoId !== id);
-        return kept.length > 0 ? kept : [newLine(template.columns)];
-      });
+    if (checked && lines.some((line) => keptRows[id]?.includes(line.id))) {
+      // Its rows were kept, so they're still here: don't add them again.
+      setCashMemoIds((current) => [...current, id]);
       return;
     }
     if (!activeCompany) return;
     try {
       setMemoLoading(id);
+      setError("");
       const memo = await fetchCashMemo(activeCompany, id);
+      if (!checked) {
+        const rows = rowsOfMemo(lines, memo);
+        setUnticked({
+          id,
+          billNo: formatSequence(memo.billNo),
+          rows: lines.flatMap((line, index) =>
+            rows.has(line.id)
+              ? {
+                  id: line.id,
+                  number: index + 1,
+                  text: [
+                    formatDate(parseDateInput(line.date)),
+                    line.vehicleNo,
+                    line.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                }
+              : [],
+          ),
+          missing: Math.max(0, memo.trips.length - rows.size),
+        });
+        setAskUntick(true);
+        return;
+      }
       setCashMemoIds((current) =>
         current.includes(id) ? current : [...current, id],
       );
@@ -288,9 +352,7 @@ export default function CreateInvoiceForm({
       // in, or set for every row at once.
       const memoLines = memo.trips.map((trip) => ({
         ...newLine(template.columns),
-        date: toDateInput(new Date(trip.date)),
-        vehicleNo: memo.vehicleName,
-        description: `${trip.start} → ${trip.end}`,
+        ...tripRow(memo, trip),
         memoId: id,
       }));
       // Blank rows (nothing typed in) make way for the memo's trips.
@@ -304,6 +366,20 @@ export default function CreateInvoiceForm({
     } finally {
       setMemoLoading(null);
     }
+  }
+
+  function untickMemo(removeRows: boolean) {
+    if (!unticked) return;
+    const rowIds = unticked.rows.map((row) => row.id);
+    setCashMemoIds((current) => current.filter((id) => id !== unticked.id));
+    if (!removeRows) {
+      setKeptRows((current) => ({ ...current, [unticked.id]: rowIds }));
+      return;
+    }
+    setLines((current) => {
+      const kept = current.filter((line) => !rowIds.includes(line.id));
+      return kept.length > 0 ? kept : [newLine(template.columns)];
+    });
   }
 
   // Unsaved-changes guard for leaving the page. The auto-filled number
@@ -725,12 +801,18 @@ export default function CreateInvoiceForm({
           )}
           <p className="text-xs text-muted-foreground">
             {memoLoading
-              ? "Adding rows from the memo's trips…"
+              ? "Reading the memo’s trips…"
               : cashMemoIds.length === 0
                 ? "Tick any number of draft memos to add their trips as rows."
                 : `${cashMemoIds.length} ${cashMemoIds.length === 1 ? "memo" : "memos"} on this invoice.`}
           </p>
         </div>
+        <UntickMemoDialog
+          memo={unticked}
+          open={askUntick}
+          onOpenChange={setAskUntick}
+          onUntick={untickMemo}
+        />
         <div className="flex flex-col gap-2">
           <Label htmlFor="invoice-info">
             Additional information <OptionalMark />

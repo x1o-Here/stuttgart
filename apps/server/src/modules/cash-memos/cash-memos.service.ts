@@ -8,13 +8,14 @@
  */
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import type {
-    CashMemoDto,
-    CashMemoFormDefaultsDto,
-    CashMemoParsed,
-    CashMemoStatus,
-    CashMemoSummaryDto,
-    CashMemoTripDto,
+import {
+    type CashMemoDto,
+    type CashMemoFormDefaultsDto,
+    type CashMemoParsed,
+    type CashMemoStatus,
+    type CashMemoSummaryDto,
+    type CashMemoTripDto,
+    memoOnInvoiceMessage,
 } from "@stuttgart/shared/schemas/cash-memos";
 import { Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -201,7 +202,7 @@ export class CashMemosService {
 function assertDraft(memo: FullMemo, action: string) {
     if (memo.invoice) {
         throw new BadRequestException(
-            `Cash memo ${formatSequence(memo.billNo)} is on invoice ${memo.invoice.taxInvoiceNo} and can't be ${action}. Delete the invoice first.`,
+            `Cash memo ${formatSequence(memo.billNo)} can't be ${action}. ${memoOnInvoiceMessage(memo.invoice.taxInvoiceNo)}`,
         );
     }
 }

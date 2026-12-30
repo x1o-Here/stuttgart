@@ -40,6 +40,10 @@ export type CashMemoStatus = "draft" | "invoiced";
 /** The invoice billing a memo. */
 export type CashMemoInvoiceRef = { id: string; clientId: string; taxInvoiceNo: string };
 
+/** How to change a memo that's on an invoice. Unticking it asks whether its rows go too. */
+export const memoOnInvoiceMessage = (taxInvoiceNo: string) =>
+  `On invoice ${taxInvoiceNo}. To change this memo, edit that invoice, untick the memo and remove its rows when asked. If the invoice is fully paid, a manager has to approve that first.`;
+
 export type CashMemoDto = {
   id: string;
   status: CashMemoStatus;

@@ -91,6 +91,8 @@ export function useAssignableTrips(
       return data;
     },
     enabled: !!companyId && !!vehicleId,
+    // A trip may have just been added in another tab.
+    refetchOnWindowFocus: "always",
   });
 }
 

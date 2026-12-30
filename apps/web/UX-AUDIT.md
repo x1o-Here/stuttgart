@@ -4,7 +4,7 @@ Where the app is confusing, gets in the way, or leaves people guessing: wording,
 
 - **Date:** 29 December 2026, on `core/revamp-ux` at `1021d3d`
 - **Method:** a review of the labels, fields, checks and messages in the code, plus the main screens viewed with sample data. No users were interviewed, so severity is a judgement. Confirm the top items with the people who enter data every day.
-- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12, I14 to I17, S1, S3, S5, R1 to R9 and M2 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
+- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12, I14 to I17, S1, S3, S5, R1 to R9 and M1 to M4 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
 
 **Severity**
 
@@ -168,10 +168,10 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| M1 | Medium | A memo on an invoice says "delete the invoice to change this memo". An invoice with payments can't be deleted. Until the invoice is fully paid, it is enough to edit it and untick the memo, but the message doesn't say so. | It points people to a drastic step that often isn't possible. | "On invoice 26DEC_DMKT_0016. Edit that invoice and untick this memo to change it." For paid invoices, a manager's approval may be needed first (I1). | `cash-memos/[id]/page.tsx:23`, `cash-memos/components/cash-memo-actions.tsx:96` |
+| M1 | Medium · **Fixed** | A memo on an invoice says "delete the invoice to change this memo". An invoice with payments can't be deleted. Until the invoice is fully paid, it is enough to edit it and untick the memo, but the message doesn't say so. | It points people to a drastic step that often isn't possible. | "On invoice 26DEC_DMKT_0016. Edit that invoice and untick this memo to change it." **Done:** unticking now asks each time whether to remove the memo's rows or keep them, since rows left behind could be billed twice. For paid invoices, a manager's approval may be needed first (I1). | `cash-memos/[id]/page.tsx:23`, `cash-memos/components/cash-memo-actions.tsx:96` |
 | M2 | Medium · **Fixed** | Each trip needs two pickers: the chart, then the trip. | Ten trips take twenty choices. | List the vehicle's unbilled trips with checkboxes. | `cash-memos/components/cash-memo-form.tsx:320` |
-| M3 | Medium | Changing the vehicle clears all chosen trips without asking. | One wrong click loses the work. | Ask first: "Changing the vehicle removes 6 trips." | `cash-memos/components/cash-memo-form.tsx:271` |
-| M4 | Medium | "This vehicle has no trips left to bill." is shown without a next step. | It is unclear whether the chart is missing or already billed. | Add "New trip record" for this vehicle. | `cash-memos/components/cash-memo-form.tsx:313` |
+| M3 | Medium · **Fixed** | Changing the vehicle clears all chosen trips without asking. | One wrong click loses the work. | Ask first: "Changing the vehicle removes 6 trips." | `cash-memos/components/cash-memo-form.tsx:271` |
+| M4 | Medium · **Fixed** | "This vehicle has no trips left to bill." is shown without a next step. | It is unclear whether the chart is missing or already billed. | Add "New trip record" for this vehicle. | `cash-memos/components/cash-memo-form.tsx:313` |
 
 ---
 
@@ -221,7 +221,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), ~~R1, R2~~ (done), ~~S1~~ (done), G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
 3. **Unblock people:** U1, U2, U3, ~~I3, S3~~ (done), F1.
-4. **Shorten the long jobs:** ~~R3, R5, M2~~ (done), M1, ~~I4, I9~~ (done).
+4. **Shorten the long jobs:** ~~R3, R5, M2~~ (done), ~~M1, I4, I9~~ (done).
 5. **Polish:** the remaining Medium and Low items.
 
 ## 14. Questions only you can answer

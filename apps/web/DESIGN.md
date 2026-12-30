@@ -146,7 +146,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Confirmations** (`components/custom/confirmation-dialog.tsx`)
 - Same header and footer as a ruled dialog. It takes `eyebrow`, `lead`, `title`, `description`, `confirmLabel`, `cancelLabel`, `destructive` and `pending`, and defaults to "Discard your changes?".
-- It also takes `trigger` (renders its own trigger button), `children` (body content), `keepOpen` (stay open while an async confirm runs) and `confirmDisabled`.
+- It also takes `alternative` (a second way to go on, such as "Keep rows"), `trigger` (renders its own trigger button), `children` (body content), `keepOpen` (stay open while an async confirm runs) and `confirmDisabled`.
 - Use it instead of `window.confirm` or a bare `AlertDialog`. Show outcomes such as "Reset link sent" inside its `children` with a `success-soft` / `danger-soft` note, never with `alert()`.
 
 **Row actions** (clickable rows that also have edit/delete)
