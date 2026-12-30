@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
+import { useSavedState } from "@/hooks/use-saved-state";
 import { isHiddenByDefaultAccountType } from "@/lib/constants/client-account";
 import { cn } from "@/lib/utils";
 import { useLookupStore } from "@/stores/use-lookup-store";
@@ -37,6 +38,10 @@ import AddAccountDialog from "./components/add-account-dialog";
 
 const ACCOUNTS_PAGE_SIZE = 12;
 
+const MAIN_ACCOUNTS: ColumnFiltersState = [
+  { id: "accountType", value: DEFAULT_ACCOUNT_TYPE_FILTER },
+];
+
 export default function AccountsPage() {
   const { accounts, loading, error } = useAccountsContext();
   const accountTypes = useLookupStore((s) => s.accountTypes);
@@ -44,9 +49,10 @@ export default function AccountsPage() {
 
   const columns = useMemo(() => accountsColumns, []);
   const [globalFilter, setGlobalFilter] = useState("");
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([
-    { id: "accountType", value: DEFAULT_ACCOUNT_TYPE_FILTER },
-  ]);
+  const [columnFilters, setColumnFilters] = useSavedState<ColumnFiltersState>(
+    "accounts.filters",
+    MAIN_ACCOUNTS,
+  );
   const [visibleCount, setVisibleCount] = useState(ACCOUNTS_PAGE_SIZE);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -168,6 +174,12 @@ export default function AccountsPage() {
               Main accounts
             </SelectItem>
             <SelectItem value="all">All account types</SelectItem>
+            {/* A remembered type that was renamed or deleted since. */}
+            {typeof typeFilter === "string" &&
+            typeFilter !== DEFAULT_ACCOUNT_TYPE_FILTER &&
+            !accountTypes.some((type) => type.name === typeFilter) ? (
+              <SelectItem value={typeFilter}>{typeFilter}</SelectItem>
+            ) : null}
 
             {accountTypesLoading ? (
               <SelectItem value="__loading" disabled>
@@ -218,7 +230,7 @@ export default function AccountsPage() {
           <LoadError what="accounts" />
         ) : filteredRows.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground">
-            No accounts match this search.
+            No accounts match this search or type.
           </p>
         ) : (
           <>

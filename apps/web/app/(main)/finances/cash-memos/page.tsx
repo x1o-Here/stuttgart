@@ -15,7 +15,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
-import { useCashMemos } from "@/lib/data/cash-memos";
+import { useSavedState } from "@/hooks/use-saved-state";
+import { type CashMemoSummaryDto, useCashMemos } from "@/lib/data/cash-memos";
 import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import { CashMemoActions } from "../../cash-memos/components/cash-memo-actions";
 import { CashMemoStatusBadge } from "../../cash-memos/components/memo-status-badge";
@@ -23,8 +24,33 @@ import {
   FIN_TD,
   FIN_TH,
   FinanceSection,
+  type FinanceSort,
   matchesSearch,
+  useFinanceSort,
 } from "../components/finance-section";
+
+const STATUS_FILTERS = ["all", "draft", "invoiced"];
+
+const byDate = (a: CashMemoSummaryDto, b: CashMemoSummaryDto) =>
+  a.date.localeCompare(b.date);
+const byMemoNo = (a: CashMemoSummaryDto, b: CashMemoSummaryDto) =>
+  a.billNo - b.billNo;
+const SORTS: readonly FinanceSort<CashMemoSummaryDto>[] = [
+  { label: "Newest first", column: "date", direction: "desc", compare: byDate },
+  { label: "Oldest first", column: "date", direction: "asc", compare: byDate },
+  {
+    label: "Memo no, high to low",
+    column: "memo",
+    direction: "desc",
+    compare: byMemoNo,
+  },
+  {
+    label: "Memo no, low to high",
+    column: "memo",
+    direction: "asc",
+    compare: byMemoNo,
+  },
+];
 
 export default function FinanceCashMemosPage() {
   const router = useRouter();
@@ -32,16 +58,23 @@ export default function FinanceCashMemosPage() {
   const { data, isLoading, error } = useCashMemos(activeCompany ?? "");
   const all = data ?? [];
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const memos = all.filter(
-    (item) =>
-      (status === "all" || item.status === status) &&
-      matchesSearch(search, [
-        formatSequence(item.billNo),
-        item.vehicleName,
-        item.clientName,
-        dateSearchText(item.date),
-      ]),
+  const [status, setStatus] = useSavedState(
+    "documents-cash-memos.status",
+    "all",
+    STATUS_FILTERS,
+  );
+  const { sort, sortRows } = useFinanceSort("documents-cash-memos.sort", SORTS);
+  const memos = sortRows(
+    all.filter(
+      (item) =>
+        (status === "all" || item.status === status) &&
+        matchesSearch(search, [
+          formatSequence(item.billNo),
+          item.vehicleName,
+          item.clientName,
+          dateSearchText(item.date),
+        ]),
+    ),
   );
 
   return (
@@ -57,6 +90,7 @@ export default function FinanceCashMemosPage() {
         placeholder: "Search by memo no, vehicle, client or date",
         status,
         onStatus: setStatus,
+        sort,
         statuses: [
           { value: "draft", label: "Draft" },
           { value: "invoiced", label: "Invoiced" },

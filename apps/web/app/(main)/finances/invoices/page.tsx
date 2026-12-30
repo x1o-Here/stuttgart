@@ -14,7 +14,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
-import { useCompanyInvoices } from "@/lib/data/invoices";
+import { useSavedState } from "@/hooks/use-saved-state";
+import {
+  type InvoiceSummaryDto,
+  useCompanyInvoices,
+} from "@/lib/data/invoices";
 import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import {
   invoiceStatusLabel,
@@ -25,7 +29,9 @@ import {
   FIN_TD,
   FIN_TH,
   FinanceSection,
+  type FinanceSort,
   matchesSearch,
+  useFinanceSort,
 } from "../components/finance-section";
 import { NewInvoiceButton } from "../components/new-invoice-button";
 
@@ -34,21 +40,65 @@ const STATUSES = (["issued", "partial", "paid"] as const).map((value) => ({
   label: invoiceStatusLabel(value),
 }));
 
+const STATUS_FILTERS = ["all", ...STATUSES.map((item) => item.value)];
+
+const byDate = (a: InvoiceSummaryDto, b: InvoiceSummaryDto) =>
+  a.date.localeCompare(b.date);
+const byTotal = (a: InvoiceSummaryDto, b: InvoiceSummaryDto) =>
+  a.totalIncludingVat - b.totalIncludingVat;
+const byOutstanding = (a: InvoiceSummaryDto, b: InvoiceSummaryDto) =>
+  a.outstandingAmount - b.outstandingAmount;
+const SORTS: readonly FinanceSort<InvoiceSummaryDto>[] = [
+  { label: "Newest first", column: "date", direction: "desc", compare: byDate },
+  { label: "Oldest first", column: "date", direction: "asc", compare: byDate },
+  {
+    label: "Total, high to low",
+    column: "total",
+    direction: "desc",
+    compare: byTotal,
+  },
+  {
+    label: "Total, low to high",
+    column: "total",
+    direction: "asc",
+    compare: byTotal,
+  },
+  {
+    label: "Outstanding, high to low",
+    column: "outstanding",
+    direction: "desc",
+    compare: byOutstanding,
+  },
+  {
+    label: "Outstanding, low to high",
+    column: "outstanding",
+    direction: "asc",
+    compare: byOutstanding,
+  },
+];
+
 export default function FinanceInvoicesPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
   const { data, isLoading, error } = useCompanyInvoices(activeCompany ?? "");
   const all = data ?? [];
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const invoices = all.filter(
-    (item) =>
-      (status === "all" || item.status === status) &&
-      matchesSearch(search, [
-        item.taxInvoiceNo,
-        item.clientName,
-        dateSearchText(item.date),
-      ]),
+  const [status, setStatus] = useSavedState(
+    "documents-invoices.status",
+    "all",
+    STATUS_FILTERS,
+  );
+  const { sort, sortRows } = useFinanceSort("documents-invoices.sort", SORTS);
+  const invoices = sortRows(
+    all.filter(
+      (item) =>
+        (status === "all" || item.status === status) &&
+        matchesSearch(search, [
+          item.taxInvoiceNo,
+          item.clientName,
+          dateSearchText(item.date),
+        ]),
+    ),
   );
 
   return (
@@ -64,6 +114,7 @@ export default function FinanceInvoicesPage() {
         placeholder: "Search by invoice no, client or date",
         status,
         onStatus: setStatus,
+        sort,
         statuses: STATUSES,
         total: all.length,
       }}

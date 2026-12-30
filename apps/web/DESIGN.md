@@ -117,7 +117,9 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Tables**: `RuledTable` with `TableCaption` above and `TablePager` below. The header is sticky, mono and uppercase; amounts align right; dates are muted mono. Toolbar controls sit in one `flex flex-wrap gap-2` row, and every select has an `aria-label`. Date filters pass a `placeholder` ("From", "To"). Column functions are called, not mounted, so they can't use hooks: this keeps a dialog opened from a row alive when the data refreshes.
 
-**Tabs**: the shadcn segmented control. Route tabs (Documents) copy its look with links and `aria-current`.
+**Tabs**: the shadcn segmented control. Route tabs (Documents) copy its look with links and `aria-current`. Tabs that filter one list (All, Running charts, Trip series) copy it with `aria-pressed` buttons and a count.
+
+**Remembered filters**: a list's dropdowns, dates, filter tabs and sorting use `useSavedState` / `useSavedDate` from `hooks/use-saved-state.ts`, which keep them in local storage per user and company. Search text is not kept. Every filter must show its current value, and the empty message must say when a filter is hiding records. Custom reports keep their filters on the server instead.
 
 **Facts grid**: a `dl` of label and value cells. The key figure is `text-2xl font-light`.
 

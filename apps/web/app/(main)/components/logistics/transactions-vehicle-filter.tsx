@@ -19,9 +19,13 @@ export default function TransactionsVehicleFilter<TData>({
   table,
 }: TransactionsVehicleFilterProps<TData>) {
   const vehicles = useLookupStore((s) => s.vehicles);
+  const value =
+    (table.getColumn("vehicle")?.getFilterValue() as string | undefined) ??
+    "all";
 
   return (
     <Select
+      value={value}
       onValueChange={(value) => {
         table
           .getColumn("vehicle")
@@ -33,7 +37,11 @@ export default function TransactionsVehicleFilter<TData>({
       </SelectTrigger>
 
       <SelectContent position="popper" side="bottom">
-        <SelectItem value="all">All Vehicles</SelectItem>
+        <SelectItem value="all">All vehicles</SelectItem>
+        {/* A remembered vehicle that was renamed or deleted since. */}
+        {value !== "all" && !vehicles.some((item) => item.name === value) ? (
+          <SelectItem value={value}>{value}</SelectItem>
+        ) : null}
 
         {vehicles.map((vehicle) => (
           <SelectItem key={vehicle.id} value={vehicle.name}>

@@ -19,9 +19,13 @@ export default function TransactionsDepartmentFilter<TData>({
   table,
 }: TransactionsDepartmentFilterProps<TData>) {
   const departments = useLookupStore((s) => s.departments);
+  const value =
+    (table.getColumn("department")?.getFilterValue() as string | undefined) ??
+    "all";
 
   return (
     <Select
+      value={value}
       onValueChange={(value) => {
         table
           .getColumn("department")
@@ -34,6 +38,10 @@ export default function TransactionsDepartmentFilter<TData>({
 
       <SelectContent position="popper" side="bottom">
         <SelectItem value="all">All departments</SelectItem>
+        {/* A remembered department that was renamed or deleted since. */}
+        {value !== "all" && !departments.some((item) => item.name === value) ? (
+          <SelectItem value={value}>{value}</SelectItem>
+        ) : null}
 
         {departments.map((department) => (
           <SelectItem key={department.id} value={department.name}>

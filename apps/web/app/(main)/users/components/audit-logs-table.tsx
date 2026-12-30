@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSavedDate, useSavedState } from "@/hooks/use-saved-state";
 import { auditLogs } from "@/lib/data/identity";
 import { dateSearchText, formatDateTime } from "@/lib/helpers/format-date";
 import { type AuditLogRow, auditLogsColumns } from "./audit-logs-columns";
@@ -63,11 +64,17 @@ export default function AuditLogsTable() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
-  const [actionFilter, setActionFilter] = useState("all");
-  const [companyFilter, setCompanyFilter] = useState("all");
-  const [userFilter, setUserFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState<Date | undefined>();
-  const [dateTo, setDateTo] = useState<Date | undefined>();
+  const [savedAction, setActionFilter] = useSavedState(
+    "audit-log.action",
+    "all",
+  );
+  const [savedCompany, setCompanyFilter] = useSavedState(
+    "audit-log.company",
+    "all",
+  );
+  const [savedUser, setUserFilter] = useSavedState("audit-log.user", "all");
+  const [dateFrom, setDateFrom] = useSavedDate("audit-log.from");
+  const [dateTo, setDateTo] = useSavedDate("audit-log.to");
   const [sorting, setSorting] = useState<SortingState>([
     { id: "createdAt", desc: true },
   ]);
@@ -122,6 +129,17 @@ export default function AuditLogsTable() {
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [logs]);
+
+  // A remembered choice that is no longer in the log counts as "all".
+  const actionFilter = actionOptions.includes(savedAction)
+    ? savedAction
+    : "all";
+  const companyFilter = companyOptions.some((c) => c.id === savedCompany)
+    ? savedCompany
+    : "all";
+  const userFilter = userOptions.some((u) => u.id === savedUser)
+    ? savedUser
+    : "all";
 
   const dateFilteredLogs = useMemo(() => {
     return logs.filter((log) => {
