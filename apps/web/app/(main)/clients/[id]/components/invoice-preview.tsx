@@ -144,7 +144,13 @@ export default function InvoicePreview({
         {exportTopGap ? (
           <div
             aria-hidden
-            style={{ height: "calc(297mm / 8 - 0.5in)" }}
+            style={{
+              height: "calc(297mm / 8 - 0.5in)",
+              // Takes 1/3 inch off the printed page. The paper (100% + its side
+              // padding) can be narrower than A4 and is enlarged to fit it, so
+              // this is a share of its width: 1/3in of 210mm.
+              marginTop: "calc((100% + 32mm + 2px) * -0.04032)",
+            }}
             className="shrink-0"
           />
         ) : null}
