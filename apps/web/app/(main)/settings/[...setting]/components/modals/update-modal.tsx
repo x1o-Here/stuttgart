@@ -20,6 +20,14 @@ import { type CollectionKey, useLookupStore } from "@/stores/use-lookup-store";
 import { type FormSchema, formSchema } from "./create-modal";
 import { LookupFormFields } from "./lookup-form-fields";
 
+/** Records point at the entry, so a new name shows on old ones as well. */
+const RENAME_NOTE: Record<string, string> = {
+  "Account Type": "A new name also appears on accounts that already use it.",
+  Department: "A new name also appears on past transactions.",
+  "Supplier Type": "A new name also appears on suppliers that already use it.",
+  "Employee Role": "A new name also appears on employees who have this role.",
+};
+
 interface UpdateModalProps {
   entityLabel: string;
   initialData: { id: string; name: string; shortForm: string };
@@ -126,7 +134,7 @@ export default function UpdateModal({
           eyebrow={`Settings · ${initialData.name}`}
           lead="Edit"
           title={`${lower}.`}
-          description="Existing transactions keep the name they were recorded with."
+          description={RENAME_NOTE[entityLabel]}
         />
         <form
           id={`update-form-${initialData.id}`}

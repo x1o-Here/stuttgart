@@ -59,7 +59,7 @@ const COLUMN_TYPES: { value: TemplateColumnType; label: string }[] = [
   { value: "number", label: "Number" },
   { value: "decimal", label: "Decimal" },
   { value: "date", label: "Date" },
-  { value: "vehicle", label: "Vehicle lookup" },
+  { value: "vehicle", label: "Vehicle" },
 ];
 
 const FORMULA_OPERATORS: { insert: string; label: string; name: string }[] = [

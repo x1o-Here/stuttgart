@@ -105,7 +105,7 @@ export default function DeleteModal({
       eyebrow={`Delete ${label}`}
       lead="Delete"
       title={`${itemName}?`}
-      description={`This ${label} is removed from your lists. Existing transactions keep the name they were recorded with.${
+      description={`You can no longer pick this ${label} in forms. Records that already use it keep showing it.${
         collectionKey === "vehicles"
           ? " Any spare parts fitted to it return to stock."
           : ""

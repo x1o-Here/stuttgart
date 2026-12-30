@@ -120,8 +120,7 @@ export default function SettingsPage() {
   const lookupLists: SettingCard[] = [
     {
       name: "Account types",
-      description:
-        "Groups for the chart of accounts, such as Bank, Cash or Client.",
+      description: "Groups for your accounts, such as Bank, Cash or Client.",
       icon: Tags,
       href: "/settings/account-types",
       aside: (
@@ -133,7 +132,7 @@ export default function SettingsPage() {
     {
       name: "Departments",
       description:
-        "Cost centres every transaction is allocated to, shown by short form.",
+        "Departments that transactions are recorded under, such as Operations or Workshop.",
       icon: Building,
       href: "/settings/departments",
       aside: (
@@ -173,7 +172,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Administration"
         title="Settings"
-        description="Organization options and lookup lists"
+        description="Organization options and the lists used in forms"
       />
       <SettingsGroup
         title="Organization"
@@ -181,8 +180,8 @@ export default function SettingsPage() {
         cards={organization}
       />
       <SettingsGroup
-        title="Lookup lists"
-        description="Options offered in the pickers across the app."
+        title="Lists used in forms"
+        description="The choices people pick from when they fill in a form."
         cards={lookupLists}
       />
     </div>

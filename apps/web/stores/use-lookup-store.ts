@@ -321,7 +321,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
       isSystemAccountTypeName(data.name)
     ) {
       throw new Error(
-        `The "${data.name.trim()}" account type is system-managed and cannot be created manually.`,
+        `“${data.name.trim()}” is a built-in account type, so you don’t need to add it.`,
       );
     }
 

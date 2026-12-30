@@ -13,6 +13,7 @@ import { useState } from "react";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
+import { hasShortName } from "./modals/lookup-form-fields";
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -52,7 +53,11 @@ export function DataTable<TData, TValue>({
           count={table.getFilteredRowModel().rows.length}
         />
         <Input
-          placeholder="Search by name or short form"
+          placeholder={
+            hasShortName(entityLabel)
+              ? "Search by name or short name"
+              : "Search by name"
+          }
           value={globalFilter}
           onChange={(event) => setGlobalFilter(event.target.value)}
         />

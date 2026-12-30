@@ -4,6 +4,7 @@ import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
 import { isProtectedAccountType } from "@/lib/constants/client-account";
 import DeleteModal from "../modals/delete-modal";
+import { hasShortName } from "../modals/lookup-form-fields";
 import UpdateModal from "../modals/update-modal";
 
 export type LookupColumns = {
@@ -45,7 +46,7 @@ export function getLookupColumns({
           {row.original.isSystem ||
           (isAccountType && isProtectedAccountType(row.original)) ? (
             <Badge variant="neutral" className="shrink-0">
-              System
+              Built in
             </Badge>
           ) : null}
         </div>
@@ -53,7 +54,7 @@ export function getLookupColumns({
     },
     {
       accessorKey: "shortForm",
-      header: "Short form",
+      header: "Short name",
       cell: ({ row }) =>
         row.original.shortForm ? (
           <Badge variant="neutral" className="max-w-full font-mono">
@@ -75,7 +76,7 @@ export function getLookupColumns({
           return (
             <span
               className="flex items-center justify-end gap-1 text-xs text-muted-foreground"
-              title="System-managed: can’t be edited or deleted"
+              title="Built in: can’t be edited or deleted"
             >
               <Lock className="size-3.5" />
               Locked
@@ -98,5 +99,10 @@ export function getLookupColumns({
     },
   ];
 
-  return columns;
+  return hasShortName(entityLabel)
+    ? columns
+    : columns.filter(
+        (column) =>
+          !("accessorKey" in column && column.accessorKey === "shortForm"),
+      );
 }

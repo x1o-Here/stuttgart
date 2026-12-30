@@ -116,7 +116,7 @@ export default function SettingPage({ params }: PageProps) {
     <div className="page page-fill">
       <PageHeader
         back={{ href: "/settings", label: "Settings" }}
-        eyebrow="Settings · Lookup list"
+        eyebrow="Settings · Lists used in forms"
         title={`${label.charAt(0)}${lower.slice(1)}s`}
         description={
           isLoading

@@ -79,7 +79,7 @@ export default function CreateModal({
   async function onSubmit(data: FormSchema) {
     if (isAccountType && isSystemAccountTypeName(data.name)) {
       setFormError(
-        `The "${data.name.trim()}" account type is system-managed and cannot be created manually.`,
+        `“${data.name.trim()}” is a built-in account type, so you don’t need to add it.`,
       );
       return;
     }
@@ -129,7 +129,7 @@ export default function CreateModal({
           eyebrow={`Settings · ${entityLabel}s`}
           lead="New"
           title={`${lower}.`}
-          description={`New ${lower}s appear in the pickers across the app straight away.`}
+          description={`You can pick new ${lower}s in forms straight away.`}
         />
         <form
           id={formId}
