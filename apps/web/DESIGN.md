@@ -19,7 +19,7 @@ like `bg-zinc-100` or `text-gray-600`.** Everything must work in light and dark.
 
 1. **Panels on a canvas.** Content sits in bordered, rounded panels with space between them. No shadows on page content.
 2. **shadcn first.** Build from `components/ui` and style with tokens. Add a custom component only when shadcn has none.
-3. **Accent at 10% or less.** Coral marks the active nav item, one meter per view and chart series 1, plus the one primary button in light mode (dark mode's is white). Focus rings and single-measure bars are neutral.
+3. **Accent at 10% or less.** Coral marks the active nav item, one meter per view and chart series 1. Buttons, checkboxes, focus rings and single-measure bars are neutral: the primary button is near-black in light mode and off-white in dark.
 4. **Dots carry the character.** Progress, loading and the hero use dots. Don't add other decoration.
 5. **Two-tone headlines.** The lead phrase is muted, the subject is ink: "*Good morning,* Mike." Pages opened from the sidebar are titled with their menu name alone ("Clients"), with the sidebar group as the eyebrow.
 6. **Number only real steps.** Forms and dialogs number their sections. Read-only screens don't.
@@ -44,7 +44,7 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 | `--input` | `#d9d9d9` | `#3b3833` | Control borders, empty dots |
 | `--foreground` | `#060706` | `#f4f2ee` | Primary text |
 | `--muted-foreground` | `#666666` | `#a09b92` | Secondary text, labels |
-| `--primary` | `#ed4f4e` | `#f4f2ee` | The one main button per view |
+| `--primary` | `#060706` | `#f4f2ee` | The one main button per view |
 | `--ring` | `#666666` | `#a09b92` | Focus ring. Neutral, so focus never looks like an error |
 | `--brand` | `#ed4f4e` | `#ed4f4e` | The accent, as a fill |
 | `--brand-ink` | `#8e0319` | `#f5807d` | The accent, as text |
