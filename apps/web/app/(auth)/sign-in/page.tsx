@@ -15,7 +15,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { BlueprintLorry } from "@/components/shared/blueprint-lorry";
+import { DitherField } from "@/components/shared/dots";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -28,8 +30,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
+import { googleSignInError, signInError } from "@/lib/auth/sign-in-error";
 import { hasProfile } from "@/lib/data/identity";
 import { auth } from "@/lib/firebase/firebase-client";
+import { ForgotPasswordDialog } from "./forgot-password-dialog";
 
 const formSchema = z.object({
   email: z.string().min(1, "Email is required").email("Invalid email address"),
@@ -64,10 +68,12 @@ function SignInForm() {
   const redirectTo = resolvePostAuthPath(searchParams.get("next"));
 
   useEffect(() => {
-    if (!loading && user) {
+    // Wait for a Google sign-in to be checked before leaving the page, or its
+    // "no account" message would be lost.
+    if (!loading && user && !isLoading) {
       router.replace(redirectTo);
     }
-  }, [loading, user, router, redirectTo]);
+  }, [loading, user, isLoading, router, redirectTo]);
 
   const form = useForm({
     defaultValues: {
@@ -90,7 +96,7 @@ function SignInForm() {
       router.push(redirectTo);
     } catch (error) {
       console.error("Failed to sign in", error);
-      form.setError("root", { message: "Invalid email or password" });
+      form.setError("root", { message: signInError(error) });
     } finally {
       setIsLoading(false);
     }
@@ -98,11 +104,14 @@ function SignInForm() {
 
   async function handleGoogleSignIn() {
     setIsLoading(true);
+    form.clearErrors("root");
 
     try {
       await setPersistence(auth, browserLocalPersistence);
 
       const provider = new GoogleAuthProvider();
+      // Always ask which account, so a wrong one can be swapped for another.
+      provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
 
       const user = result.user;
@@ -111,34 +120,43 @@ function SignInForm() {
       const provisioned = await hasProfile(user.uid);
 
       if (!provisioned) {
-        await deleteUser(user);
+        const email = user.email ?? "this Google account";
+        // Signs out as well. If it fails, still don't leave them signed in.
+        await deleteUser(user).catch((error) => {
+          console.error("Failed to remove the unused sign-in", error);
+        });
         await auth.signOut();
 
-        alert("No account found. Contact admin.");
+        form.setError("root", {
+          message: `There’s no Stuttgart account for ${email}. Ask an admin to add it, or try another Google account.`,
+        });
         return;
       }
 
       router.push(redirectTo);
     } catch (error) {
       console.error("Failed to sign in with Google", error);
+      const message = googleSignInError(error);
+      if (message) form.setError("root", { message });
     } finally {
       setIsLoading(false);
     }
   }
 
   return (
-    <div className="grid min-h-dvh bg-card lg:grid-cols-[minmax(0,30rem)_1fr]">
+    <div className="grid min-h-dvh bg-card font-sans lg:grid-cols-[minmax(0,30rem)_1fr]">
       <div className="flex flex-col">
-        <header className="flex h-14 items-center gap-2 border-b px-6">
-          <Regex className="size-6 text-destructive" strokeWidth={1.5} />
+        <header className="flex h-16 items-center gap-2 px-6 sm:px-10">
+          <Regex className="size-6 text-brand" strokeWidth={1.5} />
           <span className="font-bodoni text-2xl font-light text-foreground/80">
             Stuttgart
           </span>
+          <ThemeToggle className="-mr-2 ml-auto" />
         </header>
 
         <main className="flex flex-1 flex-col justify-center gap-8 px-6 py-10 sm:px-10">
           <div className="flex flex-col gap-3">
-            <span className="eyebrow">( Sign in · Ledger access )</span>
+            <span className="eyebrow">Sign in · Ledger access</span>
             <h1 className="heading text-3xl leading-tight">
               <span className="text-muted-foreground">Welcome back.</span> Sign
               in to continue.
@@ -185,25 +203,33 @@ function SignInForm() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="rememberMe"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-2 space-y-0 text-sm">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">
-                      Keep me signed in on this device
-                    </FormLabel>
-                  </FormItem>
-                )}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FormField
+                  control={form.control}
+                  name="rememberMe"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center gap-2 space-y-0 text-sm">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">
+                        Keep me signed in on this device
+                      </FormLabel>
+                    </FormItem>
+                  )}
+                />
+                <ForgotPasswordDialog
+                  getEmail={() => form.getValues("email")}
+                />
+              </div>
               {form.formState.errors.root && (
-                <div className="rounded-md bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">
+                <div
+                  role="alert"
+                  className="rounded-md bg-danger-soft px-3 py-2 text-sm font-medium text-destructive"
+                >
                   {form.formState.errors.root.message}
                 </div>
               )}
@@ -236,26 +262,19 @@ function SignInForm() {
           </Button>
         </main>
 
-        <footer className="border-t px-6 py-4">
+        <footer className="px-6 py-6 sm:px-10">
           <p className="font-mono text-xs text-muted-foreground">
             Accounts are created by your administrator.
           </p>
         </footer>
       </div>
 
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-l bg-card lg:flex">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-10 top-0 h-px w-[160%] origin-top-left rotate-[24deg] bg-border"
-        />
-        <div className="relative flex h-14 items-center justify-end border-b px-8">
-          <span className="eyebrow">( Finance · Fleet · Operations )</span>
-        </div>
-        <div className="relative flex flex-1 items-center justify-center px-12">
-          <BlueprintLorry className="h-auto w-full max-w-2xl" />
-        </div>
-        <div className="relative border-t px-8 py-8">
-          <p className="heading max-w-lg text-4xl leading-tight">
+      <aside className="relative hidden overflow-hidden border-l bg-dot-grid lg:flex lg:flex-col lg:justify-end lg:p-10">
+        <DitherField className="absolute inset-0 size-full opacity-50 dark:opacity-25" />
+        <div className="relative flex w-full max-w-2xl flex-col gap-10 self-center rounded-xl border bg-card p-8 shadow-card lg:my-auto">
+          <span className="eyebrow">Finance · Fleet · Operations</span>
+          <BlueprintLorry className="h-auto w-full" />
+          <p className="heading text-3xl leading-tight">
             <span className="text-muted-foreground">Built like a ledger.</span>{" "}
             Runs your fleet.
           </p>

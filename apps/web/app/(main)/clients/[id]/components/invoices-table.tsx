@@ -18,6 +18,7 @@ import { useState } from "react";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
+import { dateSearchText } from "@/lib/helpers/format-date";
 import type { ClientInvoice } from "./invoices-columns";
 import { InvoicesSortPopover } from "./invoices-sort-popover";
 import InvoicesStatusFilter from "./invoices-status-filter";
@@ -38,7 +39,7 @@ const fuzzyFilter = (
     if (cellValue === undefined || cellValue === null) return false;
 
     if (cellValue instanceof Date) {
-      return cellValue.toLocaleDateString().toLowerCase().includes(searchValue);
+      return dateSearchText(cellValue).includes(searchValue);
     }
 
     if (typeof cellValue === "number") {
@@ -57,14 +58,17 @@ const fuzzyFilter = (
   });
 };
 
+/** Open invoices, then the newest. */
+const OPEN_FIRST: SortingState = [
+  { id: "isActive", desc: true },
+  { id: "date", desc: true },
+];
+
 export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
   const router = useRouter();
   const { id: clientId } = useParams<{ id: string }>();
   const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "isActive", desc: true },
-    { id: "date", desc: true },
-  ]);
+  const [sorting, setSorting] = useState<SortingState>(OPEN_FIRST);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
   const table = useReactTable({
@@ -118,7 +122,11 @@ export default function InvoicesTable({ columns, data }: InvoicesTableProps) {
         <div className="flex flex-wrap items-center gap-2">
           <InvoicesSortPopover
             onSortChange={(column, direction) => {
-              setSorting([{ id: column, desc: direction === "desc" }]);
+              setSorting(
+                column === "isActive"
+                  ? OPEN_FIRST
+                  : [{ id: column, desc: direction === "desc" }],
+              );
             }}
           />
           <Input

@@ -16,6 +16,8 @@ import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createSupplier } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import {
   EMPTY_SUPPLIER,
@@ -42,12 +44,18 @@ export default function AddSupplierDialog() {
     setSaving(true);
     setError(null);
     try {
-      await createSupplier({ activeCompany, data, user });
+      const created = await createSupplier({ activeCompany, data, user });
       form.reset(EMPTY_SUPPLIER);
       setOpen(false);
+      notifySuccess(
+        `Supplier created · ${data.name.trim()}`,
+        createdHref("/suppliers", created),
+      );
     } catch (err) {
       console.error("Failed to add supplier", err);
-      setError("Couldn’t create the supplier. Please try again.");
+      setError(
+        errorMessage(err, "Couldn’t create the supplier. Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -89,9 +97,9 @@ export default function AddSupplierDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( New supplier · Payables )"
-            lead="Register a"
-            title="new supplier."
+            eyebrow="Finance · Payables"
+            lead="New"
+            title="supplier."
             description="Also opens a matching supplier account in the chart of accounts."
           />
           <form id="add-supplier-form" onSubmit={form.handleSubmit(onSubmit)}>

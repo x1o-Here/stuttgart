@@ -13,6 +13,8 @@ const toDto = (c: Company): CompanyDto => ({
     telephoneNo: c.telephoneNo,
     tin: c.tin,
     vatRegistered: c.vatRegistered,
+    invoiceCode: c.invoiceCode,
+    chequePayee: c.chequePayee,
     entityStatus: c.entityStatus,
 });
 
@@ -79,21 +81,30 @@ export class CompaniesService {
         });
     }
 
-    /** Settings → Organization (VAT registration). */
+    /** Settings → Organization (VAT registration, invoice number code, cheque payee). */
     updateSettings(user: AuthUser, companyId: string, input: CompanySettingsInput): Promise<CompanyDto> {
         return this.prisma.$transaction(async (tx) => {
             await this.assertCanManage(user, companyId);
             const company = await tx.company.update({
                 where: { id: companyId },
-                data: { vatRegistered: input.vatRegistered, updatedById: user.uid },
+                data: { ...input, updatedById: user.uid },
             });
-            await audit(tx, {
-                userId: user.uid,
-                companyId,
-                action: "update",
-                description: `VAT ${input.vatRegistered ? "turned on" : "turned off"}: ${company.name}`,
-                entityId: companyId,
-            });
+            const changes = [
+                input.vatRegistered === undefined ? null : `VAT ${input.vatRegistered ? "turned on" : "turned off"}`,
+                input.invoiceCode === undefined ? null : `Invoice number code set to ${input.invoiceCode || "none"}`,
+                input.chequePayee === undefined
+                    ? null
+                    : `Cheques payable to ${input.chequePayee || "the company name"}`,
+            ].filter((change) => change !== null);
+            for (const change of changes) {
+                await audit(tx, {
+                    userId: user.uid,
+                    companyId,
+                    action: "update",
+                    description: `${change}: ${company.name}`,
+                    entityId: companyId,
+                });
+            }
             return toDto(company);
         });
     }

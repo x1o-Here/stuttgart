@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function FinancesPage() {
-  redirect("/finances/running-charts");
+  redirect("/finances/trip-records");
 }

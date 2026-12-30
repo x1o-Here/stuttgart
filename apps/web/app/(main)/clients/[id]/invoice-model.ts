@@ -343,7 +343,6 @@ export type InvoiceStatus =
   | "issued"
   | "paid"
   | "partial"
-  | "overdue"
   | "cancelled";
 
 export type ClientInvoiceDocument = {
@@ -397,7 +396,7 @@ export function resolveOutstandingAmount(
   return roundMoney(totalIncludingVat);
 }
 
-/** Status while collecting payments (`paid` is shown as Complete in the UI). */
+/** Status while collecting payments. */
 export function deriveStatusFromBalances(
   totalIncludingVat: number,
   outstandingAmount: number,
@@ -410,7 +409,7 @@ export function deriveStatusFromBalances(
   const total = roundMoney(totalIncludingVat);
   if (total > 0 && outstanding <= 0) return "paid";
   if (outstanding < total) return "partial";
-  return currentStatus === "overdue" ? "overdue" : "issued";
+  return "issued";
 }
 
 export function canCompleteInvoice(

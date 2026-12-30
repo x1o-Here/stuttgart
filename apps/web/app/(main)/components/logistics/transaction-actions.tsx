@@ -22,9 +22,12 @@ import { FieldGroup } from "@/components/ui/field";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { correctTransaction, deleteTransaction } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { hasRestrictedTags } from "@/lib/helpers/transaction-tags";
 import type { Transaction } from "./columns";
 import {
+  type TransactionFormInput,
   TransactionFormSections,
   type TransactionFormValues,
   transactionFormSchema,
@@ -35,28 +38,31 @@ interface TransactionActionsProps {
   transaction: Transaction;
 }
 
+const formValues = (transaction: Transaction): TransactionFormInput => ({
+  date: transaction.date || new Date(),
+  description: transaction.description || "",
+  department: transaction.department || "",
+  vehicle: transaction.vehicle || "",
+  voucherNo: transaction.voucher || null,
+  creditingAccount: transaction.creditingAccountId || "",
+  debitingAccount: transaction.debitingAccountId || "",
+  amount: transaction.amount || null,
+});
+
 export function TransactionActions({ transaction }: TransactionActionsProps) {
   const [openDropdown, setOpenDropdown] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { user, activeCompany } = useAuth();
 
-  const form = useForm<TransactionFormValues>({
+  const form = useForm<TransactionFormInput, unknown, TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
-    defaultValues: {
-      date: transaction.date || new Date(),
-      description: transaction.description || "",
-      department: transaction.department || "",
-      vehicle: transaction.vehicle || "",
-      voucherNo: transaction.voucher || 0,
-      creditingAccount: transaction.creditingAccountId || "",
-      debitingAccount: transaction.debitingAccountId || "",
-      amount: transaction.amount || 0,
-    },
+    defaultValues: formValues(transaction),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   const summary = useTransactionSummary({ form });
@@ -68,12 +74,17 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   async function onSubmit(data: TransactionFormValues) {
     try {
       setIsSubmitting(true);
+      setEditError("");
       await correctTransaction({ activeCompany, data, transaction, user });
 
       edit.setOpen(false);
       setOpenDropdown(false);
+      notifySuccess(`Transaction corrected · ${lkr(data.amount)}`);
     } catch (err) {
       console.error("Failed to edit transaction:", err);
+      setEditError(
+        errorMessage(err, "Couldn’t save the correction. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -84,18 +95,24 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
 
     try {
       setIsDeleting(true);
+      setDeleteError("");
       await deleteTransaction({ activeCompany, transaction, user });
 
       setOpenDropdown(false);
       setConfirmDelete(false);
+      notifySuccess(`Transaction deleted · ${lkr(transaction.amount || 0)}`);
     } catch (err) {
       console.error("Failed to delete transaction:", err);
+      setDeleteError(
+        errorMessage(err, "Couldn’t delete the transaction. Please try again."),
+      );
     } finally {
       setIsDeleting(false);
     }
   }
 
-  if (hasRestrictedTags(transaction.tags)) {
+  // The description says why: a link to its document, or "Corrected entry".
+  if (transaction.source || hasRestrictedTags(transaction.tags)) {
     return null;
   }
 
@@ -119,16 +136,8 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
-              form.reset({
-                date: transaction.date || new Date(),
-                description: transaction.description || "",
-                department: transaction.department || "",
-                vehicle: transaction.vehicle || "",
-                voucherNo: transaction.voucher || 0,
-                creditingAccount: transaction.creditingAccountId || "",
-                debitingAccount: transaction.debitingAccountId || "",
-                amount: transaction.amount || 0,
-              });
+              form.reset(formValues(transaction));
+              setEditError("");
               edit.setOpen(true);
               setOpenDropdown(false);
             }}
@@ -141,6 +150,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
             disabled={isDeleting}
             onClick={() => {
               setOpenDropdown(false);
+              setDeleteError("");
               setConfirmDelete(true);
             }}
           >
@@ -156,13 +166,14 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow={`( Correction · V/No ${transaction.voucher ?? "–"} )`}
+            eyebrow={`Correction · V/No ${transaction.voucher || "–"}`}
             lead="Edit"
             title="transaction."
             description="Saving reverses the original entry and records the corrected one, so the ledger keeps a full history."
           />
           <form
             id="edit-transaction-form"
+            noValidate
             onSubmit={form.handleSubmit(onSubmit)}
           >
             <FieldGroup className="gap-0">
@@ -171,6 +182,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
           </form>
           <RuledDialogFooter
             summary={summary ?? "Choose both accounts and an amount"}
+            error={editError}
           >
             <Button
               type="button"
@@ -199,7 +211,9 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
         }}
         onConfirm={handleDelete}
         pending={isDeleting}
-        eyebrow={`( Delete · ${formatted} )`}
+        keepOpen
+        error={deleteError}
+        eyebrow={`Delete · ${formatted}`}
         lead="Delete"
         title="this transaction?"
         description={`"${transaction.description || "Untitled"}" will be reversed on both accounts and marked as deleted. It stays in the ledger history.`}

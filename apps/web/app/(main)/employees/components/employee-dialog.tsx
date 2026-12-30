@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { DRIVER_ROLE_NAME } from "@stuttgart/shared/constants/client-account";
 import {
   type EmployeeInput,
   employeeInputSchema,
@@ -42,10 +43,20 @@ import {
   type Employee,
   updateEmployee,
 } from "@/lib/data/employees";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
-/** Add an employee, or (with `employee`) edit their number, name and role. */
-export function EmployeeDialog({ employee }: { employee?: Employee }) {
+/**
+ * Add an employee, or (with `employee`) edit their number, name and role.
+ * `forDriver` starts a new one with the Driver role, from a small button.
+ */
+export function EmployeeDialog({
+  employee,
+  forDriver = false,
+}: {
+  employee?: Employee;
+  forDriver?: boolean;
+}) {
   const isEdit = !!employee;
   const { activeCompany } = useAuth();
   const [open, setOpen] = useState(false);
@@ -70,11 +81,11 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
       form.reset({
         employeeNo: employee?.employeeNo ?? "",
         name: employee?.name ?? "",
-        role: employee?.role ?? "",
+        role: employee?.role ?? (forDriver ? DRIVER_ROLE_NAME : ""),
       });
       setError(null);
     }
-  }, [open, employee, form]);
+  }, [open, employee, forDriver, form]);
 
   async function onSubmit(data: EmployeeInput) {
     if (!activeCompany) return;
@@ -87,6 +98,9 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
         await createEmployee(activeCompany, data);
       }
       setOpen(false);
+      notifySuccess(
+        `Employee ${isEdit ? "saved" : "created"} · ${data.name.trim()}`,
+      );
     } catch (err) {
       console.error("Failed to save employee", err);
       setError(
@@ -114,9 +128,12 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
             <Pencil />
           </Button>
         ) : (
-          <Button>
+          <Button
+            size={forDriver ? "sm" : "default"}
+            variant={forDriver ? "outline" : "default"}
+          >
             <Plus />
-            Add employee
+            New employee
           </Button>
         )}
       </DialogTrigger>
@@ -127,10 +144,10 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
         <RuledDialogHeader
           eyebrow={
             isEdit
-              ? `( Employees · ${employee.employeeNo} )`
-              : "( Employees · New employee )"
+              ? `Employees · ${employee.employeeNo}`
+              : "Employees · New employee"
           }
-          lead={isEdit ? "Edit" : "Add an"}
+          lead={isEdit ? "Edit" : "New"}
           title="employee."
           description={
             isEdit
@@ -231,7 +248,7 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={saving}>
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Add employee"}
+            {saving ? "Saving…" : isEdit ? "Save changes" : "Create employee"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

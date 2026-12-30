@@ -5,6 +5,7 @@ import {
   clientInputSchema,
 } from "@stuttgart/shared/schemas/clients";
 import type { UseFormReturn } from "react-hook-form";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { RuledDialogSection } from "@/components/shared/ruled-dialog";
 import {
   FormControl,
@@ -34,7 +35,7 @@ export function ClientFormSections({
           name="name"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Customer name</FormLabel>
+              <FormLabel>Client name</FormLabel>
               <FormControl>
                 <Input type="text" placeholder="Acme Ltd" {...field} />
               </FormControl>
@@ -47,7 +48,9 @@ export function ClientFormSections({
           name="vatNo"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>VAT No</FormLabel>
+              <FormLabel>
+                TIN <OptionalMark />
+              </FormLabel>
               <FormControl>
                 <Input
                   type="text"
@@ -68,7 +71,9 @@ export function ClientFormSections({
           name="contactNo"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Contact No</FormLabel>
+              <FormLabel>
+                Phone <OptionalMark />
+              </FormLabel>
               <FormControl>
                 <Input
                   type="tel"
@@ -86,7 +91,9 @@ export function ClientFormSections({
           name="address"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Billing address</FormLabel>
+              <FormLabel>
+                Billing address <OptionalMark />
+              </FormLabel>
               <FormControl>
                 <Textarea
                   placeholder="Street, city, postal code"

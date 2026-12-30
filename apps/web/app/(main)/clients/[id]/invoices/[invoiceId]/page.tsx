@@ -4,12 +4,15 @@ import { FileText, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useInvoiceChangeAccess } from "@/lib/data/invoice-changes";
 import { onLiveCollection, onLiveDoc } from "@/lib/data/live";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
   invoiceStatusLabel,
   invoiceStatusVariant,
@@ -22,6 +25,7 @@ import {
   roundMoney,
 } from "../../invoice-model";
 import DeleteInvoiceDialog from "./components/delete-invoice-dialog";
+import InvoiceLockNotice from "./components/invoice-lock-notice";
 import InvoicePaymentsSection from "./components/invoice-payments-section";
 import InvoiceSummaryCard from "./components/invoice-summary-card";
 
@@ -37,11 +41,14 @@ export default function ClientInvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [paymentsFailed, setPaymentsFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !clientId || !invoiceId) return;
 
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId, "invoices", invoiceId],
@@ -62,8 +69,7 @@ export default function ClientInvoiceDetailPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice:", error);
-        setNotFound(true);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId, invoiceId]);
@@ -76,6 +82,7 @@ export default function ClientInvoiceDetailPage() {
     }
 
     setPaymentsLoading(true);
+    setPaymentsFailed(false);
     return onLiveCollection(
       "ledger",
       [
@@ -101,7 +108,7 @@ export default function ClientInvoiceDetailPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice payments:", error);
-        setPaymentsLoading(false);
+        setPaymentsFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
@@ -113,11 +120,31 @@ export default function ClientInvoiceDetailPage() {
     [payments],
   );
 
-  const locked = invoice?.status === "paid" || invoice?.status === "cancelled";
+  const paid = invoice?.status === "paid";
+  const { data: access, isError: accessFailed } = useInvoiceChangeAccess(
+    activeCompany,
+    invoiceId,
+    paid,
+  );
+  const locked =
+    invoice?.status === "cancelled" || (paid && !access?.canChange);
+
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this invoice"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice..."
           variant="skeleton"
@@ -129,8 +156,8 @@ export default function ClientInvoiceDetailPage() {
 
   if (notFound || !invoice || !clientId) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This invoice</span> doesn’t
           exist.
@@ -146,18 +173,18 @@ export default function ClientInvoiceDetailPage() {
   }
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: `/clients/${clientId}`,
           label: invoice.client.name || "Client",
         }}
-        eyebrow={`( ${invoice.client.name || "Client"} · Invoices )`}
+        eyebrow={`${invoice.client.name || "Client"} · Invoices`}
         lead="Tax invoice"
         title={invoice.taxInvoiceNo || "Untitled"}
         description={
           invoice.date.getTime()
-            ? `Dated ${invoice.date.toLocaleDateString()}`
+            ? `Dated ${formatDate(invoice.date)}`
             : undefined
         }
         actions={
@@ -193,12 +220,22 @@ export default function ClientInvoiceDetailPage() {
           </>
         }
       />
+      {paid ? (
+        <InvoiceLockNotice
+          invoiceId={invoice.id}
+          taxInvoiceNo={invoice.taxInvoiceNo}
+          access={access}
+          failed={accessFailed && !access}
+        />
+      ) : null}
       <InvoiceSummaryCard invoice={invoice} paidAmount={paidAmount} />
       <InvoicePaymentsSection
         clientId={clientId}
         invoice={invoice}
         payments={payments}
+        locked={locked}
         loading={paymentsLoading}
+        failed={paymentsLoading && paymentsFailed}
       />
     </div>
   );

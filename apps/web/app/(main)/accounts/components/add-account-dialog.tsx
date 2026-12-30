@@ -7,7 +7,6 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
-import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -25,17 +24,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import { createAccount } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { createdHref, notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
+import { AccountIdentityFields } from "./account-identity-fields";
 
 /** Same rules the server checks (packages/shared). */
 const formSchema = accountCreateSchema;
@@ -46,7 +41,7 @@ export default function AddAccountDialog() {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [addingType, setAddingType] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
 
   const accountTypes = useLookupStore((state) => state.accountTypes);
@@ -59,18 +54,25 @@ export default function AddAccountDialog() {
     },
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   async function onSubmit(data: FormOutput) {
     try {
       setIsSubmitting(true);
-      await createAccount({ activeCompany, data, user });
+      setError("");
+      const created = await createAccount({ activeCompany, data, user });
 
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to add account", error);
+      notifySuccess(
+        `Account created · ${data.name.trim()}`,
+        createdHref("/accounts", created),
+      );
+    } catch (err) {
+      console.error("Failed to add account", err);
+      setError(
+        errorMessage(err, "Couldn’t create the account. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -99,6 +101,7 @@ export default function AddAccountDialog() {
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setError("");
           setOpen(true);
           return;
         }
@@ -117,84 +120,15 @@ export default function AddAccountDialog() {
           className={ruledDialogContentClass}
         >
           <RuledDialogHeader
-            eyebrow="( New account · Chart of accounts )"
-            lead="Open a"
-            title="new account."
+            eyebrow="Finance · Chart of accounts"
+            lead="New"
+            title="account."
             description="Accounts hold balances that transactions move money between."
           />
           <form id="add-account-form" onSubmit={form.handleSubmit(onSubmit)}>
             <RuledDialogSection label="01 / Identity">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Account name</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        placeholder="e.g. Cash in hand, BOC current account"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="accountType"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Account type</FormLabel>
-                    <Select
-                      onValueChange={(value) => {
-                        if (value === "__new__") {
-                          setAddingType(true);
-                          return;
-                        }
-
-                        field.onChange(value);
-                      }}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select an account type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent position="popper" side="bottom">
-                        {accountTypes.map((accountType) => (
-                          <SelectItem
-                            key={accountType.id}
-                            value={accountType.name}
-                          >
-                            {accountType.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="__new__">
-                          <Plus />
-                          Create new account type
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <QuickAddLookupDialog
-                collectionKey="account-types"
-                entityLabel="Account type"
-                open={addingType}
-                onOpenChange={setAddingType}
-                onCreated={(name) =>
-                  form.setValue("accountType", name, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  })
-                }
+              <AccountIdentityFields
+                typeNames={accountTypes.map((type) => type.name)}
               />
             </RuledDialogSection>
 
@@ -204,7 +138,7 @@ export default function AddAccountDialog() {
                 name="balance"
                 render={({ field }) => (
                   <FormItem className="sm:col-span-2">
-                    <FormLabel>Initial balance</FormLabel>
+                    <FormLabel>Opening balance</FormLabel>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs text-muted-foreground">
                         LKR
@@ -233,7 +167,7 @@ export default function AddAccountDialog() {
               />
             </RuledDialogSection>
           </form>
-          <RuledDialogFooter summary={summary}>
+          <RuledDialogFooter summary={summary} error={error}>
             <Button
               type="button"
               variant="ghost"

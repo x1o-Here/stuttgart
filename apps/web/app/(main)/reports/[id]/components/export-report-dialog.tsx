@@ -399,7 +399,7 @@ export default function ExportReportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Export · ${reportName} )`}
+          eyebrow={`Export · ${reportName}`}
           lead="Export"
           title="this report."
           description="Exports use the filters currently applied on the page."

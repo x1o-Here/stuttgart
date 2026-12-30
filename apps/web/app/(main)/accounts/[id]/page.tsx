@@ -1,8 +1,10 @@
 "use client";
 
+import { isManagedAccount } from "@stuttgart/shared/constants/client-account";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import {
@@ -11,11 +13,12 @@ import {
 } from "@/contexts/useAccountsContext";
 import { toDate } from "@/lib/helpers/to-date";
 import { isActiveTransaction } from "@/lib/helpers/transaction-tags";
+import { EditAccountDialog } from "./components/edit-account-dialog";
 import { transactionsColumns } from "./components/transactions-columns";
 import { TransactionsDataTable } from "./components/transactions-table";
 
 function AccountPageContent({ accountId }: { accountId: string }) {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const account = accounts.find((acc) => acc.id === accountId);
 
   const transactionsWithRB = useMemo(() => {
@@ -68,7 +71,7 @@ function AccountPageContent({ accountId }: { accountId: string }) {
 
   if (loading) {
     return (
-      <div className="flex h-full flex-col bg-card font-sans">
+      <div className="page page-fill">
         <div className="p-4 md:p-6">
           <LoadingState
             message="Loading account..."
@@ -80,10 +83,21 @@ function AccountPageContent({ accountId }: { accountId: string }) {
     );
   }
 
+  if (error) {
+    return (
+      <LoadError
+        variant="page"
+        what="this account"
+        back={{ href: "/accounts", label: "accounts" }}
+      />
+    );
+  }
+
   if (!account) {
     return <AccountNotFound />;
   }
 
+  const managed = isManagedAccount(account);
   const credits = account.transactions.filter(
     (tx) => tx.type === "credit" && isActiveTransaction(tx.tags),
   ).length;
@@ -92,19 +106,22 @@ function AccountPageContent({ accountId }: { accountId: string }) {
   ).length;
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
         back={{ href: "/accounts", label: "Accounts" }}
-        eyebrow={`( Accounts · ${account.accountType || "Unassigned"} )`}
+        eyebrow={`Accounts · ${account.accountType || "Unassigned"}`}
         title={account.name}
-        description={`${credits} credits · ${debits} debits`}
+        description={`${credits} credits · ${debits} debits${managed ? " · name and type set by the app" : ""}`}
         actions={
-          <HeaderFigure
-            label="( Current balance )"
-            unit="LKR"
-            value={formattedAmount}
-            tone={account.balance < 0 ? "negative" : "default"}
-          />
+          <>
+            <HeaderFigure
+              label="Current balance"
+              unit="LKR"
+              value={formattedAmount}
+              tone={account.balance < 0 ? "negative" : "default"}
+            />
+            {managed ? null : <EditAccountDialog account={account} />}
+          </>
         }
       />
 
@@ -118,8 +135,8 @@ function AccountPageContent({ accountId }: { accountId: string }) {
 
 function AccountNotFound() {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-      <span className="eyebrow">( Not found )</span>
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+      <span className="eyebrow">Not found</span>
       <p className="heading text-2xl">
         <span className="text-muted-foreground">This account</span> doesn’t
         exist.

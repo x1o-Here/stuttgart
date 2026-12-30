@@ -29,7 +29,7 @@ export const clientsColumns: ColumnDef<Client>[] = [
   },
   {
     accessorKey: "contactNo",
-    header: "Contact",
+    header: "Phone",
     size: 140,
     cell: ({ row }) => (
       <TruncatedText className="font-mono text-xs tabular-nums">

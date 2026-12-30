@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { onLiveCollection } from "@/lib/data/live";
@@ -24,7 +25,6 @@ const VALID_STATUSES: InvoiceStatus[] = [
   "issued",
   "paid",
   "partial",
-  "overdue",
   "cancelled",
 ];
 
@@ -52,6 +52,7 @@ export default function ClientInvoicesSection({
   const { activeCompany } = useAuth();
   const [invoices, setInvoices] = useState<ClientInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const columns = useMemo(() => getInvoicesColumns(client.id), [client.id]);
 
@@ -63,6 +64,7 @@ export default function ClientInvoicesSection({
     }
 
     setLoading(true);
+    setFailed(false);
 
     const unsubscribe = onLiveCollection(
       "ledger",
@@ -118,13 +120,15 @@ export default function ClientInvoicesSection({
       },
       (error) => {
         console.error("Failed to fetch invoices:", error);
-        setLoading(false);
+        setFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
 
     return unsubscribe;
   }, [activeCompany, client.id]);
+
+  if (loading && failed) return <LoadError what="this client’s invoices" />;
 
   if (loading) {
     return (

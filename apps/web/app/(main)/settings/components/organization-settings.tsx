@@ -6,6 +6,8 @@ import { useAuth } from "@/contexts/auth-context";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { setCompanyVatRegistered } from "@/lib/data/identity";
 import { dataChanged } from "@/lib/data/live";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 
 /** Settings → Organization → Tax: whether the company charges and claims VAT. */
 export function VatSetting({
@@ -36,9 +38,15 @@ export function VatSetting({
     try {
       await setCompanyVatRegistered(user, company, next);
       dataChanged();
+      notifySuccess(next ? "VAT turned on" : "VAT turned off");
     } catch (saveError) {
       console.error("Failed to update the VAT setting", saveError);
-      setError("Couldn’t save the VAT setting.");
+      setError(
+        errorMessage(
+          saveError,
+          "Couldn’t save the VAT setting. Please try again.",
+        ),
+      );
       setPending(null);
     } finally {
       setSaving(false);

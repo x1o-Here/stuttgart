@@ -295,6 +295,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
       }));
     } catch (err) {
       console.error("[useLookupStore] Failed to fetch lookups:", err);
+      if (get().activeCompanyId !== companyId) return; // company switched meanwhile
       set({
         loading: {
           "account-types": false,
@@ -320,7 +321,7 @@ export const useLookupStore = create<LookupState>((set, get) => ({
       isSystemAccountTypeName(data.name)
     ) {
       throw new Error(
-        `The "${data.name.trim()}" account type is system-managed and cannot be created manually.`,
+        `“${data.name.trim()}” is a built-in account type, so you don’t need to add it.`,
       );
     }
 
@@ -437,3 +438,14 @@ export const useLookupStore = create<LookupState>((set, get) => ({
     await batch.commit();
   },
 }));
+
+/**
+ * True when a list couldn't be loaded at all. A failed background refresh
+ * keeps the lists already on screen, so it doesn't count.
+ */
+export const useLookupFailed = (key: CollectionKey) =>
+  useLookupStore(
+    (state) =>
+      state.error[key] !== null &&
+      !(state.activeCompanyId && state.cacheByCompany[state.activeCompanyId]),
+  );

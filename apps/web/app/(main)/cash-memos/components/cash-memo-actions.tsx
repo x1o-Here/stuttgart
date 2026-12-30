@@ -1,7 +1,10 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import type { CashMemoStatus } from "@stuttgart/shared/schemas/cash-memos";
+import {
+  type CashMemoInvoiceRef,
+  memoOnInvoiceMessage,
+} from "@stuttgart/shared/schemas/cash-memos";
 import { ArrowUpRight, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,10 +13,15 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { deleteCashMemo } from "@/lib/data/cash-memos";
+import { notifySuccess } from "@/lib/helpers/notify";
 
-type MemoRef = { id: string; billNo: number; status?: CashMemoStatus };
+type MemoRef = {
+  id: string;
+  billNo: number;
+  invoice?: CashMemoInvoiceRef | null;
+};
 
-/** "Delete cash memo 0012?" — its trips go back to draft. */
+/** "Delete cash memo 0012?" — its trips can be billed again. */
 export function DeleteCashMemoDialog({
   memo,
   open,
@@ -38,6 +46,7 @@ export function DeleteCashMemoDialog({
       await deleteCashMemo(activeCompany, memo.id);
       onOpenChange(false);
       onDeleted?.();
+      notifySuccess(`Cash memo deleted · ${billNo}`);
     } catch (deleteError) {
       console.error("Failed to delete cash memo", deleteError);
       setError(
@@ -61,10 +70,10 @@ export function DeleteCashMemoDialog({
       onConfirm={() => void handleDelete()}
       keepOpen
       pending={deleting}
-      eyebrow={`( Delete · Cash memo ${billNo} )`}
+      eyebrow={`Delete · Cash memo ${billNo}`}
       lead="Delete"
       title={`cash memo ${billNo}?`}
-      description="Its trips go back to draft on their running charts, so they can be put on another memo."
+      description="Its trips go back to Not billed on their trip records, so they can be put on another memo."
       confirmLabel={deleting ? "Deleting…" : "Delete cash memo"}
       cancelLabel="Keep it"
     >
@@ -77,7 +86,9 @@ export function DeleteCashMemoDialog({
 export function CashMemoActions({ memo }: { memo: MemoRef }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** An invoiced memo can't be edited or deleted. */
-  const locked = memo.status === "invoiced";
+  const locked = memo.invoice
+    ? memoOnInvoiceMessage(memo.invoice.taxInvoiceNo)
+    : undefined;
   const billNo = formatSequence(memo.billNo);
 
   return (
@@ -86,6 +97,8 @@ export function CashMemoActions({ memo }: { memo: MemoRef }) {
     // biome-ignore lint/a11y/useKeyWithClickEvents: event boundary only
     <div
       className="flex items-center justify-end gap-0.5"
+      // On the group: disabled buttons don't show their own.
+      title={locked}
       onClick={(event) => event.stopPropagation()}
     >
       {locked ? (
@@ -93,7 +106,6 @@ export function CashMemoActions({ memo }: { memo: MemoRef }) {
           variant="ghost"
           size="icon-sm"
           disabled
-          title="On an invoice; delete the invoice to change this memo"
           aria-label={`Edit cash memo ${billNo}`}
         >
           <Pencil />
@@ -117,12 +129,7 @@ export function CashMemoActions({ memo }: { memo: MemoRef }) {
         variant="ghost"
         size="icon-sm"
         aria-label={`Delete cash memo ${billNo}`}
-        disabled={locked}
-        title={
-          locked
-            ? "On an invoice; delete the invoice to change this memo"
-            : undefined
-        }
+        disabled={!!locked}
         className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
         onClick={() => setConfirmDelete(true)}
       >

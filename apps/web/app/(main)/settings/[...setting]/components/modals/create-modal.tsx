@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { isSystemAccountTypeName } from "@/lib/constants/client-account";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { LookupFormFields } from "./lookup-form-fields";
 
 export const formSchema = z.object({
@@ -77,7 +79,7 @@ export default function CreateModal({
   async function onSubmit(data: FormSchema) {
     if (isAccountType && isSystemAccountTypeName(data.name)) {
       setFormError(
-        `The "${data.name.trim()}" account type is system-managed and cannot be created manually.`,
+        `“${data.name.trim()}” is a built-in account type, so you don’t need to add it.`,
       );
       return;
     }
@@ -92,12 +94,14 @@ export default function CreateModal({
       form.reset();
       setOpen(false);
       onCreated?.(data.name.trim());
+      notifySuccess(`${entityLabel} created · ${data.name.trim()}`);
     } catch (error) {
       console.error(`Failed to create ${entityLabel}`, error);
       setFormError(
-        error instanceof Error
-          ? error.message
-          : `Failed to create ${entityLabel.toLowerCase()}.`,
+        errorMessage(
+          error,
+          `Couldn’t create the ${entityLabel.toLowerCase()}. Please try again.`,
+        ),
       );
     } finally {
       setIsSubmitting(false);
@@ -122,10 +126,10 @@ export default function CreateModal({
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( Settings · ${entityLabel}s )`}
-          lead="Add a"
+          eyebrow={`Settings · ${entityLabel}s`}
+          lead="New"
           title={`${lower}.`}
-          description={`New ${lower}s appear in the pickers across the app straight away.`}
+          description={`You can pick new ${lower}s in forms straight away.`}
         />
         <form
           id={formId}
@@ -157,7 +161,7 @@ export default function CreateModal({
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
-            {isSubmitting ? "Adding…" : `Add ${lower}`}
+            {isSubmitting ? "Creating…" : `Create ${lower}`}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

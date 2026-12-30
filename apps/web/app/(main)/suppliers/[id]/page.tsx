@@ -14,6 +14,7 @@ import { ArrowUpRight, FilePlus2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -28,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useSupplier, useSupplierInvoices } from "@/hooks/use-suppliers";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
   SUPPLIER_INVOICE_STATUS_META,
   type SupplierInvoice,
@@ -62,9 +64,12 @@ export default function SupplierDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const supplierId = params.id;
-  const { supplier, loading } = useSupplier(supplierId);
-  const { invoices, loading: invoicesLoading } =
-    useSupplierInvoices(supplierId);
+  const { supplier, loading, error } = useSupplier(supplierId);
+  const {
+    invoices,
+    loading: invoicesLoading,
+    error: invoicesError,
+  } = useSupplierInvoices(supplierId);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | SupplierInvoiceStatus>("all");
 
@@ -88,9 +93,7 @@ export default function SupplierDetailPage() {
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.date.getTime()
-              ? row.original.date.toLocaleDateString()
-              : "–"}
+            {row.original.date.getTime() ? formatDate(row.original.date) : "–"}
           </span>
         ),
       },
@@ -186,7 +189,7 @@ export default function SupplierDetailPage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading supplier..."
           variant="skeleton"
@@ -196,10 +199,20 @@ export default function SupplierDetailPage() {
     );
   }
 
+  if (error) {
+    return (
+      <LoadError
+        variant="page"
+        what="this supplier"
+        back={{ href: "/suppliers", label: "suppliers" }}
+      />
+    );
+  }
+
   if (!supplier) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This supplier</span> doesn’t
           exist.
@@ -217,7 +230,7 @@ export default function SupplierDetailPage() {
   const active = supplier.status === "active";
   const facts = [
     {
-      label: "01 / Status",
+      label: "Status",
       value: (
         <Badge variant={active ? "success" : "neutral"}>
           {active ? "Active" : "Inactive"}
@@ -225,11 +238,11 @@ export default function SupplierDetailPage() {
       ),
     },
     {
-      label: "02 / TIN",
+      label: "TIN",
       value: <span className="font-mono">{supplier.tin || "–"}</span>,
     },
     {
-      label: "03 / Supplier type",
+      label: "Supplier type",
       value: supplier.supplierType ? (
         <Badge variant="neutral">{supplier.supplierType}</Badge>
       ) : (
@@ -237,11 +250,11 @@ export default function SupplierDetailPage() {
       ),
     },
     {
-      label: "04 / Contact",
+      label: "Phone",
       value: <span className="font-mono">{supplier.contactNo || "–"}</span>,
     },
     {
-      label: "05 / Address",
+      label: "Address",
       value: (
         <span className="whitespace-pre-wrap">{supplier.address || "–"}</span>
       ),
@@ -249,30 +262,32 @@ export default function SupplierDetailPage() {
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/suppliers", label: "Suppliers" }}
-        eyebrow={`( Suppliers · ${supplier.supplierType || "Supplier record"} )`}
+        eyebrow={`Suppliers · ${supplier.supplierType || "Supplier record"}`}
         title={supplier.name}
         description={supplier.tin ? `TIN ${supplier.tin}` : undefined}
         actions={
           <>
             <HeaderFigure
-              label="( Outstanding )"
+              label="Outstanding"
               unit="LKR"
-              value={money(outstanding)}
+              value={
+                invoicesLoading || invoicesError ? "–" : money(outstanding)
+              }
             />
             <Button asChild>
               <Link href={`/suppliers/${supplier.id}/invoices/new`}>
                 <FilePlus2 />
-                Submit invoice
+                New supplier invoice
               </Link>
             </Button>
           </>
         }
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-5">
+      <dl className="cell-grid sm:grid-cols-2 xl:grid-cols-5">
         {facts.map((fact) => (
           <div
             key={fact.label}
@@ -286,7 +301,7 @@ export default function SupplierDetailPage() {
         ))}
       </dl>
 
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <div data-plain className="flex flex-wrap items-center gap-2">
         <EditSupplierDialog supplier={supplier} />
         <ChangeSupplierStatusDialog supplier={supplier} />
       </div>
@@ -334,13 +349,15 @@ export default function SupplierDetailPage() {
               rows={4}
             />
           </div>
+        ) : invoicesError ? (
+          <LoadError what="this supplier’s invoices" />
         ) : (
           <RuledTable
             table={table}
             emptyMessage={
               invoices.length
                 ? "No invoices match these filters."
-                : "No invoices yet. Submit the first one from the header."
+                : "No invoices yet. Create the first one from the header."
             }
             onRowClick={(invoice) =>
               router.push(`/suppliers/${supplier.id}/invoices/${invoice.id}`)

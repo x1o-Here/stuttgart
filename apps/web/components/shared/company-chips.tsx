@@ -9,7 +9,7 @@ type CompanyChipsProps = {
   className?: string;
 };
 
-/** Companies as small 2px-corner chips; the active one is brand-tinted. */
+/** Companies as small chips; the active one is marked with a brand dot. */
 export function CompanyChips({
   companies,
   activeId,
@@ -34,12 +34,12 @@ export function CompanyChips({
             className={cn(
               "inline-flex max-w-full items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-medium",
               active
-                ? "bg-brand-soft text-brand"
+                ? "bg-accent text-foreground ring-1 ring-inset ring-input"
                 : "bg-surface-muted text-muted-foreground ring-1 ring-inset ring-border",
             )}
           >
             {active && (
-              <span className="size-1.5 shrink-0 rounded-full bg-current" />
+              <span className="size-1.5 shrink-0 rounded-[1px] bg-brand" />
             )}
             <span className="truncate">{company.name}</span>
           </span>

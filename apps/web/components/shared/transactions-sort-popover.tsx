@@ -18,41 +18,36 @@ export type SortOption = {
 
 interface SortPopoverProps {
   onSortChange: (column: string, direction: "asc" | "desc") => void;
+  /** The first one must match the table's initial sort. */
   options?: readonly SortOption[];
-  /** Label of the option matching the table's initial sort, if any. */
-  initialLabel?: string | null;
 }
 
 const TRANSACTION_OPTIONS: readonly SortOption[] = [
-  { label: "Date · newest first", column: "date", direction: "desc" },
-  { label: "Date · oldest first", column: "date", direction: "asc" },
-  { label: "Amount · high to low", column: "amount", direction: "desc" },
-  { label: "Amount · low to high", column: "amount", direction: "asc" },
+  { label: "Newest first", column: "date", direction: "desc" },
+  { label: "Oldest first", column: "date", direction: "asc" },
+  { label: "Amount, high to low", column: "amount", direction: "desc" },
+  { label: "Amount, low to high", column: "amount", direction: "asc" },
 ];
 
 /** Toolbar sort control: outline button + popover list with a check mark. */
 export function SortPopover({
   onSortChange,
   options = TRANSACTION_OPTIONS,
-  initialLabel = options[0]?.label ?? null,
 }: SortPopoverProps) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(initialLabel);
+  const [selected, setSelected] = useState(options[0].label);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          aria-label={selected ? `Sort: ${selected}` : "Sort"}
-        >
+        <Button variant="outline" aria-label={`Sort: ${selected}`}>
           <ArrowUpDown />
-          <span className="hidden sm:inline">Sort</span>
+          Sort: {selected}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-0">
         <div className="border-b px-3 py-2">
-          <span className="eyebrow">( Sort by )</span>
+          <span className="eyebrow">Sort by</span>
         </div>
         <Command>
           <CommandList>

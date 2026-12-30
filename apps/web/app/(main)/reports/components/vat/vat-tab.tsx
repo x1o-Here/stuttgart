@@ -9,10 +9,12 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { Badge } from "@/components/ui/badge";
 import { useVatLedger } from "@/hooks/use-vat-ledger";
+import { formatDate } from "@/lib/helpers/format-date";
 import { VAT_RATE } from "@/lib/invoices/money";
 import { taxQuarterOf } from "@/lib/vat/quarters";
 import { VAT_STATUS_META, type VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -65,7 +67,7 @@ function Tile({
 
 /** Reports → VAT: quarterly output vs input VAT, payable and paid. */
 export function VatTab() {
-  const { rows, totals, loading } = useVatLedger();
+  const { rows, totals, loading, error } = useVatLedger();
   const currentKey = taxQuarterOf(new Date()).key;
   const current = rows.find((row) => row.quarter.key === currentKey);
 
@@ -81,15 +83,21 @@ export function VatTab() {
               {row.original.quarter.label}
             </span>
             <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-              {row.original.quarter.startDate.toLocaleDateString()} –{" "}
-              {row.original.quarter.endDate.toLocaleDateString()}
+              {formatDate(row.original.quarter.startDate)} –{" "}
+              {formatDate(row.original.quarter.endDate)}
             </span>
           </div>
         ),
       },
       {
         id: "output",
-        header: () => <div className="text-right">Outgoing VAT</div>,
+        header: () => (
+          <div className="py-2 text-right leading-tight">
+            Output VAT
+            <br />
+            (sales)
+          </div>
+        ),
         size: 140,
         cell: ({ row }) => (
           <div className="text-right font-mono tabular-nums">
@@ -99,7 +107,13 @@ export function VatTab() {
       },
       {
         id: "input",
-        header: () => <div className="text-right">Incoming VAT</div>,
+        header: () => (
+          <div className="py-2 text-right leading-tight">
+            Input VAT
+            <br />
+            (purchases)
+          </div>
+        ),
         size: 140,
         cell: ({ row }) => (
           <div className="text-right font-mono tabular-nums">
@@ -179,6 +193,8 @@ export function VatTab() {
     getCoreRowModel: getCoreRowModel(),
   });
 
+  if (error) return <LoadError what="the VAT figures" />;
+
   if (loading) {
     return (
       <div className="p-4">
@@ -192,20 +208,20 @@ export function VatTab() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col divide-y">
-      <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+    <div className="stack flex-1">
+      <div className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
         <Tile
-          label={`01 / Outgoing VAT · ${current?.quarter.label ?? "this quarter"}`}
+          label={`Output VAT (sales) · ${current?.quarter.label ?? "this quarter"}`}
           value={money(current?.outputVat ?? 0)}
           caption={`${current?.outgoing.length ?? 0} client invoices`}
         />
         <Tile
-          label="02 / Incoming VAT · this quarter"
+          label="Input VAT (purchases) · this quarter"
           value={money(current?.inputVat ?? 0)}
           caption={`${current?.incoming.length ?? 0} supplier invoices`}
         />
         <Tile
-          label="03 / Due VAT · this quarter"
+          label="Due VAT · this quarter"
           value={signed(current?.due ?? 0)}
           caption={
             (current?.due ?? 0) < 0
@@ -215,13 +231,13 @@ export function VatTab() {
           tone={(current?.due ?? 0) < 0 ? "muted" : "default"}
         />
         <Tile
-          label="04 / Payable outstanding"
+          label="Payable outstanding"
           value={money(totals.payableOutstanding)}
           caption="Ended quarters not yet paid"
           tone={totals.payableOutstanding > 0 ? "warning" : "default"}
         />
         <Tile
-          label="05 / VAT paid · this tax year"
+          label="VAT paid · this tax year"
           value={money(totals.paidThisYear)}
           caption="From 1 April"
         />
@@ -231,8 +247,8 @@ export function VatTab() {
         <div className="flex flex-col gap-1 px-4 py-3">
           <TableCaption label="VAT by quarter" count={rows.length} />
           <p className="font-mono text-xs text-muted-foreground">
-            Due VAT = Outgoing VAT − Incoming VAT · {Math.round(VAT_RATE * 100)}
-            % · by invoice date · tax year from 1 April
+            Due VAT = Output VAT − Input VAT · {Math.round(VAT_RATE * 100)}% ·
+            by invoice date · tax year from 1 April
           </p>
         </div>
         <RuledTable

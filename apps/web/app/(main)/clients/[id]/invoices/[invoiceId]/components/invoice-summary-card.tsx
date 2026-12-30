@@ -1,6 +1,7 @@
 "use client";
 
 import type * as React from "react";
+import { DotMeter } from "@/components/shared/dots";
 import type { ClientInvoiceDocument } from "../../../invoice-model";
 import {
   invoiceHasVat,
@@ -47,9 +48,9 @@ export default function InvoiceSummaryCard({
       : outstandingFromPayments(invoice.totalIncludingVat, paidAmount);
 
   const hasVat = invoiceHasVat(invoice);
-  const entries: { label: string; value: React.ReactNode }[] = [
+  const facts: { label: string; value: React.ReactNode }[] = [
     {
-      label: "Purchaser",
+      label: "Client",
       value: <span>{invoice.client.name || "–"}</span>,
     },
     {
@@ -65,21 +66,30 @@ export default function InvoiceSummaryCard({
           },
         ]
       : []),
-    { label: "Paid", value: <Money value={paidAmount} /> },
+    {
+      label: "Paid",
+      value: (
+        <span className="flex flex-col gap-2">
+          <Money value={paidAmount} />
+          <DotMeter
+            value={paidAmount}
+            max={invoice.totalIncludingVat}
+            label="Share of the invoice paid"
+            rows={2}
+          />
+        </span>
+      ),
+    },
     {
       label: "Outstanding",
       value: <Money value={outstanding} strong />,
     },
   ];
   // Numbered after filtering so the labels stay 01, 02, … without gaps.
-  const facts = entries.map((entry, index) => ({
-    ...entry,
-    label: `${String(index + 1).padStart(2, "0")} / ${entry.label}`,
-  }));
 
   return (
     <dl
-      className={`grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 ${hasVat ? "2xl:grid-cols-6" : "2xl:grid-cols-4"}`}
+      className={`cell-grid sm:grid-cols-2 ${hasVat ? "lg:grid-cols-3" : "xl:grid-cols-4"}`}
     >
       {facts.map((fact) => (
         <div

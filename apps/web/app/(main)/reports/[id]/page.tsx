@@ -4,7 +4,9 @@ import { CircleX, Download, Filter, Save, Search, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TransactionTypeFilterSelect } from "@/components/shared/transaction-type-filter-select";
@@ -39,6 +41,9 @@ import {
 } from "@/contexts/useAccountsContext";
 import { useCustomReport } from "@/hooks/use-custom-reports";
 import { saveReportFilters } from "@/lib/data/vat-reports";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { matchesTagFilter, TAG_OPTIONS } from "@/lib/helpers/transaction-tags";
 import ExportReportDialog from "./components/export-report-dialog";
 import ShareReportDialog from "./components/share-report-dialog";
@@ -47,7 +52,11 @@ function CustomReportPageContent() {
   const params = useParams();
   const reportId = typeof params.id === "string" ? params.id : undefined;
   const { report, loading, error } = useCustomReport(reportId);
-  const { accounts } = useAccountsContext();
+  const {
+    accounts,
+    loading: accountsLoading,
+    error: accountsError,
+  } = useAccountsContext();
   const { activeCompany } = useAuth();
 
   const [accountFilter, setAccountFilter] = useState("all");
@@ -59,6 +68,8 @@ function CustomReportPageContent() {
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [filtersHydrated, setFiltersHydrated] = useState(false);
 
   useEffect(() => {
@@ -70,8 +81,8 @@ function CustomReportPageContent() {
       setDepartmentFilter(report.filters.departmentFilter || "all");
       setVehicleFilter(report.filters.vehicleFilter || "all");
       setTagFilter(
-        Array.isArray(report.filters.tagFilter) &&
-          report.filters.tagFilter.length
+        // An empty list is a saved "All statuses".
+        Array.isArray(report.filters.tagFilter)
           ? report.filters.tagFilter
           : ["active"],
       );
@@ -197,24 +208,8 @@ function CustomReportPageContent() {
 
       if (query) {
         const description = (tx.description || "").toLowerCase();
-        const localeDate = tx.date.toLocaleDateString().toLowerCase();
-        const isoDate = tx.date.toISOString().slice(0, 10);
-        const day = String(tx.date.getDate());
-        const month = String(tx.date.getMonth() + 1);
-        const year = String(tx.date.getFullYear());
-        const paddedDay = day.padStart(2, "0");
-        const paddedMonth = month.padStart(2, "0");
-        const slashDate = `${paddedDay}/${paddedMonth}/${year}`;
-        const dashDate = `${paddedDay}-${paddedMonth}-${year}`;
-
         const matchesDescription = description.includes(query);
-        const matchesDate =
-          localeDate.includes(query) ||
-          isoDate.includes(query) ||
-          slashDate.includes(query) ||
-          dashDate.includes(query) ||
-          `${day}/${month}/${year}`.includes(query) ||
-          `${month}/${day}/${year}`.includes(query);
+        const matchesDate = dateSearchText(tx.date).includes(query);
 
         if (!matchesDescription && !matchesDate) return false;
       }
@@ -249,17 +244,16 @@ function CustomReportPageContent() {
     setTransactionSearch("");
   }
 
-  async function handleSaveFilters() {
-    if (!activeCompany || !reportId || !report) return;
+  const nextFilters = {
+    accountFilter,
+    typeFilter,
+    departmentFilter,
+    vehicleFilter,
+    tagFilter,
+  };
 
-    const nextFilters = {
-      accountFilter,
-      typeFilter,
-      departmentFilter,
-      vehicleFilter,
-      tagFilter,
-    };
-    const prev = report.filters;
+  function askSaveDefaultView() {
+    const prev = report?.filters;
     const unchanged =
       prev &&
       prev.accountFilter === nextFilters.accountFilter &&
@@ -269,41 +263,66 @@ function CustomReportPageContent() {
       JSON.stringify(prev.tagFilter ?? []) ===
         JSON.stringify(nextFilters.tagFilter);
 
-    if (unchanged) return;
+    if (unchanged) {
+      notifySuccess("This is already the default view");
+      return;
+    }
+    setSaveError(null);
+    setConfirmSave(true);
+  }
+
+  async function saveDefaultView() {
+    if (!activeCompany || !reportId || !report) return;
 
     setSaving(true);
+    setSaveError(null);
     try {
       await saveReportFilters({ activeCompany, reportId, nextFilters });
+      setConfirmSave(false);
+      notifySuccess("Default view saved");
     } catch (err) {
       console.error("Failed to save report filters:", err);
+      setSaveError(
+        errorMessage(err, "Couldn’t save the default view. Please try again."),
+      );
     } finally {
       setSaving(false);
     }
   }
 
-  let tagButtonLabel = "All";
+  let tagButtonLabel = "All statuses";
   if (tagFilter.length === 1) {
     tagButtonLabel =
       tagFilter[0].charAt(0).toUpperCase() + tagFilter[0].slice(1);
   } else if (tagFilter.length > 1) {
-    tagButtonLabel = "Displaying";
+    tagButtonLabel = `${tagFilter.length} statuses`;
   }
 
-  if (loading) {
+  if (error || accountsError) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <LoadError
+        variant="page"
+        what="this report"
+        back={{ href: "/reports", label: "reports" }}
+      />
+    );
+  }
+
+  if (loading || accountsLoading) {
+    return (
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading report..." variant="bar" />
       </div>
     );
   }
 
-  if (error || !report) {
+  if (!report) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
-          <span className="text-muted-foreground">This report</span>{" "}
-          {error ? "could not be loaded." : "doesn’t exist."}
+          <span className="text-muted-foreground">This report</span> doesn’t
+          exist.
         </p>
         <Link
           href="/reports"
@@ -317,11 +336,9 @@ function CustomReportPageContent() {
 
   const period =
     report.fromDate && report.toDate
-      ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
+      ? `${formatDate(report.fromDate)} – ${formatDate(report.toDate)}`
       : "No period set";
   const accountCount = report.accountIds?.length || 0;
-  const tabTrigger =
-    "h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 font-normal text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
   const th =
     "font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 last:pr-4 md:first:pl-6 md:last:pr-6";
   const td = "py-2.5 first:pl-4 last:pr-4 md:first:pl-6 md:last:pr-6";
@@ -329,10 +346,10 @@ function CustomReportPageContent() {
     `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}`;
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        eyebrow="( Reports · Custom )"
+        eyebrow="Reports · Custom"
         title={report.name}
         description={`${period} · ${accountCount} account${accountCount === 1 ? "" : "s"}`}
         actions={
@@ -340,11 +357,11 @@ function CustomReportPageContent() {
             <Button
               type="button"
               variant="outline"
-              onClick={handleSaveFilters}
+              onClick={askSaveDefaultView}
               disabled={saving}
             >
               <Save />
-              {saving ? "Saving…" : "Save filters"}
+              Save as default view
             </Button>
             <Button
               type="button"
@@ -363,25 +380,25 @@ function CustomReportPageContent() {
       />
 
       {report.description ? (
-        <p className="max-w-3xl px-4 py-3 text-sm text-muted-foreground md:px-6">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           {report.description}
         </p>
       ) : null}
 
       <Tabs
+        data-plain
         defaultValue="accounts"
-        className="flex min-h-[24rem] flex-1 flex-col gap-0"
+        className="flex min-h-[24rem] flex-1 flex-col gap-4"
       >
-        <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0 px-4 md:px-6">
-          <TabsTrigger value="accounts" className={tabTrigger}>
-            01 / Account summary
-          </TabsTrigger>
-          <TabsTrigger value="transactions" className={tabTrigger}>
-            02 / Transactions
-          </TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="accounts">Account summary</TabsTrigger>
+          <TabsTrigger value="transactions">Transactions</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="accounts" className="mt-0 overflow-auto">
+        <TabsContent
+          value="accounts"
+          className="flex-none overflow-auto rounded-lg border bg-card"
+        >
           <Table>
             <TableHeader className="bg-surface-muted">
               <TableRow className="hover:bg-transparent">
@@ -433,7 +450,10 @@ function CustomReportPageContent() {
           </Table>
         </TabsContent>
 
-        <TabsContent value="transactions" className="mt-0 flex flex-col">
+        <TabsContent
+          value="transactions"
+          className="flex flex-none flex-col overflow-hidden rounded-lg border bg-card"
+        >
           <div className="flex flex-col gap-3 px-4 py-3 md:px-6">
             <div className="flex items-baseline gap-3">
               <span className="eyebrow normal-case tracking-normal">
@@ -571,7 +591,7 @@ function CustomReportPageContent() {
                       <TableCell
                         className={`font-mono text-xs tabular-nums text-muted-foreground ${td}`}
                       >
-                        {tx.date.toLocaleDateString()}
+                        {formatDate(tx.date)}
                       </TableCell>
                       <TableCell
                         className={`font-medium text-foreground ${td}`}
@@ -610,6 +630,21 @@ function CustomReportPageContent() {
         </TabsContent>
       </Tabs>
 
+      <ConfirmationDialog
+        open={confirmSave}
+        onOpenChange={setConfirmSave}
+        onConfirm={saveDefaultView}
+        eyebrow="Default view"
+        lead="Save as"
+        title="default view?"
+        description="Everyone who opens this report will start with the filters you have now. This replaces the current default view."
+        confirmLabel={saving ? "Saving…" : "Save as default view"}
+        cancelLabel="Cancel"
+        destructive={false}
+        pending={saving}
+        keepOpen
+        error={saveError}
+      />
       <ShareReportDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
@@ -621,7 +656,7 @@ function CustomReportPageContent() {
         reportName={report.name}
         periodLabel={
           report.fromDate && report.toDate
-            ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
+            ? `${formatDate(report.fromDate)} – ${formatDate(report.toDate)}`
             : "-"
         }
         fromDate={report.fromDate}

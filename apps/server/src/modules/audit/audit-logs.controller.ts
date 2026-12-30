@@ -2,6 +2,7 @@ import { Controller, Get } from "@nestjs/common";
 import type { AuditLogDto } from "@stuttgart/shared/schemas/identity";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { type AuthUser, CurrentUser, Roles } from "../auth/index.js";
+import { findRecords } from "./audit-records.js";
 
 /** Users page → Audit log tab. */
 @Controller("audit-logs")
@@ -27,6 +28,12 @@ export class AuditLogsController {
                 company: { select: { name: true } },
             },
         });
+        // Records of a company the reader isn't in can't be opened, so they aren't looked up.
+        const canOpen = (companyId: string | null) => !!companyId && user.companyIds.includes(companyId);
+        const records = await findRecords(
+            this.prisma,
+            logs.flatMap((log) => (log.entityId && canOpen(log.companyId) ? log.entityId : [])),
+        );
         return logs.map((log) => {
             const name = log.user ? log.user.username || log.user.email || log.userId : "";
             return {
@@ -38,8 +45,7 @@ export class AuditLogsController {
                 userId: log.userId ?? "",
                 // Tell a removed account apart from a new one reusing the name/email.
                 username: log.user && !log.user.entityStatus ? `${name} (removed)` : (name ?? ""),
-                entityId: log.entityId ?? "",
-                entityStatus: log.entityStatus,
+                record: (canOpen(log.companyId) && records.get(log.entityId ?? "")) || null,
                 createdAt: log.createdAt.toISOString(),
             };
         });

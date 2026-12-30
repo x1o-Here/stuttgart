@@ -46,7 +46,7 @@ export default function CompleteInvoiceDialog({
   if (invoice.status === "paid") {
     return (
       <Button disabled variant="outline">
-        Complete
+        Paid
       </Button>
     );
   }
@@ -63,16 +63,16 @@ export default function CompleteInvoiceDialog({
       onOpenChange={(next) => {
         if (!completing) setOpen(next);
       }}
-      trigger={<Button disabled={!canComplete}>Complete invoice</Button>}
-      eyebrow={`( Complete · Invoice ${invoice.taxInvoiceNo || "–"} )`}
-      lead="Complete"
-      title="this invoice?"
+      trigger={<Button disabled={!canComplete}>Mark as paid</Button>}
+      eyebrow={`Mark as paid · Invoice ${invoice.taxInvoiceNo || "–"}`}
+      lead="Mark this invoice"
+      title="as paid?"
       description={
         canComplete
-          ? `Payments cover the full LKR ${money(invoice.totalIncludingVat)}. Outstanding is set to 0 and the status to Complete.`
+          ? `Payments cover the full LKR ${money(invoice.totalIncludingVat)}. Outstanding is set to 0 and the status to Paid.`
           : `Payments must cover the full amount first. Outstanding: LKR ${money(invoice.outstandingAmount)}.`
       }
-      confirmLabel={completing ? "Completing…" : "Complete invoice"}
+      confirmLabel={completing ? "Saving…" : "Mark as paid"}
       cancelLabel="Cancel"
       destructive={false}
       pending={completing}

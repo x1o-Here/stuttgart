@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { formatDate, formatDateTime } from "@/lib/helpers/format-date";
+import { invoiceStatusLabel } from "../../components/invoices-columns";
 import type { ClientAnalyticsPayload } from "./client-analytics-types";
 
 type ExportClientAnalyticsDialogProps = {
@@ -90,7 +92,6 @@ function buildCsv(
     lines.push(csvLine(["Outstanding", payload.summary.totalOutstanding]));
     lines.push(csvLine(["Active invoices", payload.summary.activeInvoices]));
     lines.push(csvLine(["Paid invoices", payload.summary.paidInvoices]));
-    lines.push(csvLine(["Overdue invoices", payload.summary.overdueInvoices]));
     lines.push(csvLine(["VAT billed", payload.summary.vatBilled]));
     lines.push("");
   }
@@ -112,7 +113,7 @@ function buildCsv(
         csvLine([
           formatCsvDate(invoice.date),
           invoice.taxInvoiceNo,
-          invoice.status,
+          invoiceStatusLabel(invoice.status),
           invoice.totalIncludingVat,
           invoice.outstandingAmount,
           invoice.collectedAmount,
@@ -125,13 +126,7 @@ function buildCsv(
   if (options.includePayments) {
     lines.push(csvLine(["Payments"]));
     lines.push(
-      csvLine([
-        "Date",
-        "Invoice No",
-        "Description",
-        "Amount",
-        "Crediting Account",
-      ]),
+      csvLine(["Date", "Invoice No", "Description", "Amount", "To Account"]),
     );
     for (const payment of payload.payments) {
       lines.push(
@@ -165,7 +160,7 @@ function buildPdf(
   cursorY += 8;
   pdf.setFontSize(10);
   pdf.setTextColor(100);
-  pdf.text(`Generated ${new Date().toLocaleString()}`, 14, cursorY);
+  pdf.text(`Generated ${formatDateTime(new Date())}`, 14, cursorY);
   pdf.setTextColor(0);
   cursorY += 8;
 
@@ -179,7 +174,6 @@ function buildPdf(
         ["Outstanding", money(payload.summary.totalOutstanding)],
         ["Active invoices", String(payload.summary.activeInvoices)],
         ["Paid invoices", String(payload.summary.paidInvoices)],
-        ["Overdue invoices", String(payload.summary.overdueInvoices)],
         ["VAT billed", money(payload.summary.vatBilled)],
       ],
       styles: { fontSize: 9 },
@@ -201,9 +195,9 @@ function buildPdf(
       startY: cursorY,
       head: [["Date", "Invoice No", "Status", "Total", "Outstanding"]],
       body: payload.invoices.map((invoice) => [
-        invoice.date.getTime() ? invoice.date.toLocaleDateString() : "—",
+        invoice.date.getTime() ? formatDate(invoice.date) : "—",
         invoice.taxInvoiceNo,
-        invoice.status,
+        invoiceStatusLabel(invoice.status),
         money(invoice.totalIncludingVat),
         money(invoice.outstandingAmount),
       ]),
@@ -226,7 +220,7 @@ function buildPdf(
       startY: cursorY,
       head: [["Date", "Invoice No", "Description", "Amount", "Account"]],
       body: payload.payments.map((payment) => [
-        payment.date.getTime() ? payment.date.toLocaleDateString() : "—",
+        payment.date.getTime() ? formatDate(payment.date) : "—",
         payment.invoiceNo,
         payment.description,
         money(payment.amount),
@@ -293,7 +287,7 @@ export default function ExportClientAnalyticsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Export · ${payload.clientName} )`}
+          eyebrow={`Export · ${payload.clientName}`}
           lead="Export"
           title="analytics."
           description="Choose what to include, then pick a format."

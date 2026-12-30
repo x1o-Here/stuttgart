@@ -14,6 +14,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit, type Tx } from "../audit/audit.js";
 import type { AuthUser } from "../auth/index.js";
 import { post, unpost } from "../ledger/ledger.primitives.js";
+import { assertCanChangeInvoice } from "./invoice-access.js";
 import { partyAccountId, postClientInvoice } from "../ledger/party-postings.js";
 
 export type InvoiceBody = z.output<typeof invoiceInputSchema>;
@@ -90,6 +91,7 @@ export class SalesService {
         return this.withSequenceCheck(input, async (tx) => {
             const client = await this.client(tx, companyId, clientId);
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
+            await assertCanChangeInvoice(tx, user, invoice);
             await this.checkCashMemos(tx, companyId, clientId, input.cashMemoIds, invoiceId);
             const total = await this.checkTotals(tx, companyId, input);
             const paid = await this.paidOn(tx, invoiceId);
@@ -143,7 +145,8 @@ export class SalesService {
             date: r.date.toISOString(),
             totalIncludingVat: Number(r.totalIncludingVat),
             outstandingAmount: Number(r.outstandingAmount),
-            status: r.status,
+            // "overdue" is a leftover database value that nothing sets any more.
+            status: r.status === "overdue" ? "issued" : r.status,
         }));
     }
 
@@ -160,7 +163,7 @@ export class SalesService {
     private async withSequenceCheck<T>(input: InvoiceBody, work: (tx: Tx) => Promise<T>): Promise<T> {
         const sequence = invoiceSequence(input.taxInvoiceNo);
         if (sequence === null) {
-            throw new BadRequestException("The invoice number must end with its running number, e.g. 26JUL_DMKT_0124.");
+            throw new BadRequestException("The invoice number must end with its running number, e.g. 0124.");
         }
         try {
             return await this.prisma.$transaction(work);
@@ -184,7 +187,7 @@ export class SalesService {
                 invoice.status !== "cancelled" &&
                 money(invoice.outstandingAmount) <= 0 &&
                 money(invoice.totalIncludingVat) > 0;
-            if (!canComplete) throw new BadRequestException("Only fully paid invoices can be completed.");
+            if (!canComplete) throw new BadRequestException("Only fully paid invoices can be marked as paid.");
             await tx.invoice.update({
                 where: { id: invoiceId },
                 data: { status: "paid", outstandingAmount: 0, updatedById: user.uid },
@@ -193,7 +196,7 @@ export class SalesService {
                 userId: user.uid,
                 companyId,
                 action: "update",
-                description: `Invoice ${invoice.taxInvoiceNo} marked as completed/paid`,
+                description: `Invoice ${invoice.taxInvoiceNo} marked as paid`,
                 entityId: invoiceId,
             });
         });
@@ -203,6 +206,7 @@ export class SalesService {
     deleteInvoice(companyId: string, user: AuthUser, clientId: string, invoiceId: string) {
         return this.prisma.$transaction(async (tx) => {
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
+            await assertCanChangeInvoice(tx, user, invoice);
             const payments = await tx.invoicePayment.count({ where: { invoiceId, entityStatus: true } });
             if (payments > 0) throw new BadRequestException("This invoice has payments. Delete its payments first.");
             await unpost(tx, companyId, invoice.transactionId);
@@ -244,6 +248,7 @@ export class SalesService {
     ) {
         return this.prisma.$transaction(async (tx) => {
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
+            await assertCanChangeInvoice(tx, user, invoice);
             const existing = paymentId
                 ? await tx.invoicePayment.findFirst({ where: { id: paymentId, invoiceId, entityStatus: true } })
                 : null;
@@ -254,7 +259,7 @@ export class SalesService {
             const available = roundMoney(money(invoice.outstandingAmount) + (existing ? money(existing.amount) : 0));
             if (amount > available) throw new BadRequestException(`Amount cannot exceed ${available.toFixed(2)}.`);
             if (input.debitingAccountId !== (await partyAccountId(tx, companyId, { clientId }))) {
-                throw new BadRequestException("A client payment must be debited from the client's own account.");
+                throw new BadRequestException("A client payment must come from the client's own account.");
             }
 
             if (existing) await unpost(tx, companyId, existing.transactionId);
@@ -310,6 +315,7 @@ export class SalesService {
     deletePayment(companyId: string, user: AuthUser, clientId: string, invoiceId: string, paymentId: string) {
         return this.prisma.$transaction(async (tx) => {
             const invoice = await this.invoice(tx, companyId, clientId, invoiceId);
+            await assertCanChangeInvoice(tx, user, invoice);
             const payment = await tx.invoicePayment.findFirst({
                 where: { id: paymentId, invoiceId, entityStatus: true },
             });
@@ -437,7 +443,7 @@ export class SalesService {
         if (memos.length !== cashMemoIds.length) throw new BadRequestException("Cash memo not found.");
         for (const memo of memos) {
             if (memo.clientId !== clientId) {
-                throw new BadRequestException(`Cash memo ${formatSequence(memo.billNo)} is for another customer.`);
+                throw new BadRequestException(`Cash memo ${formatSequence(memo.billNo)} is for another client.`);
             }
             if (memo.invoice && memo.invoice.id !== invoiceId) {
                 throw new ConflictException(

@@ -1,7 +1,6 @@
 "use client";
 
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -11,6 +10,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { DotLoader } from "@/components/shared/dots";
 import { loadProfile } from "@/lib/data/identity";
 import { auth } from "@/lib/firebase/firebase-client";
 
@@ -178,6 +178,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const profile = await fetchAuthProfile(nextUser);
+        // Signed out while it loaded: don't bring them back.
+        if (auth.currentUser?.uid !== nextUser.uid) return;
         applyProfile(profile);
       } catch (error) {
         console.error("Error fetching user data:", error);
@@ -249,8 +251,8 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 h-screen w-screen bg-gray-50 text-muted-foreground">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      <div className="flex flex-col items-center justify-center gap-3 h-screen w-screen bg-canvas text-muted-foreground">
+        <DotLoader className="scale-200" />
         <p className="text-sm">Signing you in...</p>
       </div>
     );

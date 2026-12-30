@@ -3,7 +3,6 @@
  * to live in the components, moved here unchanged. Deleted at the cutover.
  */
 
-import axios from "axios";
 import { type FirebaseApp, getApp, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
@@ -27,6 +26,7 @@ import {
 import { type CompanyRecord, mapCompanyDoc } from "@/lib/companies/types";
 import { auth, db } from "@/lib/firebase/firebase-client";
 import { toDate } from "@/lib/helpers/to-date";
+import { sendAccountEmail } from "./account-email";
 import type {
   AuditLogEntry,
   CompanyFields,
@@ -186,9 +186,7 @@ export async function auditLogs(): Promise<AuditLogEntry[]> {
       companyName: companyId ? (companyNames.get(companyId) ?? companyId) : "",
       userId,
       username: userId ? (usernames.get(userId) ?? userId) : "",
-      transactionId:
-        typeof data.transactionId === "string" ? data.transactionId : "",
-      entityStatus: data.entityStatus !== false,
+      record: null,
       createdAt: toDate(data.createdAt) ?? null,
     };
   });
@@ -335,11 +333,9 @@ export async function setCompanyVatRegistered({
 export async function createUser({
   data,
   currentUser,
-  welcomeTemplate,
 }: {
   data: { username: string; email: string; role: string; companies: string[] };
   currentUser: User | null;
-  welcomeTemplate: string;
 }) {
   let userCredential: UserCredential | undefined;
   try {
@@ -397,11 +393,7 @@ export async function createUser({
     await batch.commit();
 
     // 3️⃣ Generate and send a personalized password reset link via custom email
-    await axios.post("/api/users/send-reset-link", {
-      email: data.email,
-      subject: "Welcome to Stuttgart",
-      htmlTemplate: welcomeTemplate,
-    });
+    await sendAccountEmail(data.email, "welcome");
 
     // 4️⃣ Clean up secondary auth session
     await signOut(secondaryAuth);

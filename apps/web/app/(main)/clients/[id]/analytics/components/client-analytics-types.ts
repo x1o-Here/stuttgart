@@ -28,7 +28,6 @@ export type ClientAnalyticsSummary = {
   vatBilled: number;
   activeInvoices: number;
   paidInvoices: number;
-  overdueInvoices: number;
   paymentCount: number;
 };
 

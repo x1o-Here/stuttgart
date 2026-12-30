@@ -14,9 +14,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { type CollectionKey, useLookupStore } from "@/stores/use-lookup-store";
 import { type FormSchema, formSchema } from "./create-modal";
 import { LookupFormFields } from "./lookup-form-fields";
+
+/** Records point at the entry, so a new name shows on old ones as well. */
+const RENAME_NOTE: Record<string, string> = {
+  "Account Type": "A new name also appears on accounts that already use it.",
+  Department: "A new name also appears on past transactions.",
+  "Supplier Type": "A new name also appears on suppliers that already use it.",
+  "Employee Role": "A new name also appears on employees who have this role.",
+};
 
 interface UpdateModalProps {
   entityLabel: string;
@@ -29,6 +39,7 @@ export default function UpdateModal({
 }: UpdateModalProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const updateItem = useLookupStore((s) => s.updateItem);
 
@@ -58,6 +69,7 @@ export default function UpdateModal({
 
   useEffect(() => {
     if (open) {
+      setError("");
       form.reset({
         name: initialData.name,
         shortForm: initialData.shortForm,
@@ -79,14 +91,22 @@ export default function UpdateModal({
 
     try {
       setIsSubmitting(true);
+      setError("");
       await updateItem(activeCompany, user.uid, collectionKey, initialData.id, {
         name: data.name,
         shortForm: nextShortForm,
       });
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error(`Failed to update ${entityLabel}`, error);
+      notifySuccess(`${entityLabel} saved · ${data.name.trim()}`);
+    } catch (err) {
+      console.error(`Failed to update ${entityLabel}`, err);
+      setError(
+        errorMessage(
+          err,
+          `Couldn’t save the ${entityLabel.toLowerCase()}. Please try again.`,
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -111,10 +131,10 @@ export default function UpdateModal({
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( Settings · ${initialData.name} )`}
+          eyebrow={`Settings · ${initialData.name}`}
           lead="Edit"
           title={`${lower}.`}
-          description="Existing transactions keep the name they were recorded with."
+          description={RENAME_NOTE[entityLabel]}
         />
         <form
           id={`update-form-${initialData.id}`}
@@ -127,6 +147,7 @@ export default function UpdateModal({
           />
         </form>
         <RuledDialogFooter
+          error={error}
           summary={
             form.formState.isDirty ? "Unsaved changes" : "No changes yet"
           }

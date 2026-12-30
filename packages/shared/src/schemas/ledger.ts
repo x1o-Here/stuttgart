@@ -16,6 +16,13 @@ export const accountCreateSchema = z.object({
 });
 export type AccountCreate = z.infer<typeof accountCreateSchema>;
 
+/** Edit account form, and the body of PATCH /companies/:c/accounts/:id. */
+export const accountUpdateSchema = accountCreateSchema.pick({
+  name: true,
+  accountType: true,
+});
+export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
+
 // ── Transactions ─────────────────────────────────────────────────────────
 
 /** POST /transactions and POST /transactions/:id/correct (the transaction form). */
@@ -27,8 +34,8 @@ export const transactionInputSchema = z.object({
   /** Vehicle *name*; empty for none. */
   vehicle: z.string().trim().optional().default(""),
   voucherNo: z.coerce.number().int().min(0).default(0),
-  creditingAccount: z.string().min(1, "Crediting account is required"),
-  debitingAccount: z.string().min(1, "Debiting account is required"),
+  creditingAccount: z.string().min(1, "To Account is required"),
+  debitingAccount: z.string().min(1, "From Account is required"),
   amount: positiveMoney,
 });
 export type TransactionInput = z.input<typeof transactionInputSchema>;
@@ -40,8 +47,8 @@ export const paymentInputSchema = z.object({
   description: z.string().trim().min(1, "Description is required"),
   chequeNo: z.string().trim().default(""),
   amount: positiveMoney,
-  creditingAccountId: z.string().min(1, "Select a crediting account"),
-  debitingAccountId: z.string().min(1, "Select a debiting account"),
+  creditingAccountId: z.string().min(1, "Select the To Account"),
+  debitingAccountId: z.string().min(1, "Select the From Account"),
 });
 export type PaymentInput = z.input<typeof paymentInputSchema>;
 
@@ -101,7 +108,8 @@ export const supplierInputSchema = z.object({
   address: z.string().trim().min(1, "Address is required"),
   /** Supplier type *name*. */
   supplierType: z.string().min(1, "Supplier type is required"),
-  contactNo: z.string().trim().min(1, "Contact number is required"),
+  /** Optional; every other field is required. */
+  contactNo: z.string().trim(),
 });
 export type SupplierInput = z.infer<typeof supplierInputSchema>;
 
@@ -122,7 +130,7 @@ export const supplierInvoiceInputSchema = z.object({
 });
 export type SupplierInvoiceInput = z.input<typeof supplierInvoiceInputSchema>;
 
-/** GET /companies/:c/invoices: every live client invoice, for the Finances page. */
+/** GET /companies/:c/invoices: every live client invoice, for the Documents page. */
 export type InvoiceSummaryDto = {
   id: string;
   clientId: string;
@@ -131,5 +139,5 @@ export type InvoiceSummaryDto = {
   date: string;
   totalIncludingVat: number;
   outstandingAmount: number;
-  status: "draft" | "issued" | "partial" | "paid" | "overdue" | "cancelled";
+  status: "draft" | "issued" | "partial" | "paid" | "cancelled";
 };

@@ -38,8 +38,16 @@ enum InvoiceStatus {
   issued
   partial
   paid
+  /// No longer used: invoices have no due date.
   overdue
   cancelled
+}
+
+/// A user's request to change a paid invoice.
+enum InvoiceChangeStatus {
+  pending
+  approved
+  declined
 }
 
 enum SupplierInvoiceStatus {
@@ -91,8 +99,15 @@ model User {
   employeesUpdated        Employee[]        @relation("EmployeeUpdatedBy")
   runningChartsCreated    RunningChart[]    @relation("RunningChartCreatedBy")
   runningChartsUpdated    RunningChart[]    @relation("RunningChartUpdatedBy")
+  tripSeriesCreated       TripSeries[]      @relation("TripSeriesCreatedBy")
+  tripSeriesUpdated       TripSeries[]      @relation("TripSeriesUpdatedBy")
+  tripDraftsCreated       TripRecordDraft[] @relation("TripRecordDraftCreatedBy")
+  tripDraftsUpdated       TripRecordDraft[] @relation("TripRecordDraftUpdatedBy")
   cashMemosCreated        CashMemo[]        @relation("CashMemoCreatedBy")
   cashMemosUpdated        CashMemo[]        @relation("CashMemoUpdatedBy")
+
+  invoiceChangesRequested InvoiceChangeRequest[] @relation("InvoiceChangeRequestedBy")
+  invoiceChangesDecided   InvoiceChangeRequest[] @relation("InvoiceChangeDecidedBy")
 
   @@index([email])
   @@map("users")
@@ -107,6 +122,10 @@ model Company {
   /// Organization setting: false for companies not registered for VAT
   /// (no VAT on client invoices, no input VAT on supplier invoices).
   vatRegistered Boolean  @default(true) @map("vat_registered")
+  /// Middle part of new invoice numbers (26JUL_DMKT_0124). Empty: 26JUL_0124.
+  invoiceCode   String   @default("") @map("invoice_code")
+  /// Name cheques are made out to on invoices. Empty: the company name.
+  chequePayee   String   @default("") @map("cheque_payee")
   entityStatus  Boolean  @default(true) @map("entity_status")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -130,8 +149,12 @@ model Company {
   employees        Employee[]
   employeeRoles    EmployeeRole[]
   runningCharts    RunningChart[]
+  tripSeries       TripSeries[]
+  tripRecordDrafts TripRecordDraft[]
   cashMemos        CashMemo[]
   auditLogs        AuditLog[]
+
+  invoiceChangeRequests InvoiceChangeRequest[]
 
   @@map("companies")
 }
@@ -214,6 +237,7 @@ model Vehicle {
   spareParts    SparePart[]
   account       Account?
   runningCharts RunningChart[]
+  trips         RunningChartTrip[]
   cashMemos     CashMemo[]
 
   @@unique([companyId, name])
@@ -334,6 +358,7 @@ model Client {
   invoiceTemplate InvoiceTemplate?
   invoices        Invoice[]
   cashMemos       CashMemo[]
+  trips           RunningChartTrip[]
 
   @@index([companyId])
   @@map("clients")
@@ -402,11 +427,40 @@ model Invoice {
   payments          InvoicePayment[]
   /// The cash memos this invoice bills (none, one or many).
   cashMemos         CashMemo[]
+  changeRequests    InvoiceChangeRequest[]
 
   @@unique([sequenceNo], where: raw("entity_status"))
   @@index([companyId, taxInvoiceNo])
   @@index([clientId, date])
   @@map("invoices")
+}
+
+/// Paid invoices are locked. A user asks to change one; an admin or manager
+/// answers. An approval lets that user change that invoice until expiresAt.
+model InvoiceChangeRequest {
+  id            String              @id @default(cuid())
+  companyId     String              @map("company_id")
+  company       Company             @relation(fields: [companyId], references: [id])
+  invoiceId     String              @map("invoice_id")
+  invoice       Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reason        String
+  status        InvoiceChangeStatus @default(pending)
+  requestedById String              @map("requested_by_id")
+  requestedBy   User                @relation("InvoiceChangeRequestedBy", fields: [requestedById], references: [id])
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedById   String?             @map("decided_by_id")
+  decidedBy     User?               @relation("InvoiceChangeDecidedBy", fields: [decidedById], references: [id])
+  decidedAt     DateTime?           @map("decided_at") @db.Timestamptz(3)
+  note          String              @default("")
+  expiresAt     DateTime?           @map("expires_at") @db.Timestamptz(3)
+  /// When the requester saw the answer on the Notifications page.
+  seenAt        DateTime?           @map("seen_at") @db.Timestamptz(3)
+
+  /// One open request per user and invoice.
+  @@unique([invoiceId, requestedById], where: raw("status = 'pending'"))
+  @@index([companyId, status])
+  @@index([requestedById])
+  @@map("invoice_change_requests")
 }
 
 model InvoiceLineItem {
@@ -484,7 +538,7 @@ model SupplierInvoice {
   company           Company               @relation(fields: [companyId], references: [id])
   supplierId        String                @map("supplier_id")
   supplier          Supplier              @relation(fields: [supplierId], references: [id])
-  /// Normalized (trimmed, upper-case), exactly 15 characters.
+  /// As printed by the supplier, normalized (single spaces, upper-case).
   taxInvoiceNo      String                @map("tax_invoice_no")
   /// Ledger entry: debit the supplier's account, credit Purchases. Null for
   /// invoices recorded before invoices were posted, and for zero totals.
@@ -600,6 +654,7 @@ model Employee {
   account        Account?
   drivenCharts   RunningChart[] @relation("RunningChartDriver")
   assistedCharts RunningChart[] @relation("RunningChartAssistant")
+  trips          RunningChartTrip[]
 
   @@unique([companyId, employeeNo], where: raw("entity_status"))
   @@map("employees")
@@ -671,25 +726,87 @@ model RunningChart {
   @@map("running_charts")
 }
 
+/// Trips recorded without a running chart. No ledger entries.
+model TripSeries {
+  id           String             @id @default(cuid())
+  companyId    String             @map("company_id")
+  company      Company            @relation(fields: [companyId], references: [id])
+  /// Shown as 4 digits; unique per company among live series (separate from running charts' serials).
+  serialNo     Int                @map("serial_no")
+  date         DateTime           @db.Timestamptz(3)
+  entityStatus Boolean            @default(true) @map("entity_status")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String?            @map("created_by_id")
+  createdBy    User?              @relation("TripSeriesCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById  String?            @map("updated_by_id")
+  updatedBy    User?              @relation("TripSeriesUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  trips        RunningChartTrip[]
+
+  @@unique([companyId, serialNo], where: raw("entity_status"))
+  @@map("trip_series")
+}
+
+/// A running chart or trip series someone hasn't finished: the form as typed.
+/// Kept apart from the real records, so it posts nothing and can't be billed.
+/// Deleted when the record is created from it.
+model TripRecordDraft {
+  id          String   @id @default(cuid())
+  companyId   String   @map("company_id")
+  company     Company  @relation(fields: [companyId], references: [id])
+  /// "chart" or "series" (checked in the database).
+  kind        String
+  /// chartDraftSchema or seriesDraftSchema in @stuttgart/shared.
+  data        Json
+  /// Goes up on every save, so two people can't overwrite each other unseen.
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String?  @map("created_by_id")
+  createdBy   User?    @relation("TripRecordDraftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById String?  @map("updated_by_id")
+  updatedBy   User?    @relation("TripRecordDraftUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, updatedAt])
+  @@map("trip_record_drafts")
+}
+
+/// A trip of a running chart or of a trip series: exactly one of chartId and
+/// seriesId is set (checked in the database).
 model RunningChartTrip {
-  id         String       @id @default(cuid())
-  chartId    String       @map("chart_id")
-  chart      RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
-  tripNo     Int          @map("trip_no")
-  date       DateTime     @db.Timestamptz(3)
+  id         String        @id @default(cuid())
+  chartId    String?       @map("chart_id")
+  chart      RunningChart? @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  seriesId   String?       @map("series_id")
+  series     TripSeries?   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  tripNo     Int           @map("trip_no")
+  date       DateTime      @db.Timestamptz(3)
+  /// On a running chart, always the chart's vehicle.
+  vehicleId  String        @map("vehicle_id")
+  vehicle    Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  /// Only on a trip series; a running chart names its driver itself.
+  driverId   String?       @map("driver_id")
+  driver     Employee?     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  clientId   String?       @map("client_id")
+  client     Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  /// The client's name when saved, or text typed before trips had a client.
   company    String
   start      String
   end        String
-  weightTons Decimal?     @map("weight_tons") @db.Decimal(10, 3)
-  billNo     String       @default("") @map("bill_no")
-  crnNo      String       @default("") @map("crn_no")
-  startMeter Int          @map("start_meter")
-  endMeter   Int          @map("end_meter")
+  weightTons Decimal?      @map("weight_tons") @db.Decimal(10, 3)
+  billNo     String        @default("") @map("bill_no")
+  crnNo      String        @default("") @map("crn_no")
+  /// Always set on a running chart's trips.
+  startMeter Int?          @map("start_meter")
+  endMeter   Int?          @map("end_meter")
   /// Set while the trip is on a cash memo ("assigned"); null = "draft".
-  cashMemoId String?      @map("cash_memo_id")
-  cashMemo   CashMemo?    @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
+  cashMemoId String?       @map("cash_memo_id")
+  cashMemo   CashMemo?     @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
 
   @@unique([chartId, tripNo])
+  @@unique([seriesId, tripNo])
+  @@index([vehicleId])
+  @@index([clientId])
   @@index([cashMemoId])
   @@map("running_chart_trips")
 }

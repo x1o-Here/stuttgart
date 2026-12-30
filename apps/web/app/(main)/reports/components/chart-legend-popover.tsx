@@ -48,7 +48,7 @@ export function ChartLegendPopover({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-0">
         <div className="border-b px-3 py-2">
-          <span className="eyebrow">( Series · click to focus )</span>
+          <span className="eyebrow">Series · click to focus</span>
         </div>
         <ul className="max-h-72 overflow-y-auto py-1">
           <li>

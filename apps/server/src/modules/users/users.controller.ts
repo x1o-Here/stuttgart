@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
-import { type UserCreate, userCreateSchema } from "@stuttgart/shared/schemas/identity";
+import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
+import { type UserAccess, userAccessSchema, type UserCreate, userCreateSchema } from "@stuttgart/shared/schemas/identity";
 import { type AuthUser, CurrentUser, Roles } from "../auth/index.js";
 import { UsersService } from "./users.service.js";
 
@@ -17,6 +17,15 @@ export class UsersController {
     @Post()
     create(@CurrentUser() user: AuthUser, @Body({ schema: userCreateSchema }) body: UserCreate) {
         return this.users.create(user, body);
+    }
+
+    @Patch(":uid/access")
+    updateAccess(
+        @CurrentUser() user: AuthUser,
+        @Param("uid") uid: string,
+        @Body({ schema: userAccessSchema }) body: UserAccess,
+    ) {
+        return this.users.updateAccess(user, uid, body);
     }
 
     @Post(":uid/remove")

@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { notifyError } from "@/lib/helpers/notify";
 
 type ShareClientAnalyticsDialogProps = {
   open: boolean;
@@ -41,6 +42,7 @@ export default function ShareClientAnalyticsDialog({
       window.setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       console.error("Failed to copy analytics link:", error);
+      notifyError("Couldn’t copy the link. Select it and copy it by hand.");
     }
   }
 
@@ -48,7 +50,7 @@ export default function ShareClientAnalyticsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Share · ${clientName} )`}
+          eyebrow={`Share · ${clientName}`}
           lead="Share"
           title="analytics."
           description="Anyone with access to this workspace can open the link."

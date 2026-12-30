@@ -15,6 +15,7 @@ import {
 import { CircleX, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CalendarPopover from "@/components/shared/calendar-popover";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import {
   RuledTable,
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { auditLogs } from "@/lib/data/identity";
+import { dateSearchText, formatDateTime } from "@/lib/helpers/format-date";
 import { type AuditLogRow, auditLogsColumns } from "./audit-logs-columns";
 
 const fuzzyFilter = (
@@ -45,15 +47,10 @@ const fuzzyFilter = (
   const haystack = [
     original.action,
     original.description,
-    original.companyId,
     original.companyName,
-    original.userId,
     original.username,
-    original.transactionId,
-    original.entityStatus ? "active" : "inactive",
-    original.createdAt?.toLocaleString() ?? "",
-    original.createdAt?.toLocaleDateString() ?? "",
-    original.createdAt?.toISOString().slice(0, 10) ?? "",
+    formatDateTime(original.createdAt),
+    dateSearchText(original.createdAt),
   ]
     .join(" ")
     .toLowerCase();
@@ -64,11 +61,11 @@ const fuzzyFilter = (
 export default function AuditLogsTable() {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [sorting, setSorting] = useState<SortingState>([
@@ -81,11 +78,12 @@ export default function AuditLogsTable() {
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
     try {
       setLogs(await auditLogs());
     } catch (error) {
       console.error("Error fetching audit logs:", error);
-      setLogs([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -150,9 +148,8 @@ export default function AuditLogsTable() {
         { id: "action", value: actionFilter },
         { id: "company", value: companyFilter },
         { id: "user", value: userFilter },
-        { id: "entityStatus", value: statusFilter },
       ].filter((filter) => filter.value !== "all"),
-    [actionFilter, companyFilter, userFilter, statusFilter],
+    [actionFilter, companyFilter, userFilter],
   );
 
   const table = useReactTable({
@@ -179,7 +176,6 @@ export default function AuditLogsTable() {
     actionFilter !== "all" ||
     companyFilter !== "all" ||
     userFilter !== "all" ||
-    statusFilter !== "all" ||
     !!dateFrom ||
     !!dateTo;
 
@@ -188,7 +184,6 @@ export default function AuditLogsTable() {
     setActionFilter("all");
     setCompanyFilter("all");
     setUserFilter("all");
-    setStatusFilter("all");
     setDateFrom(undefined);
     setDateTo(undefined);
   }
@@ -203,6 +198,10 @@ export default function AuditLogsTable() {
         />
       </div>
     );
+  }
+
+  if (failed) {
+    return <LoadError what="the audit log" onRetry={() => void loadLogs()} />;
   }
 
   return (
@@ -272,25 +271,19 @@ export default function AuditLogsTable() {
             </SelectContent>
           </Select>
 
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger
-              className="w-full bg-card sm:w-36"
-              aria-label="Status"
-            >
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateFrom} onChange={setDateFrom} />
+            <CalendarPopover
+              placeholder="From"
+              value={dateFrom}
+              onChange={setDateFrom}
+            />
           </div>
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateTo} onChange={setDateTo} />
+            <CalendarPopover
+              placeholder="To"
+              value={dateTo}
+              onChange={setDateTo}
+            />
           </div>
 
           {hasActiveFilters ? (
@@ -304,7 +297,11 @@ export default function AuditLogsTable() {
 
       <RuledTable
         table={table}
-        emptyMessage="No audit entries match these filters."
+        emptyMessage={
+          logs.length
+            ? "No audit entries match these filters."
+            : "No audit entries yet."
+        }
       />
       <TablePager table={table} />
     </div>

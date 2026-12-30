@@ -1,16 +1,17 @@
 import { z } from "zod";
+import type { TripRecordKind } from "../running-charts/status.js";
 
 /** Cash memo form, and the body of POST/PATCH /companies/:c/cash-memos. */
 export const cashMemoInputSchema = z.object({
   billNo: z.coerce
     .number()
-    .int("Bill no must be a whole number")
-    .min(1, "Bill no must be 1 or more")
-    .max(9999, "Bill no is at most 4 digits"),
+    .int("Memo no must be a whole number")
+    .min(1, "Memo no must be 1 or more")
+    .max(9999, "Memo no is at most 4 digits"),
   date: z.coerce.date({ error: "Enter a valid date" }),
   vehicleId: z.string().min(1, "Vehicle is required"),
-  clientId: z.string().min(1, "Customer is required"),
-  /** Running-chart trips on this memo, in display order. */
+  clientId: z.string().min(1, "Client is required"),
+  /** Trips on this memo, in display order. */
   tripIds: z
     .array(z.string().min(1))
     .min(1, "Add at least one trip")
@@ -19,11 +20,10 @@ export const cashMemoInputSchema = z.object({
 export type CashMemoInput = z.input<typeof cashMemoInputSchema>;
 export type CashMemoParsed = z.output<typeof cashMemoInputSchema>;
 
-/** A trip on a cash memo, with the running chart it comes from. */
+/** A trip on a cash memo, with the trip record it comes from. */
 export type CashMemoTripDto = {
   id: string;
-  chartId: string;
-  chartSerialNo: number;
+  source: { kind: TripRecordKind; id: string; serialNo: number };
   tripNo: number;
   date: string;
   company: string;
@@ -39,6 +39,10 @@ export type CashMemoStatus = "draft" | "invoiced";
 
 /** The invoice billing a memo. */
 export type CashMemoInvoiceRef = { id: string; clientId: string; taxInvoiceNo: string };
+
+/** How to change a memo that's on an invoice. Unticking it asks whether its rows go too. */
+export const memoOnInvoiceMessage = (taxInvoiceNo: string) =>
+  `On invoice ${taxInvoiceNo}. To change this memo, edit that invoice, untick the memo and remove its rows when asked. If the invoice is fully paid, a manager has to approve that first.`;
 
 export type CashMemoDto = {
   id: string;

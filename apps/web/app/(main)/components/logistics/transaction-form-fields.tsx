@@ -2,10 +2,11 @@
 
 import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import z from "zod";
 import { AccountSelect } from "@/components/shared/account-select";
 import CalendarPopover from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -22,34 +23,81 @@ import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import VehicleFormDialog from "../../fleet/components/vehicle-form-dialog";
 
-export const transactionFormSchema = z.object({
-  date: z.date(),
-  description: z.string().min(1, "Description is required"),
-  department: z.string().min(1, "Department is required"),
-  vehicle: z.string().optional(),
-  voucherNo: z.number().min(0, "Voucher number must be positive"),
-  creditingAccount: z.string().min(1, "Crediting account is required"),
-  debitingAccount: z.string().min(1, "Debiting account is required"),
-  amount: z.number().min(0, "Amount must be positive"),
-});
+export const transactionFormSchema = z
+  .object({
+    date: z.date(),
+    description: z.string().min(1, "Description is required"),
+    department: z.string().min(1, "Department is required"),
+    vehicle: z.string().optional(),
+    /** Empty (null) means no voucher, which the ledger stores as 0. */
+    voucherNo: z
+      .number("Enter a number")
+      .int("Enter a whole number")
+      .min(0, "Enter a number above 0")
+      .max(999_999_999, "Enter at most 9 digits")
+      .nullable()
+      .transform((value) => value ?? 0),
+    creditingAccount: z.string().min(1, "To Account is required"),
+    debitingAccount: z.string().min(1, "From Account is required"),
+    amount: z
+      .number("Enter an amount above 0")
+      .refine(
+        (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-4,
+        {
+          message: "Use at most 2 decimal places",
+        },
+      )
+      .nullable()
+      .transform((value, ctx) => {
+        if (value !== null && value > 0) return value;
+        ctx.addIssue({ code: "custom", message: "Enter an amount above 0" });
+        return z.NEVER;
+      }),
+  })
+  .refine((data) => data.creditingAccount !== data.debitingAccount, {
+    path: ["creditingAccount"],
+    message: "Choose two different accounts",
+    // Also checked while other fields are still wrong.
+    when: ({ value }) => {
+      const { creditingAccount, debitingAccount } = value as Record<
+        string,
+        unknown
+      >;
+      return !!creditingAccount && !!debitingAccount;
+    },
+  });
 
-export type TransactionFormValues = z.infer<typeof transactionFormSchema>;
+/** What the form holds while it's being typed: empty numbers are null. */
+export type TransactionFormInput = z.input<typeof transactionFormSchema>;
+/** What a checked form saves. */
+export type TransactionFormValues = z.output<typeof transactionFormSchema>;
+
+/**
+ * What a number box holds: null when empty (so no 0 appears in it), NaN when
+ * the text isn't a number yet, such as "12e".
+ */
+const typedNumber = ({ value, validity }: HTMLInputElement) => {
+  if (validity.badInput) return Number.NaN;
+  return value === "" ? null : Number(value);
+};
+const shownNumber = (value: number | null) =>
+  value === null || Number.isNaN(value) ? "" : value;
 
 type TransactionFormProps = {
-  form: UseFormReturn<TransactionFormValues>;
+  form: UseFormReturn<TransactionFormInput, unknown, TransactionFormValues>;
 };
 
 /** Mono footer summary, e.g. "LKR 48,250.00 · Cash → Fuel"; null until complete. */
 export function useTransactionSummary({ form }: TransactionFormProps) {
   const { accounts } = useAccountsContext();
-  const [amount, debitId, creditId] = form.watch([
-    "amount",
-    "debitingAccount",
-    "creditingAccount",
-  ]);
+  // useWatch, not form.watch: the React Compiler caches form.watch's result.
+  const [amount, debitId, creditId] = useWatch({
+    control: form.control,
+    name: ["amount", "debitingAccount", "creditingAccount"],
+  });
   const debitName = accounts.find((a) => a.id === debitId)?.name;
   const creditName = accounts.find((a) => a.id === creditId)?.name;
-  if (!debitName || !creditName || !(amount > 0)) return null;
+  if (!debitName || !creditName || !amount || !(amount > 0)) return null;
 
   const formatted = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -93,14 +141,17 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="voucherNo">Voucher No</FieldLabel>
+              <FieldLabel htmlFor="voucherNo">
+                Voucher No <OptionalMark />
+              </FieldLabel>
               <Input
                 id="voucherNo"
                 type="number"
                 inputMode="numeric"
                 className="font-mono tabular-nums"
                 {...field}
-                onChange={(e) => field.onChange(Number(e.target.value))}
+                value={shownNumber(field.value)}
+                onChange={(e) => field.onChange(typedNumber(e.target))}
                 placeholder="0001"
               />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
@@ -148,7 +199,11 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                 defaultValue={field.value}
                 value={field.value}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger
+                  id="department"
+                  className="w-full"
+                  aria-invalid={fieldState.invalid}
+                >
                   <SelectValue placeholder="Select a department" />
                 </SelectTrigger>
                 <SelectContent position="popper" side="bottom">
@@ -159,7 +214,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                   ))}
                   <SelectItem value="__new__">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create new department
+                    New department
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -173,7 +228,9 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="vehicle">Vehicle</FieldLabel>
+              <FieldLabel htmlFor="vehicle">
+                Vehicle <OptionalMark />
+              </FieldLabel>
               <Select
                 onValueChange={(value) => {
                   if (value === "__new__") {
@@ -198,7 +255,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                   ))}
                   <SelectItem value="__new__">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create new vehicle
+                    New vehicle
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -232,20 +289,24 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
 
       <section className="flex flex-col gap-4 px-6 py-5">
         <SectionLabel>03 / Money flow</SectionLabel>
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+        <div className="grid items-start gap-3 sm:grid-cols-[1fr_auto_1fr]">
           <Controller
             name="debitingAccount"
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
-                <FieldLabel htmlFor="debitingAccount">
-                  Receipts Account
-                </FieldLabel>
+                <FieldLabel htmlFor="debitingAccount">From Account</FieldLabel>
                 <AccountSelect
                   id="debitingAccount"
                   name={field.name}
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={(id) => {
+                    field.onChange(id);
+                    // "Choose two different accounts" shows on the other box.
+                    if (form.formState.isSubmitted) {
+                      void form.trigger("creditingAccount");
+                    }
+                  }}
                   accounts={accounts}
                   aria-invalid={fieldState.invalid}
                 />
@@ -257,7 +318,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
           />
           <div
             aria-hidden="true"
-            className="hidden size-9 items-center justify-center rounded-md border text-muted-foreground sm:flex"
+            className="mt-[31px] hidden size-9 items-center justify-center rounded-md border text-muted-foreground sm:flex"
           >
             <ArrowRight className="size-4" />
           </div>
@@ -266,9 +327,7 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-0">
-                <FieldLabel htmlFor="creditingAccount">
-                  Payments Account
-                </FieldLabel>
+                <FieldLabel htmlFor="creditingAccount">To Account</FieldLabel>
                 <AccountSelect
                   id="creditingAccount"
                   name={field.name}
@@ -302,7 +361,8 @@ export function TransactionFormSections({ form }: TransactionFormProps) {
                   step="0.01"
                   className="h-12 pl-12 font-mono text-2xl font-light tabular-nums md:text-2xl"
                   {...field}
-                  onChange={(e) => field.onChange(Number(e.target.value))}
+                  value={shownNumber(field.value)}
+                  onChange={(e) => field.onChange(typedNumber(e.target))}
                   placeholder="0.00"
                 />
               </div>

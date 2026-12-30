@@ -6,6 +6,7 @@ import type { InvoicePayment } from "@/app/(main)/clients/[id]/invoice-model";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   deleteSupplierPayment,
   SupplierInvoiceError,
@@ -43,6 +44,7 @@ export function DeleteSupplierPaymentDialog({
         payment,
       );
       setOpen(false);
+      notifySuccess(`Payment deleted · LKR ${amountLabel}`);
     } catch (err) {
       console.error("Failed to delete supplier payment", err);
       setError(
@@ -74,7 +76,7 @@ export function DeleteSupplierPaymentDialog({
           <Trash2 />
         </Button>
       }
-      eyebrow={`( Delete payment · LKR ${amountLabel} )`}
+      eyebrow={`Delete payment · LKR ${amountLabel}`}
       lead="Delete"
       title="this payment?"
       description="Both ledger entries are reversed and the invoice’s outstanding amount goes back up."

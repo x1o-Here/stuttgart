@@ -11,14 +11,16 @@ import {
 import { useReportFilter } from "@/contexts/report-filter-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { ChartLegendPopover } from "./chart-legend-popover";
-import { SERIES_COLORS, seriesColor } from "./report-colors";
+import {
+  accountColors,
+  OVERFLOW_SERIES_COLOR,
+  SERIES_COLORS,
+} from "./report-colors";
 import { ReportPanel } from "./report-panel";
 
-/** @deprecated use seriesColor() from ./report-colors */
-export const LINE_COLORS = SERIES_COLORS;
-
 export default function ChartComponent() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
+  const colors = useMemo(() => accountColors(accounts), [accounts]);
   const { selectedMonthYear, selectedAccountId, setSelectedAccountId } =
     useReportFilter();
 
@@ -34,11 +36,11 @@ export default function ChartComponent() {
     activeAccounts.forEach((acc) => {
       config[acc.id] = {
         label: acc.name,
-        color: seriesColor(accounts.indexOf(acc)),
+        color: colors.get(acc.id),
       };
     });
     return config;
-  }, [activeAccounts, accounts]);
+  }, [activeAccounts, colors]);
 
   // Calculate daily data with multiple account entries
   const chartData = useMemo(() => {
@@ -90,22 +92,22 @@ export default function ChartComponent() {
     selectedAccountId === "all"
       ? `Daily balance · ${selectedMonthYear}${
           accounts.length > SERIES_COLORS.length
-            ? ` · accounts after the ${SERIES_COLORS.length}th in gray`
+            ? ` · ${SERIES_COLORS.length} largest balances in color`
             : ""
         }`
       : `Daily balance · ${selectedMonthYear}`;
 
   return (
     <ReportPanel
-      label="01 / Account balance trends"
+      label="Account balance trends"
       caption={caption}
       actions={
-        loading ? null : (
+        loading || error ? null : (
           <ChartLegendPopover
-            items={accounts.map((acc, index) => ({
+            items={accounts.map((acc) => ({
               id: acc.id,
               label: acc.name,
-              color: seriesColor(index),
+              color: colors.get(acc.id) ?? OVERFLOW_SERIES_COLOR,
             }))}
             selectedId={selectedAccountId}
             onSelect={setSelectedAccountId}
@@ -113,7 +115,11 @@ export default function ChartComponent() {
         )
       }
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading account trends..."
           variant="bar"
@@ -145,7 +151,7 @@ export default function ChartComponent() {
                 key={acc.id}
                 type="monotone"
                 dataKey={acc.id}
-                stroke={seriesColor(accounts.indexOf(acc))}
+                stroke={colors.get(acc.id)}
                 strokeWidth={2}
                 dot={false}
                 activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}

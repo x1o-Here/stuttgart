@@ -4,10 +4,12 @@ import { Download, Printer } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { onLiveDoc } from "@/lib/data/live";
 import InvoicePreview from "../../../components/invoice-preview";
 import {
@@ -38,8 +40,17 @@ export default function InvoiceDocumentPage() {
     typeof params.invoiceId === "string" ? params.invoiceId : undefined;
   const previewRef = useRef<HTMLDivElement>(null);
   const [invoice, setInvoice] = useState<ClientInvoiceDocument | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [invoiceLoading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [invoiceFailed, setFailed] = useState(false);
+  // Wait for the company too, so the cheque line never prints a wrong name.
+  const {
+    company,
+    loading: companyLoading,
+    error: companyFailed,
+  } = useActiveCompany();
+  const failed = invoiceFailed || companyFailed;
+  const loading = invoiceLoading || companyLoading || companyFailed;
   const [exporting, setExporting] = useState(false);
   const [busyAction, setBusyAction] = useState<PdfAction | null>(null);
   const [exportError, setExportError] = useState("");
@@ -48,6 +59,7 @@ export default function InvoiceDocumentPage() {
     if (!activeCompany || !clientId || !invoiceId) return;
 
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId, "invoices", invoiceId],
@@ -68,8 +80,7 @@ export default function InvoiceDocumentPage() {
       },
       (error) => {
         console.error("Failed to fetch invoice document:", error);
-        setNotFound(true);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId, invoiceId]);
@@ -196,7 +207,7 @@ export default function InvoiceDocumentPage() {
         : "/clients";
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -204,9 +215,12 @@ export default function InvoiceDocumentPage() {
             ? `Invoice ${invoice.taxInvoiceNo}`
             : "Invoice details",
         }}
-        eyebrow={"( Invoice details )"}
+        eyebrow={"Invoice details"}
         lead="Tax invoice"
-        title={invoice?.taxInvoiceNo || (loading ? "…" : "Not found")}
+        title={
+          invoice?.taxInvoiceNo ||
+          (loading ? (failed ? "not loaded" : "…") : "Not found")
+        }
         description={invoice ? invoice.client.name : undefined}
         actions={
           !loading && invoice && clientId ? (
@@ -234,8 +248,10 @@ export default function InvoiceDocumentPage() {
         }
       />
 
-      <div className="flex-1 bg-canvas px-4 py-6 md:px-8 md:py-10">
-        {loading ? (
+      <div className="flex-1 bg-dot-grid px-4 py-6 md:px-8 md:py-10">
+        {loading && failed ? (
+          <LoadError what="this invoice" />
+        ) : loading ? (
           <div className="rounded-md border bg-card p-6">
             <LoadingState
               message="Loading tax invoice..."
@@ -260,6 +276,7 @@ export default function InvoiceDocumentPage() {
                 totalAmount={invoice.totalAmount}
                 status={invoice.status}
                 vatRegistered={invoiceHasVat(invoice)}
+                chequePayee={company?.chequePayee || company?.name}
                 exportTopGap={exporting}
               />
             </div>

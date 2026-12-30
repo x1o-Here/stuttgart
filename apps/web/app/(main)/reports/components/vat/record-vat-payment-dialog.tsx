@@ -4,7 +4,10 @@ import { ArrowRight, Landmark } from "lucide-react";
 import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -19,6 +22,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
 import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { roundMoney } from "@/lib/invoices/money";
 import { recordVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import type { VatQuarterRow } from "@/lib/vat/vat-summary";
@@ -45,8 +49,9 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
 
   async function handleSave() {
     if (!activeCompany || !user) return;
+    if (hasUnreadableDate()) return;
     if (!date) return setError("Payment date is required.");
-    if (!account) return setError("Choose the account the VAT is paid from.");
+    if (!account) return setError("Select the From Account.");
     setSaving(true);
     setError(null);
     try {
@@ -59,6 +64,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
         account: { id: account.id, name: account.name },
       });
       setOpen(false);
+      notifySuccess(`VAT payment saved · ${lkr(amountValue)}`);
     } catch (err) {
       console.error("Failed to record VAT payment", err);
       setError(
@@ -101,7 +107,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Landmark />
-          Record payment
+          New payment
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -109,8 +115,8 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
         className={`${ruledDialogContentClass} sm:max-w-lg`}
       >
         <RuledDialogHeader
-          eyebrow={`( VAT · ${row.quarter.label} )`}
-          lead="Record a"
+          eyebrow={`VAT · ${row.quarter.label}`}
+          lead="New"
           title="VAT payment."
           description={`Due for the quarter: LKR ${money(row.due)} · still payable: LKR ${money(row.balance)}.`}
         />
@@ -120,7 +126,9 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             <CalendarPopover value={date} onChange={setDate} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="vat-reference">Reference</Label>
+            <Label htmlFor="vat-reference">
+              Reference <OptionalMark />
+            </Label>
             <Input
               id="vat-reference"
               placeholder="e.g. IRD receipt no"
@@ -149,10 +157,10 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             </div>
           </div>
         </RuledDialogSection>
-        <RuledDialogSection label="02 / Paid from">
+        <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From (debiting)</Label>
+              <Label>From Account</Label>
               <AccountSelect
                 value={accountId}
                 onValueChange={setAccountId}
@@ -170,7 +178,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
               <ArrowRight className="size-4" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>To</Label>
+              <Label>To Account</Label>
               <div className="flex h-9 items-center rounded-md border bg-surface-muted px-3 text-sm">
                 Inland Revenue (VAT)
               </div>
@@ -200,7 +208,7 @@ export function RecordVatPaymentDialog({ row }: { row: VatQuarterRow }) {
             Cancel
           </Button>
           <Button disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Recording…" : "Record payment"}
+            {saving ? "Saving…" : "Save payment"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

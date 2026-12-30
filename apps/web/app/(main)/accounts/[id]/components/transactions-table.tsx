@@ -19,7 +19,12 @@ import { TransactionsSortPopover } from "@/components/shared/transactions-sort-p
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TransactionsTagFilter } from "../../../components/logistics/transactions-tag-filter";
+import { dateSearchText } from "@/lib/helpers/format-date";
+import type { TransactionSource } from "@/lib/helpers/transaction-source";
+import {
+  HIDE_HISTORY_FILTER,
+  TransactionsHistoryToggle,
+} from "../../../components/logistics/transactions-tag-filter";
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -33,16 +38,19 @@ const fuzzyFilter = (
 ) => {
   const searchValue = value.toLowerCase();
 
-  return Object.values(row.original as Record<string, unknown>).some(
-    (cellValue) => {
+  return Object.entries(row.original as Record<string, unknown>).some(
+    ([key, cellValue]) => {
+      // Record ids aren’t on screen; matching them looks like a wrong result.
+      if (/id$/i.test(key)) return false;
+      if (key === "source") {
+        const label = (cellValue as TransactionSource | undefined)?.label;
+        return label?.toLowerCase().includes(searchValue) ?? false;
+      }
       if (cellValue === undefined || cellValue === null) return false;
 
       // Dates
       if (cellValue instanceof Date) {
-        return cellValue
-          .toLocaleDateString()
-          .toLowerCase()
-          .includes(searchValue);
+        return dateSearchText(cellValue).includes(searchValue);
       }
 
       // Numbers
@@ -78,7 +86,8 @@ export function TransactionsDataTable<TData, TValue>({
     { id: "date", desc: true },
     { id: "createdAt", desc: true },
   ]);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnFilters, setColumnFilters] =
+    useState<ColumnFiltersState>(HIDE_HISTORY_FILTER);
 
   const table = useReactTable({
     defaultColumn: {
@@ -127,7 +136,7 @@ export function TransactionsDataTable<TData, TValue>({
           />
 
           <Input
-            placeholder="Search by description or amount"
+            placeholder="Search transactions"
             className="min-w-48 flex-1"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -149,9 +158,12 @@ export function TransactionsDataTable<TData, TValue>({
             }}
           />
 
-          <TransactionsTagFilter table={table} />
+          <TransactionsHistoryToggle table={table} />
 
-          <Button variant="ghost" onClick={() => setColumnFilters([])}>
+          <Button
+            variant="ghost"
+            onClick={() => setColumnFilters(HIDE_HISTORY_FILTER)}
+          >
             <CircleX />
             Clear
           </Button>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   deletePart,
   InventoryError,
@@ -25,6 +26,7 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
     try {
       await deletePart(activeCompany, user.uid, part.id);
       setOpen(false);
+      notifySuccess(`Part deleted · ${part.partId}`);
     } catch (err) {
       console.error("Failed to delete spare part", err);
       setError(
@@ -51,12 +53,12 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
           size="icon-sm"
           aria-label={
             assigned
-              ? `${part.partId} is on a vehicle; remove it there first`
+              ? `${part.partId} is fitted to a vehicle; remove it there first`
               : `Delete ${part.partId}`
           }
           title={
             assigned
-              ? "On a vehicle. Remove it from the vehicle page first."
+              ? "Fitted to a vehicle. Remove it from the vehicle page first."
               : undefined
           }
           disabled={assigned}
@@ -65,7 +67,7 @@ export function DeletePartDialog({ part }: { part: SparePart }) {
           <Trash2 />
         </Button>
       }
-      eyebrow={`( Delete · ${part.partId} )`}
+      eyebrow={`Delete · ${part.partId}`}
       lead="Delete"
       title="this spare part?"
       description="It’s removed from inventory and its part ID becomes free to reuse. The change is kept in the audit log."

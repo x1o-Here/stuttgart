@@ -22,7 +22,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function CashFlowCompositionChart() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
 
   const data = useMemo(() => {
@@ -58,10 +58,14 @@ export default function CashFlowCompositionChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="05 / Cash flow composition"
+      label="Cash flow composition"
       caption={`Credits vs debits · ${selectedMonthYear}`}
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading composition..."
           variant="compact"

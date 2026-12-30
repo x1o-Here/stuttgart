@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { use, useMemo } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { useAuth } from "@/contexts/auth-context";
-import { type CollectionKey, useLookupStore } from "@/stores/use-lookup-store";
+import {
+  type CollectionKey,
+  useLookupFailed,
+  useLookupStore,
+} from "@/stores/use-lookup-store";
 import { getLookupColumns } from "./components/columns/lookup-columns";
 import { DataTable } from "./components/data-table";
 import CreateModal from "./components/modals/create-modal";
@@ -63,6 +68,8 @@ export default function SettingPage({ params }: PageProps) {
   const supplierTypes = useLookupStore((s) => s.supplierTypes);
   const employeeRoles = useLookupStore((s) => s.employeeRoles);
   const lookupLoading = useLookupStore((s) => s.loading);
+  // All lists load together, so one key answers for the page.
+  const failed = useLookupFailed("account-types");
 
   // Vehicles moved to the Fleet section.
   if (settingSlug === "vehicles") redirect("/fleet");
@@ -78,8 +85,8 @@ export default function SettingPage({ params }: PageProps) {
 
   if (!config) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This setting</span> doesn’t
           exist.
@@ -106,16 +113,17 @@ export default function SettingPage({ params }: PageProps) {
   const lower = label.toLowerCase();
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
         back={{ href: "/settings", label: "Settings" }}
-        eyebrow="( Settings · Lookup list )"
-        lead="Manage"
-        title={`${lower}s.`}
+        eyebrow="Settings · Lists used in forms"
+        title={`${label.charAt(0)}${lower.slice(1)}s`}
         description={
           isLoading
             ? "Loading…"
-            : `${rawData.length} ${rawData.length === 1 ? "entry" : "entries"}`
+            : failed
+              ? "Not loaded"
+              : `${rawData.length} ${rawData.length === 1 ? "entry" : "entries"}`
         }
         actions={
           <CreateModal
@@ -136,6 +144,8 @@ export default function SettingPage({ params }: PageProps) {
             rows={5}
           />
         </div>
+      ) : failed ? (
+        <LoadError what={`${lower}s`} />
       ) : (
         <DataTable
           columns={columns}

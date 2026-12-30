@@ -1,7 +1,10 @@
 import { roundMoney } from "../invoices/money.js";
 
+/** Meters may be missing on a trip series' trips. */
+type Meters = { startMeter: number | null; endMeter: number | null };
+
 type Totals = {
-  trips: { startMeter: number; endMeter: number }[];
+  trips: Meters[];
   fuel: { litres: number }[];
   advances: { amount: number }[];
   expenses: { amount: number }[];
@@ -45,7 +48,8 @@ export function computeChartTotals(chart: Totals): RunningChartTotals {
   };
 }
 
-/** Distance of one trip. */
-export function tripDistance(trip: { startMeter: number; endMeter: number }): number {
+/** Distance of one trip; null when its meters weren't recorded. */
+export function tripDistance(trip: Meters): number | null {
+  if (trip.startMeter === null || trip.endMeter === null) return null;
   return Math.max(0, num(trip.endMeter) - num(trip.startMeter));
 }

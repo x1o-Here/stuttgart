@@ -109,6 +109,27 @@ export function poll(
   };
 }
 
+/**
+ * True the first time and whenever the answer differs from the last one. Like
+ * onSnapshot, screens then hear about real changes only: a re-read that finds
+ * nothing new must not reset a form someone is filling in.
+ */
+function changeDetector() {
+  let last: string | undefined;
+  return {
+    changed(value: unknown) {
+      const next = JSON.stringify(value);
+      if (next === last) return false;
+      last = next;
+      return true;
+    },
+    /** After an error the next answer is always passed on, to clear it. */
+    reset() {
+      last = undefined;
+    },
+  };
+}
+
 const liveDoc = (raw: RawDoc): LiveDoc => ({
   id: raw.id,
   exists: () => true,
@@ -145,11 +166,19 @@ export function onLiveCollection(
       onError,
     );
   }
-  return poll(async () => {
-    const { data } = await api.get<{ docs: RawDoc[] }>(docsUrl(segments));
-    const docs = data.docs.map(liveDoc);
-    next({ docs, empty: docs.length === 0, size: docs.length });
-  }, onError);
+  const detector = changeDetector();
+  return poll(
+    async () => {
+      const { data } = await api.get<{ docs: RawDoc[] }>(docsUrl(segments));
+      if (!detector.changed(data.docs)) return;
+      const docs = data.docs.map(liveDoc);
+      next({ docs, empty: docs.length === 0, size: docs.length });
+    },
+    (error) => {
+      detector.reset();
+      onError?.(error);
+    },
+  );
 }
 
 /** Live single document (exists() is false when it isn't there). */
@@ -168,22 +197,30 @@ export function onLiveDoc(
     );
   }
   const id = segments[segments.length - 1];
-  return poll(async () => {
-    const { data } = await api.get<{ doc: RawDoc | null }>(docsUrl(segments));
-    const raw = data.doc;
-    const snapshot: LiveDocSnapshot = raw
-      ? {
-          id: raw.id,
-          exists: (() => true) as LiveExistingDoc["exists"],
-          data: () => raw.data,
-        }
-      : {
-          id,
-          exists: (() => false) as LiveMissingDoc["exists"],
-          data: () => undefined,
-        };
-    next(snapshot);
-  }, onError);
+  const detector = changeDetector();
+  return poll(
+    async () => {
+      const { data } = await api.get<{ doc: RawDoc | null }>(docsUrl(segments));
+      if (!detector.changed(data.doc)) return;
+      const raw = data.doc;
+      const snapshot: LiveDocSnapshot = raw
+        ? {
+            id: raw.id,
+            exists: (() => true) as LiveExistingDoc["exists"],
+            data: () => raw.data,
+          }
+        : {
+            id,
+            exists: (() => false) as LiveMissingDoc["exists"],
+            data: () => undefined,
+          };
+      next(snapshot);
+    },
+    (error) => {
+      detector.reset();
+      onError?.(error);
+    },
+  );
 }
 
 /** One-shot read of a collection (replaces getDocs in API mode). */

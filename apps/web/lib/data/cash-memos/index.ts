@@ -1,6 +1,5 @@
 /**
- * Cash memos through apps/server (API only). A memo groups running-chart
- * trips for one customer and vehicle; a trip can be on only one memo.
+ * Cash memos through apps/server (API only). A memo groups trips for one customer and vehicle; a trip can be on only one memo.
  */
 import type {
   CashMemoDto,
@@ -8,7 +7,7 @@ import type {
   CashMemoInput,
   CashMemoSummaryDto,
 } from "@stuttgart/shared/schemas/cash-memos";
-import type { AssignableChartDto } from "@stuttgart/shared/schemas/running-charts";
+import type { AssignableTripRecordDto } from "@stuttgart/shared/schemas/running-charts";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { dataChanged } from "../live";
@@ -18,7 +17,7 @@ export type {
   CashMemoInput,
   CashMemoSummaryDto,
 } from "@stuttgart/shared/schemas/cash-memos";
-export type { AssignableChartDto } from "@stuttgart/shared/schemas/running-charts";
+export type { AssignableTripRecordDto } from "@stuttgart/shared/schemas/running-charts";
 
 const base = (companyId: string) => `/companies/${companyId}/cash-memos`;
 
@@ -34,13 +33,7 @@ export const cashMemoKeys = {
   detail: (companyId: string, id: string) =>
     ["cash-memos", companyId, "detail", id] as const,
   assignable: (companyId: string, vehicleId: string, cashMemoId?: string) =>
-    [
-      "running-charts",
-      companyId,
-      "assignable",
-      vehicleId,
-      cashMemoId ?? "",
-    ] as const,
+    ["trips", companyId, "assignable", vehicleId, cashMemoId ?? ""] as const,
 };
 
 export type CashMemoFilter = {
@@ -80,10 +73,10 @@ export function useCashMemo(companyId: string, id: string) {
 }
 
 /**
- * The vehicle's running charts that still have draft trips, each with those
- * trips (plus, when editing, the trips already on `cashMemoId`).
+ * The trip records that still have draft trips of this vehicle, each with
+ * those trips (plus, when editing, the trips already on `cashMemoId`).
  */
-export function useAssignableCharts(
+export function useAssignableTrips(
   companyId: string,
   vehicleId: string,
   cashMemoId?: string,
@@ -91,13 +84,15 @@ export function useAssignableCharts(
   return useQuery({
     queryKey: cashMemoKeys.assignable(companyId, vehicleId, cashMemoId),
     queryFn: async () => {
-      const { data } = await api.get<AssignableChartDto[]>(
-        `/companies/${companyId}/running-charts/assignable`,
+      const { data } = await api.get<AssignableTripRecordDto[]>(
+        `/companies/${companyId}/trips/assignable`,
         { params: { vehicleId, ...(cashMemoId ? { cashMemoId } : {}) } },
       );
       return data;
     },
     enabled: !!companyId && !!vehicleId,
+    // A trip may have just been added in another tab.
+    refetchOnWindowFocus: "always",
   });
 }
 

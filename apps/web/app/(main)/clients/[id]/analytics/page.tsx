@@ -15,6 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { TruncatedText } from "@/components/shared/truncated-text";
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { onLiveCollection, onLiveDoc, readCollection } from "@/lib/data/live";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 import {
   type InvoiceStatus,
@@ -66,16 +68,14 @@ const VALID_STATUSES: InvoiceStatus[] = [
   "issued",
   "paid",
   "partial",
-  "overdue",
   "cancelled",
 ];
 
 // Invoice states use the app's status tokens (see DESIGN.md).
 const STATUS_COLORS: Record<string, string> = {
   draft: "var(--chart-4)",
-  issued: "var(--brand)",
-  partial: "var(--chart-2)",
-  overdue: "var(--destructive)",
+  issued: "var(--info)",
+  partial: "var(--chart-3)",
   paid: "var(--success)",
   cancelled: "var(--muted-foreground)",
 };
@@ -129,7 +129,6 @@ function buildSummary(
   let vatBilled = 0;
   let activeInvoices = 0;
   let paidInvoices = 0;
-  let overdueInvoices = 0;
 
   for (const invoice of invoices) {
     totalBilled += invoice.totalIncludingVat;
@@ -139,7 +138,6 @@ function buildSummary(
       totalOutstanding += invoice.outstandingAmount;
     }
     if (invoice.status === "paid") paidInvoices += 1;
-    if (invoice.status === "overdue") overdueInvoices += 1;
   }
 
   const totalCollected = payments.reduce(
@@ -154,7 +152,6 @@ function buildSummary(
     vatBilled: roundMoney(vatBilled),
     activeInvoices,
     paidInvoices,
-    overdueInvoices,
     paymentCount: payments.length,
   };
 }
@@ -167,6 +164,7 @@ export default function ClientAnalyticsPage() {
   const [clientName, setClientName] = useState("");
   const [clientLoading, setClientLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [invoices, setInvoices] = useState<ClientAnalyticsInvoiceRow[]>([]);
   const [payments, setPayments] = useState<ClientAnalyticsPaymentRow[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
@@ -177,6 +175,7 @@ export default function ClientAnalyticsPage() {
     if (!activeCompany || !clientId) return;
 
     setClientLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "clients", clientId],
@@ -193,8 +192,7 @@ export default function ClientAnalyticsPage() {
       },
       (error) => {
         console.error("Failed to fetch client for analytics:", error);
-        setNotFound(true);
-        setClientLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, clientId]);
@@ -203,6 +201,7 @@ export default function ClientAnalyticsPage() {
     if (!activeCompany || !clientId || notFound) return;
 
     setDataLoading(true);
+    setFailed(false);
 
     return onLiveCollection(
       "ledger",
@@ -300,15 +299,15 @@ export default function ClientAnalyticsPage() {
               .flat()
               .sort((a, b) => b.date.getTime() - a.date.getTime()),
           );
+          setDataLoading(false);
         } catch (error) {
           console.error("Failed to load client analytics data:", error);
-        } finally {
-          setDataLoading(false);
+          setFailed(true);
         }
       },
       (error) => {
         console.error("Failed to subscribe to client invoices:", error);
-        setDataLoading(false);
+        setFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
@@ -350,7 +349,7 @@ export default function ClientAnalyticsPage() {
   }, [invoices, payments]);
 
   const statusBreakdown = useMemo(() => {
-    const map = new Map<string, { count: number; amount: number }>();
+    const map = new Map<InvoiceStatus, { count: number; amount: number }>();
     for (const invoice of invoices) {
       const current = map.get(invoice.status) ?? { count: 0, amount: 0 };
       current.count += 1;
@@ -364,6 +363,12 @@ export default function ClientAnalyticsPage() {
     }));
   }, [invoices]);
 
+  // The charts name each status the way the rest of the app does.
+  const statusChartData = statusBreakdown.map((entry) => ({
+    ...entry,
+    label: invoiceStatusLabel(entry.status),
+  }));
+
   const exportPayload: ClientAnalyticsPayload = useMemo(
     () => ({
       clientName,
@@ -376,11 +381,24 @@ export default function ClientAnalyticsPage() {
     [clientName, summary, invoices, payments, monthly, statusBreakdown],
   );
 
-  const loading = clientLoading || dataLoading;
+  const loading = clientLoading || (dataLoading && !notFound);
+
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="this client’s analytics"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading client analytics..."
           variant="skeleton"
@@ -392,8 +410,8 @@ export default function ClientAnalyticsPage() {
 
   if (notFound) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This client</span> could not
           be found.
@@ -417,18 +435,17 @@ export default function ClientAnalyticsPage() {
     { label: "VAT billed", value: money(summary.vatBilled), unit: "LKR" },
     { label: "Active invoices", value: String(summary.activeInvoices) },
     { label: "Paid invoices", value: String(summary.paidInvoices) },
-    { label: "Overdue invoices", value: String(summary.overdueInvoices) },
     { label: "Payments logged", value: String(summary.paymentCount) },
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{
           href: clientId ? `/clients/${clientId}` : "/clients",
           label: clientName || "Client",
         }}
-        eyebrow={`( ${clientName || "Client"} )`}
+        eyebrow={`${clientName || "Client"}`}
         lead="Client"
         title="analytics."
         description={`${invoices.length} invoices · ${payments.length} payments`}
@@ -446,19 +463,20 @@ export default function ClientAnalyticsPage() {
         }
       />
 
-      <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric, index) => (
+      {/* Seven cells: four money figures, then three counts, with no gap. */}
+      <div className="cell-grid sm:grid-cols-2 sm:*:last:col-span-2 lg:grid-cols-12 lg:*:col-span-3 lg:*:nth-[n+5]:col-span-4 lg:*:last:col-span-4">
+        {metrics.map((metric) => (
           <MetricCard
             key={metric.label}
-            label={`${String(index + 1).padStart(2, "0")} / ${metric.label}`}
+            label={metric.label}
             value={metric.value}
             unit={metric.unit}
           />
         ))}
       </div>
 
-      <div className="grid gap-px bg-border lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4 bg-card px-5 py-4">
+      <div data-plain className="grid gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card px-5 py-4">
           <SectionCaption label="Billed vs collected" />
           {monthly.length ? (
             <ChartContainer config={trendConfig} className="h-64 w-full">
@@ -489,7 +507,7 @@ export default function ClientAnalyticsPage() {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 bg-card px-5 py-4">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card px-5 py-4">
           <SectionCaption label="Status mix" />
           {statusBreakdown.length ? (
             <div className="grid gap-4 md:grid-cols-2">
@@ -500,9 +518,9 @@ export default function ClientAnalyticsPage() {
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Pie
-                    data={statusBreakdown}
+                    data={statusChartData}
                     dataKey="amount"
-                    nameKey="status"
+                    nameKey="label"
                     innerRadius={45}
                     outerRadius={80}
                   >
@@ -519,9 +537,9 @@ export default function ClientAnalyticsPage() {
                 config={statusChartConfig}
                 className="h-64 w-full"
               >
-                <BarChart data={statusBreakdown}>
+                <BarChart data={statusChartData}>
                   <CartesianGrid vertical={false} strokeDasharray="2 4" />
-                  <XAxis dataKey="status" tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} />
                   <YAxis tickLine={false} axisLine={false} width={40} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="count" radius={4}>
@@ -568,9 +586,7 @@ export default function ClientAnalyticsPage() {
                 invoices.map((invoice) => (
                   <TableRow key={invoice.id}>
                     <TableCell className="pl-4 font-mono text-xs tabular-nums text-muted-foreground">
-                      {invoice.date.getTime()
-                        ? invoice.date.toLocaleDateString()
-                        : "–"}
+                      {invoice.date.getTime() ? formatDate(invoice.date) : "–"}
                     </TableCell>
                     <TableCell className="font-mono">
                       {invoice.taxInvoiceNo}
@@ -620,7 +636,7 @@ export default function ClientAnalyticsPage() {
                 <TableHead className={`${TH} text-right`}>
                   Amount (LKR)
                 </TableHead>
-                <TableHead className={TH}>Crediting account</TableHead>
+                <TableHead className={TH}>To Account</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -628,9 +644,7 @@ export default function ClientAnalyticsPage() {
                 payments.map((payment) => (
                   <TableRow key={`${payment.invoiceId}-${payment.id}`}>
                     <TableCell className="pl-4 font-mono text-xs tabular-nums text-muted-foreground">
-                      {payment.date.getTime()
-                        ? payment.date.toLocaleDateString()
-                        : "–"}
+                      {payment.date.getTime() ? formatDate(payment.date) : "–"}
                     </TableCell>
                     <TableCell className="font-mono">
                       {payment.invoiceNo || "–"}
@@ -678,7 +692,7 @@ const TD_NUM = "text-right font-mono tabular-nums last:pr-4";
 function SectionCaption({ label, count }: { label: string; count?: number }) {
   return (
     <div className="flex items-baseline gap-3">
-      <span className="eyebrow normal-case tracking-normal">{label}</span>
+      <h2 className="text-sm font-medium">{label}</h2>
       {count !== undefined && (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
           {count}

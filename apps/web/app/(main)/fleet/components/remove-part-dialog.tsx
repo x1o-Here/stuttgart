@@ -5,6 +5,7 @@ import { useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   InventoryError,
   releasePart,
@@ -46,6 +47,11 @@ export function RemovePartDialog({
     try {
       await releasePart(activeCompany, user.uid, part.id, mode, vehicleName);
       setOpen(false);
+      notifySuccess(
+        mode === "stock"
+          ? `${part.partId} returned to stock`
+          : `${part.partId} marked as scrapped`,
+      );
     } catch (err) {
       console.error("Failed to remove spare part", err);
       setError(
@@ -75,7 +81,7 @@ export function RemovePartDialog({
           Remove
         </Button>
       }
-      eyebrow={`( ${vehicleName} · ${part.partId} )`}
+      eyebrow={`${vehicleName} · ${part.partId}`}
       lead="Remove"
       title="this part?"
       description={part.description}

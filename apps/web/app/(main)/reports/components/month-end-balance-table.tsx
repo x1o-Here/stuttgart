@@ -13,11 +13,12 @@ import {
 } from "@/components/ui/table";
 import { useReportFilter } from "@/contexts/report-filter-context";
 import { useAccountsContext } from "@/contexts/useAccountsContext";
-import { seriesColor } from "./report-colors";
+import { accountColors } from "./report-colors";
 import { ReportPanel, reportTd, reportTh } from "./report-panel";
 
 export default function MonthEndBalanceTable() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
+  const colors = useMemo(() => accountColors(accounts), [accounts]);
   const { selectedMonthYear, selectedAccountId, setSelectedAccountId } =
     useReportFilter();
 
@@ -45,11 +46,15 @@ export default function MonthEndBalanceTable() {
 
   return (
     <ReportPanel
-      label="02 / Month-end balances"
+      label="Month-end balances"
       caption={`${selectedMonthYear} · click a row to focus the trend`}
       bodyClassName="p-0"
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading balances..."
           variant="compact"
@@ -68,7 +73,7 @@ export default function MonthEndBalanceTable() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {monthEndBalances.map((item, index) => {
+              {monthEndBalances.map((item) => {
                 const isSelected =
                   selectedAccountId === "all" || selectedAccountId === item.id;
                 const select = () =>
@@ -94,7 +99,7 @@ export default function MonthEndBalanceTable() {
                     <TableCell className={`w-8 ${reportTd}`}>
                       <span
                         className="block size-2.5 rounded-full"
-                        style={{ backgroundColor: seriesColor(index) }}
+                        style={{ backgroundColor: colors.get(item.id) }}
                       />
                     </TableCell>
                     <TableCell

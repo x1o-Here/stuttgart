@@ -9,7 +9,7 @@ export const vatPaymentInputSchema = z.object({
   date: z.coerce.date(),
   amount: z.coerce.number(),
   reference: z.string().default(""),
-  accountId: z.string().min(1, "Select the paying account"),
+  accountId: z.string().min(1, "Select the From Account"),
 });
 
 /** POST /vat-payments/:id/delete */

@@ -29,6 +29,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { createCompany, updateCompany } from "@/lib/data/identity";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { invalidateCompaniesCache } from "./companies-cache";
 
 /** Same rules the server checks (packages/shared). */
@@ -58,6 +60,7 @@ export default function CompanyFormDialog({
   const setOpen = controlledOnOpenChange ?? setUncontrolledOpen;
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const { user, refreshProfile } = useAuth();
 
   const form = useForm<FormOutput>({
@@ -69,7 +72,6 @@ export default function CompanyFormDialog({
     },
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   useEffect(() => {
@@ -89,6 +91,7 @@ export default function CompanyFormDialog({
             tin: "",
           },
     );
+    setError("");
   }, [open, mode, company, form]);
 
   async function onSubmit(data: FormOutput) {
@@ -96,6 +99,7 @@ export default function CompanyFormDialog({
 
     try {
       setIsSubmitting(true);
+      setError("");
       const companyName = data.name.trim();
 
       const input = {
@@ -112,8 +116,14 @@ export default function CompanyFormDialog({
       form.reset();
       setOpen(false);
       onSaved?.();
-    } catch (error) {
-      console.error("Failed to save company", error);
+      notifySuccess(
+        `Company ${mode === "create" ? "created" : "saved"} · ${companyName}`,
+      );
+    } catch (err) {
+      console.error("Failed to save company", err);
+      setError(
+        errorMessage(err, "Couldn’t save the company. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -148,10 +158,10 @@ export default function CompanyFormDialog({
           <RuledDialogHeader
             eyebrow={
               isCreate
-                ? "( Administration · New company )"
-                : `( Administration · ${company?.name ?? "Company"} )`
+                ? "Administration · New company"
+                : `Administration · ${company?.name ?? "Company"}`
             }
-            lead={isCreate ? "Add a" : "Edit"}
+            lead={isCreate ? "New" : "Edit"}
             title={isCreate ? "company." : "company details."}
             description="These details print on every tax invoice as the supplier."
           />
@@ -198,7 +208,7 @@ export default function CompanyFormDialog({
                   name="telephoneNo"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
-                      <FormLabel>Telephone no</FormLabel>
+                      <FormLabel>Phone</FormLabel>
                       <FormControl>
                         <Input
                           type="tel"
@@ -232,6 +242,7 @@ export default function CompanyFormDialog({
             </form>
           </Form>
           <RuledDialogFooter
+            error={error}
             summary={
               watchedName
                 ? `${isCreate ? "Creates" : "Saves"} “${watchedName}”`

@@ -7,8 +7,9 @@ import {
 
 describe('invoice numbers', () => {
   it('formats year, month, code and padded running number', () => {
-    expect(formatInvoiceNumber(new Date(2026, 6, 15), 124)).toBe('26JUL_DMKT_0124');
-    expect(formatInvoiceNumber(new Date(2030, 0, 1), 12345)).toBe('30JAN_DMKT_12345');
+    expect(formatInvoiceNumber(new Date(2026, 6, 15), 124, 'DMKT')).toBe('26JUL_DMKT_0124');
+    expect(formatInvoiceNumber(new Date(2030, 0, 1), 12345, 'KDY')).toBe('30JAN_KDY_12345');
+    expect(formatInvoiceNumber(new Date(2026, 6, 15), 124, '')).toBe('26JUL_0124');
     expect(invoicePeriod(new Date(2026, 10, 30))).toBe('26NOV');
   });
 

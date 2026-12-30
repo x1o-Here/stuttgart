@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   createPart,
   InventoryError,
@@ -68,6 +69,9 @@ export function PartDialog({ part }: { part?: SparePart }) {
         await createPart(activeCompany, user.uid, data);
       }
       setOpen(false);
+      notifySuccess(
+        `Part ${isEdit ? "saved" : "created"} · ${data.partId.trim()}`,
+      );
     } catch (err) {
       console.error("Failed to save spare part", err);
       setError(
@@ -97,7 +101,7 @@ export function PartDialog({ part }: { part?: SparePart }) {
         ) : (
           <Button>
             <Plus />
-            Add part
+            New part
           </Button>
         )}
       </DialogTrigger>
@@ -107,12 +111,10 @@ export function PartDialog({ part }: { part?: SparePart }) {
       >
         <RuledDialogHeader
           eyebrow={
-            isEdit
-              ? `( Inventory · ${part.partId} )`
-              : "( Inventory · New part )"
+            isEdit ? `Inventory · ${part.partId}` : "Inventory · New part"
           }
-          lead={isEdit ? "Edit" : "Add a"}
-          title={isEdit ? "spare part." : "spare part to stock."}
+          lead={isEdit ? "Edit" : "New"}
+          title={isEdit ? "spare part." : "spare part."}
           description="Each part ID is one physical part and must be unique."
         />
         <Form {...form}>
@@ -125,7 +127,7 @@ export function PartDialog({ part }: { part?: SparePart }) {
             watchedId
               ? isEdit
                 ? `Saves ${watchedId}`
-                : `Adds ${watchedId} to stock`
+                : `Creates ${watchedId} in stock`
               : "Enter a part ID"
           }
         >
@@ -138,7 +140,7 @@ export function PartDialog({ part }: { part?: SparePart }) {
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={saving}>
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Add to stock"}
+            {saving ? "Saving…" : isEdit ? "Save changes" : "Create part"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

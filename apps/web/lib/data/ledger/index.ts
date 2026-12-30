@@ -23,6 +23,9 @@ export function createAccount(p: Args<typeof firestore.createAccount>) {
   });
 }
 
+/** API only: Firestore is read-only since the move. */
+export const updateAccount = ledgerApi.updateAccount;
+
 export function addTransaction(p: Args<typeof firestore.addTransaction>) {
   if (!api()) return firestore.addTransaction(p);
   return ledgerApi.createTransaction(p.activeCompany, {
@@ -86,6 +89,12 @@ export function saveInvoicePayment(
     },
     p.payment?.id,
   );
+}
+
+/** Voucher number for a new transaction, or null where the API isn't in use. */
+export async function nextVoucherNo(activeCompany: string) {
+  if (!api()) return null;
+  return ledgerApi.nextVoucherNo(activeCompany);
 }
 
 /** Running number for a new invoice, or null where the API isn't in use. */

@@ -1,45 +1,57 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
+import { tripRecordLabel } from "@stuttgart/shared/running-charts/status";
 import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { isNotFound, LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemo } from "@/lib/data/cash-memos";
+import { tripRecordHref } from "@/lib/data/trip-series";
+import { formatDate } from "@/lib/helpers/format-date";
 import {
-  formatDate,
   formatNumber,
   TD,
   TH,
 } from "../../running-charts/components/chart-format";
 import { DeleteCashMemoDialog } from "../components/cash-memo-actions";
+import { MemoOnInvoice } from "../components/memo-on-invoice";
 import { CashMemoStatusBadge } from "../components/memo-status-badge";
-
-const LOCKED = "On an invoice; delete the invoice to change this memo";
 
 export default function CashMemoPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const { data: memo, isLoading } = useCashMemo(activeCompany ?? "", params.id);
+  const { data: memo, error } = useCashMemo(activeCompany ?? "", params.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (isLoading || !activeCompany) {
+  if (!memo && error && !isNotFound(error)) {
     return (
-      <div className="h-full bg-card p-4 md:p-6">
+      <LoadError
+        variant="page"
+        what="this cash memo"
+        back={{ href: "/finances/cash-memos", label: "cash memos" }}
+      />
+    );
+  }
+
+  if (!memo && !error) {
+    return (
+      <div className="p-4 md:p-8">
         <LoadingState message="Loading cash memo..." variant="skeleton" />
       </div>
     );
   }
   if (!memo) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This cash memo</span> could
           not be found.
@@ -50,17 +62,17 @@ export default function CashMemoPage() {
 
   const billNo = formatSequence(memo.billNo);
   const facts = [
-    ["Bill no", billNo, true],
+    ["Memo no", billNo, true],
     ["Date", formatDate(memo.date), false],
     ["Vehicle", memo.vehicleName, true],
-    ["Customer", memo.clientName, false],
+    ["Client", memo.clientName, false],
   ] as const;
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: "/finances/cash-memos", label: "Cash memos" }}
-        eyebrow={`( Fleet · ${memo.vehicleName} )`}
+        eyebrow={`Documents · ${memo.vehicleName}`}
         lead="Cash memo"
         title={<span className="font-mono">{billNo}</span>}
         description={
@@ -80,7 +92,7 @@ export default function CashMemoPage() {
         actions={
           <>
             {memo.invoice ? (
-              <Button variant="outline" disabled title={LOCKED}>
+              <Button variant="outline" disabled>
                 <Pencil />
                 Edit
               </Button>
@@ -95,7 +107,6 @@ export default function CashMemoPage() {
             <Button
               variant="outline"
               disabled={!!memo.invoice}
-              title={memo.invoice ? LOCKED : undefined}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 />
@@ -111,7 +122,9 @@ export default function CashMemoPage() {
         onDeleted={() => router.push("/finances/cash-memos")}
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+      {memo.invoice ? <MemoOnInvoice invoice={memo.invoice} /> : null}
+
+      <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-4">
         {facts.map(([label, value, mono]) => (
           <div
             key={label}
@@ -127,13 +140,13 @@ export default function CashMemoPage() {
 
       <section className="flex flex-col">
         <div className="px-4 py-3 md:px-6">
-          <SectionLabel>02 / Trips</SectionLabel>
+          <SectionLabel>Trips</SectionLabel>
         </div>
         <div className="overflow-auto border-t">
           <table className="w-full min-w-max text-sm">
             <thead className="bg-surface-muted">
               <tr>
-                <th className={TH}>Running chart no</th>
+                <th className={TH}>Trip record</th>
                 <th className={TH}>Trip</th>
                 <th className={TH}>Date</th>
                 <th className={TH}>Company</th>
@@ -148,10 +161,10 @@ export default function CashMemoPage() {
                 <tr key={t.id} className="border-b last:border-b-0">
                   <td className={`${TD} py-2.5`}>
                     <Link
-                      href={`/running-charts/${t.chartId}`}
-                      className="font-mono font-medium underline-offset-4 hover:underline"
+                      href={tripRecordHref(t.source)}
+                      className="font-medium underline-offset-4 hover:underline"
                     >
-                      {formatSequence(t.chartSerialNo)}
+                      {tripRecordLabel(t.source.kind, t.source.serialNo)}
                     </Link>
                   </td>
                   <td className={`${TD} py-2.5 font-mono`}>{t.tripNo}</td>

@@ -17,13 +17,7 @@ import { useMemo, useState } from "react";
 import CalendarPopover from "@/components/shared/calendar-popover";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { formatDate } from "@/lib/helpers/format-date";
 import type {
   ClientInvoiceDocument,
   InvoicePayment,
@@ -60,21 +54,21 @@ type InvoicePaymentsTableProps = {
   clientId: string;
   invoice: ClientInvoiceDocument;
   payments: InvoicePayment[];
+  /** A paid invoice nobody has allowed this user to change. */
+  locked: boolean;
 };
 
 export default function InvoicePaymentsTable({
   clientId,
   invoice,
   payments,
+  locked,
 }: InvoicePaymentsTableProps) {
   const [search, setSearch] = useState("");
   const [sorting, setSorting] = useState<SortingState>([
     { id: "date", desc: true },
   ]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [amountFilter, setAmountFilter] = useState<"all" | "large" | "small">(
-    "all",
-  );
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const paidTotal = useMemo(
@@ -86,7 +80,6 @@ export default function InvoicePaymentsTable({
     invoice.status === "paid"
       ? 0
       : outstandingFromPayments(invoice.totalIncludingVat, paidTotal);
-  const locked = invoice.status === "paid" || invoice.status === "cancelled";
 
   const columns = useMemo<ColumnDef<InvoicePayment>[]>(
     () => [
@@ -97,9 +90,7 @@ export default function InvoicePaymentsTable({
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.date.getTime()
-              ? row.original.date.toLocaleDateString()
-              : "–"}
+            {row.original.date.getTime() ? formatDate(row.original.date) : "–"}
           </span>
         ),
       },
@@ -138,7 +129,7 @@ export default function InvoicePaymentsTable({
       {
         id: "creditingAccountName",
         accessorFn: (row) => row.creditingAccountName,
-        header: "Crediting account",
+        header: "To Account",
         cell: ({ row }) => (
           <span className="block whitespace-normal">
             {row.original.creditingAccountName?.trim() || "–"}
@@ -173,10 +164,7 @@ export default function InvoicePaymentsTable({
   );
 
   const filteredData = useMemo(() => {
-    const mid = roundMoney(invoice.totalIncludingVat / 2);
     return payments.filter((payment) => {
-      if (amountFilter === "large" && payment.amount < mid) return false;
-      if (amountFilter === "small" && payment.amount >= mid) return false;
       if (dateFrom) {
         const from = new Date(dateFrom);
         from.setHours(0, 0, 0, 0);
@@ -189,7 +177,7 @@ export default function InvoicePaymentsTable({
       }
       return true;
     });
-  }, [amountFilter, dateFrom, dateTo, invoice.totalIncludingVat, payments]);
+  }, [dateFrom, dateTo, payments]);
 
   const table = useReactTable({
     data: filteredData,
@@ -218,8 +206,8 @@ export default function InvoicePaymentsTable({
               count={table.getFilteredRowModel().rows.length}
             />
             <p className="text-xs text-muted-foreground">
-              When payments cover the total, outstanding reaches 0 and the
-              invoice is marked complete.
+              When payments cover the total, the invoice is marked Paid and
+              locked. After that, a manager has to approve changes.
             </p>
           </div>
           <InvoicePaymentDialog
@@ -237,26 +225,19 @@ export default function InvoicePaymentsTable({
             onChange={(event) => setSearch(event.target.value)}
           />
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateFrom} onChange={setDateFrom} />
+            <CalendarPopover
+              placeholder="From"
+              value={dateFrom}
+              onChange={setDateFrom}
+            />
           </div>
           <div className="w-full sm:w-44">
-            <CalendarPopover value={dateTo} onChange={setDateTo} />
+            <CalendarPopover
+              placeholder="To"
+              value={dateTo}
+              onChange={setDateTo}
+            />
           </div>
-          <Select
-            value={amountFilter}
-            onValueChange={(value: "all" | "large" | "small") =>
-              setAmountFilter(value)
-            }
-          >
-            <SelectTrigger className="w-full bg-card sm:w-44">
-              <SelectValue placeholder="Amount filter" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All amounts</SelectItem>
-              <SelectItem value="large">Half or more</SelectItem>
-              <SelectItem value="small">Under half</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
 

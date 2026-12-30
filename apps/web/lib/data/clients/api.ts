@@ -35,8 +35,9 @@ export const clientsApi = {
     }
   },
 
-  async create(companyId: string, input: ClientInput): Promise<void> {
-    await api.post(base(companyId), input);
+  async create(companyId: string, input: ClientInput): Promise<ClientDto> {
+    const { data } = await api.post<ClientDto>(base(companyId), input);
+    return data;
   },
 
   async update(

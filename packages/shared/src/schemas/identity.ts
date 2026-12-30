@@ -31,6 +31,10 @@ export const userCreateSchema = z.object({
 });
 export type UserCreate = z.infer<typeof userCreateSchema>;
 
+/** Edit access dialog, and the body of PATCH /users/:uid/access. */
+export const userAccessSchema = userCreateSchema.pick({ role: true, companies: true });
+export type UserAccess = z.infer<typeof userAccessSchema>;
+
 export type UserDto = {
   id: string;
   username: string;
@@ -49,13 +53,23 @@ export type UserDto = {
 export const companyInputSchema = z.object({
   name: z.string().trim().min(1, "Company name is required").max(160),
   address: z.string().trim().min(1, "Address is required"),
-  telephoneNo: z.string().trim().min(1, "Telephone number is required"),
+  telephoneNo: z.string().trim().min(1, "Phone is required"),
   tin: z.string().trim().min(1, "TIN is required"),
 });
 export type CompanyInput = z.infer<typeof companyInputSchema>;
 
-/** PATCH /companies/:id/settings (Settings → Organization). */
-export const companySettingsSchema = z.object({ vatRegistered: z.boolean() });
+/** PATCH /companies/:id/settings (Settings → Organization). Only the given fields change. */
+export const companySettingsSchema = z.object({
+  vatRegistered: z.boolean().optional(),
+  invoiceCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(10, "Use 10 characters or fewer")
+    .regex(/^[A-Z0-9]*$/, "Use only letters and numbers")
+    .optional(),
+  chequePayee: z.string().trim().max(160, "Too long").optional(),
+});
 export type CompanySettingsInput = z.infer<typeof companySettingsSchema>;
 
 export const companyStatusSchema = z.object({ active: z.boolean() });
@@ -68,10 +82,32 @@ export type CompanyDto = {
   telephoneNo: string;
   tin: string;
   vatRegistered: boolean;
+  /** Middle part of new invoice numbers (26JUL_DMKT_0124); empty leaves it out. */
+  invoiceCode: string;
+  /** Name cheques are made out to on invoices; empty uses the company name. */
+  chequePayee: string;
   entityStatus: boolean;
 };
 
 // ── Audit log ────────────────────────────────────────────────────────────
+
+/** The record an audit entry is about, when it still exists and has a page of its own. */
+export type AuditRecordRef = {
+  kind:
+    | "client"
+    | "client-invoice"
+    | "supplier"
+    | "supplier-invoice"
+    | "account"
+    | "vehicle"
+    | "running-chart"
+    | "trip-series"
+    | "cash-memo"
+    | "report";
+  id: string;
+  /** The client or supplier an invoice belongs to. */
+  parentId?: string;
+};
 
 export type AuditLogDto = {
   id: string;
@@ -82,7 +118,7 @@ export type AuditLogDto = {
   userId: string;
   /** "(removed)" is appended for removed accounts. */
   username: string;
-  entityId: string;
-  entityStatus: boolean;
+  /** Null when there is nothing to open, or the reader isn't in that company. */
+  record: AuditRecordRef | null;
   createdAt: string;
 };

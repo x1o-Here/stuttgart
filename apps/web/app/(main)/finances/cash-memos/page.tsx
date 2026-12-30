@@ -4,6 +4,7 @@ import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -15,26 +16,53 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemos } from "@/lib/data/cash-memos";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import { CashMemoActions } from "../../cash-memos/components/cash-memo-actions";
 import { CashMemoStatusBadge } from "../../cash-memos/components/memo-status-badge";
-import { formatDate } from "../../running-charts/components/chart-format";
-import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
+import {
+  FIN_TD,
+  FIN_TH,
+  FinanceSection,
+  matchesSearch,
+} from "../components/finance-section";
 
 export default function FinanceCashMemosPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: memos = [],
-    isLoading,
-    error,
-  } = useCashMemos(activeCompany ?? "");
+  const { data, isLoading, error } = useCashMemos(activeCompany ?? "");
+  const all = data ?? [];
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const memos = all.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      matchesSearch(search, [
+        formatSequence(item.billNo),
+        item.vehicleName,
+        item.clientName,
+        dateSearchText(item.date),
+      ]),
+  );
 
   return (
     <FinanceSection
       label="Cash memos"
       count={memos.length}
       loading={isLoading}
-      error={error}
+      // A failed refresh keeps the list already on screen.
+      error={data === undefined ? error : null}
+      filter={{
+        search,
+        onSearch: setSearch,
+        placeholder: "Search by memo no, vehicle, client or date",
+        status,
+        onStatus: setStatus,
+        statuses: [
+          { value: "draft", label: "Draft" },
+          { value: "invoiced", label: "Invoiced" },
+        ],
+        total: all.length,
+      }}
       empty="No cash memos yet."
       action={
         <Button asChild size="sm" variant="outline">
@@ -48,10 +76,10 @@ export default function FinanceCashMemosPage() {
       <Table>
         <TableHeader className="bg-surface-muted">
           <TableRow className="hover:bg-transparent">
-            <TableHead className={FIN_TH}>Bill no</TableHead>
+            <TableHead className={FIN_TH}>Memo no</TableHead>
             <TableHead className={FIN_TH}>Date</TableHead>
             <TableHead className={FIN_TH}>Vehicle</TableHead>
-            <TableHead className={FIN_TH}>Customer</TableHead>
+            <TableHead className={FIN_TH}>Client</TableHead>
             <TableHead className={`${FIN_TH} text-right`}>Trips</TableHead>
             <TableHead className={FIN_TH}>Status</TableHead>
             <TableHead className={FIN_TH}>

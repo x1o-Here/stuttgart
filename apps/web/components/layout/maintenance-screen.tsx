@@ -7,9 +7,9 @@ import { Wrench } from "lucide-react";
  */
 export function MaintenanceScreen() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-card p-6 text-center font-sans">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center font-sans">
       <Wrench className="size-8 text-muted-foreground" strokeWidth={1.5} />
-      <span className="eyebrow">( Scheduled maintenance )</span>
+      <span className="eyebrow">Scheduled maintenance</span>
       <h1 className="heading text-3xl">
         <span className="text-muted-foreground">Stuttgart is</span> being
         upgraded.

@@ -32,15 +32,13 @@ import {
     vehicleAccountName,
 } from "@stuttgart/shared/constants/client-account";
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import { chartStatus, tripStatus } from "@stuttgart/shared/running-charts/status";
+import { chartStatus } from "@stuttgart/shared/running-charts/status";
 import { computeChartTotals } from "@stuttgart/shared/running-charts/totals";
 import type {
-    AssignableChartDto,
     RunningChartDto,
     RunningChartFormDefaultsDto,
     RunningChartParsed,
     RunningChartSummaryDto,
-    RunningChartTripDto,
 } from "@stuttgart/shared/schemas/running-charts";
 import { Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -48,6 +46,16 @@ import { audit, type Tx } from "../audit/audit.js";
 import type { AuthUser } from "../auth/index.js";
 import { post, unpost } from "../ledger/ledger.primitives.js";
 import { systemAccountTypeId } from "../ledger/party-postings.js";
+import { type DraftRef, finishDraft } from "../trip-record-drafts/draft-ref.js";
+import {
+    assertNoneOnMemo,
+    createTrips,
+    resolveTrips,
+    syncTrips,
+    TRIP_INCLUDE,
+    type TripFields,
+    tripDto,
+} from "../trips/trips.js";
 
 const FULL = {
     vehicle: { select: { name: true } },
@@ -56,7 +64,7 @@ const FULL = {
     fromAccount: { select: { name: true } },
     toAccount: { select: { name: true } },
     settlementAccount: { select: { name: true } },
-    trips: { orderBy: { tripNo: "asc" }, include: { cashMemo: { select: { billNo: true } } } },
+    trips: { orderBy: { tripNo: "asc" }, include: TRIP_INCLUDE },
     fuel: { orderBy: { position: "asc" }, include: { fromAccount: { select: { name: true } } } },
     advances: { orderBy: { position: "asc" }, include: { fromAccount: { select: { name: true } } } },
     expenses: { orderBy: { position: "asc" }, include: { toAccount: { select: { name: true } } } },
@@ -104,26 +112,6 @@ export class RunningChartsService {
         });
     }
 
-    /**
-     * The vehicle's live charts that have trips a cash memo can take: draft
-     * trips, plus (with `cashMemoId`) the trips already on that memo.
-     */
-    async assignable(companyId: string, vehicleId: string, cashMemoId?: string): Promise<AssignableChartDto[]> {
-        const free = cashMemoId ? { OR: [{ cashMemoId: null }, { cashMemoId }] } : { cashMemoId: null };
-        const rows = await this.prisma.runningChart.findMany({
-            where: { companyId, vehicleId, entityStatus: true, trips: { some: free } },
-            include: { trips: { orderBy: { tripNo: "asc" }, include: { cashMemo: { select: { billNo: true } } } } },
-            orderBy: [{ startDate: "asc" }, { serialNo: "asc" }],
-        });
-        return rows.map((row) => ({
-            id: row.id,
-            serialNo: row.serialNo,
-            startDate: iso(row.startDate),
-            status: chartStatus(row.trips),
-            trips: row.trips.filter((t) => !t.cashMemoId || t.cashMemoId === cashMemoId).map(tripDto),
-        }));
-    }
-
     async get(companyId: string, id: string): Promise<RunningChartDto> {
         return toDto(await this.findOrThrow(this.prisma, companyId, id));
     }
@@ -148,15 +136,14 @@ export class RunningChartsService {
         });
     }
 
-    create(companyId: string, user: AuthUser, input: RunningChartParsed): Promise<RunningChartDto> {
+    create(companyId: string, user: AuthUser, input: RunningChartParsed, draft?: DraftRef): Promise<RunningChartDto> {
         return this.withSerialCheck(companyId, input.serialNo, async (tx) => {
+            if (draft) await finishDraft(tx, companyId, "chart", draft);
             const refs = await this.resolveRefs(tx, companyId, user, input);
             const chart = await tx.runningChart.create({
                 data: { companyId, ...chartFields(input, refs), createdById: user.uid },
             });
-            await tx.runningChartTrip.createMany({
-                data: input.trips.map(({ id: _id, ...t }, i) => ({ chartId: chart.id, tripNo: i + 1, ...t })),
-            });
+            await createTrips(tx, { chartId: chart.id }, await resolveTrips(tx, companyId, chartTrips(input), []));
             await this.writeLines(tx, chart.id, input, refs);
             await this.postEntries(tx, companyId, chart.id, input, refs);
             await audit(tx, {
@@ -180,7 +167,8 @@ export class RunningChartsService {
                 where: { id },
                 data: { ...chartFields(input, refs), updatedById: user.uid },
             });
-            await this.syncTrips(tx, before, input);
+            const trips = await resolveTrips(tx, companyId, chartTrips(input), before.trips);
+            await syncTrips(tx, { chartId: id }, before.trips, trips);
             await Promise.all([
                 tx.runningChartFuel.deleteMany({ where: { chartId: id } }),
                 tx.runningChartAdvance.deleteMany({ where: { chartId: id } }),
@@ -203,12 +191,7 @@ export class RunningChartsService {
     remove(companyId: string, user: AuthUser, id: string): Promise<{ id: string }> {
         return this.prisma.$transaction(async (tx) => {
             const chart = await this.findOrThrow(tx, companyId, id);
-            const onMemo = chart.trips.find((t) => t.cashMemo);
-            if (onMemo?.cashMemo) {
-                throw new BadRequestException(
-                    `Trip ${onMemo.tripNo} is on cash memo ${formatSequence(onMemo.cashMemo.billNo)}. Remove it from the memo before deleting this running chart.`,
-                );
-            }
+            assertNoneOnMemo(chart.trips, "running chart");
             await this.unpostEntries(tx, companyId, chart);
             await tx.runningChart.update({ where: { id }, data: { entityStatus: false, updatedById: user.uid } });
             await audit(tx, {
@@ -301,34 +284,6 @@ export class RunningChartsService {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────
-
-    /**
-     * Saves the chart's trips without changing the IDs of the ones kept, so
-     * cash memos keep pointing at them. A trip on a cash memo can't be removed.
-     */
-    private async syncTrips(tx: Tx, before: FullChart, input: RunningChartParsed) {
-        const existing = new Map(before.trips.map((t) => [t.id, t]));
-        for (const t of input.trips) {
-            if (t.id && !existing.has(t.id)) throw new BadRequestException("A trip doesn't belong to this running chart.");
-        }
-        const kept = new Set(input.trips.map((t) => t.id).filter(Boolean));
-        const removed = before.trips.filter((t) => !kept.has(t.id));
-        const onMemo = removed.find((t) => t.cashMemo);
-        if (onMemo?.cashMemo) {
-            throw new BadRequestException(
-                `Trip ${onMemo.tripNo} is on cash memo ${formatSequence(onMemo.cashMemo.billNo)}. Remove it from the memo first.`,
-            );
-        }
-        if (removed.length) {
-            await tx.runningChartTrip.deleteMany({ where: { id: { in: removed.map((t) => t.id) } } });
-        }
-        // Renumber in two steps so (chart, trip no) stays unique throughout.
-        await tx.runningChartTrip.updateMany({ where: { chartId: before.id }, data: { tripNo: { multiply: -1 } } });
-        for (const [i, { id, ...trip }] of input.trips.entries()) {
-            if (id) await tx.runningChartTrip.update({ where: { id }, data: { ...trip, tripNo: i + 1 } });
-            else await tx.runningChartTrip.create({ data: { ...trip, chartId: before.id, tripNo: i + 1 } });
-        }
-    }
 
     private async writeLines(tx: Tx, chartId: string, input: RunningChartParsed, refs: Refs) {
         await tx.runningChartFuel.createMany({
@@ -557,6 +512,11 @@ type Refs = {
     expenseTo: string[];
 };
 
+/** Every trip runs with the chart's vehicle; its driver is on the chart. */
+function chartTrips(input: RunningChartParsed): TripFields[] {
+    return input.trips.map((t) => ({ ...t, vehicleId: input.vehicleId, driverId: null }));
+}
+
 function chartFields(input: RunningChartParsed, refs: Refs) {
     return {
         serialNo: input.serialNo,
@@ -632,26 +592,5 @@ function toDto(chart: FullChart): RunningChartDto {
             toAccountName: e.toAccount.name,
         })),
         createdAt: iso(chart.createdAt),
-    };
-}
-
-type TripRow = FullChart["trips"][number];
-
-function tripDto(t: TripRow): RunningChartTripDto {
-    return {
-        id: t.id,
-        tripNo: t.tripNo,
-        date: iso(t.date),
-        company: t.company,
-        start: t.start,
-        end: t.end,
-        weightTons: n(t.weightTons),
-        billNo: t.billNo,
-        crnNo: t.crnNo,
-        startMeter: t.startMeter,
-        endMeter: t.endMeter,
-        status: tripStatus(t),
-        cashMemoId: t.cashMemoId,
-        cashMemoBillNo: t.cashMemo?.billNo ?? null,
     };
 }

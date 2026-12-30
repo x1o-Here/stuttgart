@@ -11,6 +11,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -19,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
 import { employeeAccountName } from "@/lib/constants/client-account";
 import { type Employee, useEmployees } from "@/lib/data/employees";
+import { formatDate } from "@/lib/helpers/format-date";
 import { EmployeeDialog } from "./components/employee-dialog";
 
 const searchFilter = (row: Row<Employee>, _id: string, value: string) => {
@@ -71,7 +73,7 @@ const columns: ColumnDef<Employee>[] = [
     size: 110,
     cell: ({ row }) => (
       <span className="font-mono text-xs tabular-nums text-muted-foreground">
-        {new Date(row.original.createdAt).toLocaleDateString()}
+        {formatDate(new Date(row.original.createdAt))}
       </span>
     ),
   },
@@ -90,6 +92,7 @@ const columns: ColumnDef<Employee>[] = [
 export default function EmployeesPage() {
   const { activeCompany } = useAuth();
   const { data, isError } = useEmployees(activeCompany);
+  const failed = data === undefined && isError;
   const loading = data === undefined && !isError;
   const employees = useMemo(() => data ?? [], [data]);
   const [search, setSearch] = useState("");
@@ -105,15 +108,16 @@ export default function EmployeesPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( People · Employees )"
-        lead="Employees and"
-        title="their accounts."
+        eyebrow="Operations"
+        title="Employees"
         description={
           loading
             ? "Loading employees…"
-            : `${employees.length} employee${employees.length === 1 ? "" : "s"}`
+            : failed
+              ? "Not loaded"
+              : `${employees.length} employee${employees.length === 1 ? "" : "s"}`
         }
         actions={<EmployeeDialog />}
       />
@@ -126,10 +130,8 @@ export default function EmployeesPage() {
             rows={5}
           />
         </div>
-      ) : isError ? (
-        <p className="m-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
-          Couldn’t load employees. Please try again.
-        </p>
+      ) : failed ? (
+        <LoadError what="employees" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
@@ -148,7 +150,7 @@ export default function EmployeesPage() {
             table={table}
             emptyMessage={
               employees.length === 0
-                ? "No employees yet. Add the first one from the header."
+                ? "No employees yet. Create the first one from the header."
                 : "No employees match this search."
             }
           />

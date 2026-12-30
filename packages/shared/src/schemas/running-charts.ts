@@ -1,32 +1,36 @@
 import { z } from "zod";
-import type { RunningChartStatus, TripStatus } from "../running-charts/status.js";
+import type { RunningChartStatus, TripRecordKind, TripStatus } from "../running-charts/status.js";
 import { computeChartTotals } from "../running-charts/totals.js";
 
 /** Dates travel as ISO strings or "YYYY-MM-DD"; both become Date. */
-const dateField = z.coerce.date({ error: "Enter a valid date" });
+export const dateField = z.coerce.date({ error: "Enter a valid date" });
 const number = z.coerce.number().refine(Number.isFinite, "Enter a number");
 const nonNegative = number.refine((n) => n >= 0, "Can't be negative");
 const positive = number.refine((n) => n > 0, "Must be greater than zero");
-const meter = z.coerce.number().int("Whole kilometres only").min(0, "Can't be negative");
+export const meter = z.coerce.number().int("Whole kilometres only").min(0, "Can't be negative");
 const text = (max = 120) => z.string().trim().max(max, "Too long").default("");
 /** Optional number: blank (null, undefined or "") is stored as null. */
-const optional = <T extends z.ZodType>(schema: T) =>
+export const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" || v === undefined ? null : v), schema.nullable());
 
-export const runningChartTripSchema = z
-  .object({
-    /** Set for a trip already saved on this chart, so it keeps its ID (and cash memo). */
-    id: z.string().nullish().transform((v) => v || null),
-    date: dateField,
-    company: text(120),
-    start: z.string().trim().min(1, "Start is required").max(120, "Too long"),
-    end: z.string().trim().min(1, "End is required").max(120, "Too long"),
-    weightTons: optional(nonNegative),
-    billNo: text(60),
-    crnNo: text(60),
-    startMeter: meter,
-    endMeter: meter,
-  })
+/** What a trip holds in every kind of trip record; meters and people differ by kind. */
+export const tripBaseSchema = z.object({
+  /** Set for a trip already saved on this record, so it keeps its ID (and cash memo). */
+  id: z.string().nullish().transform((v) => v || null),
+  date: dateField,
+  /** The client the trip was for. The server fills `company` with its name. */
+  clientId: z.string().nullish().transform((v) => v || null),
+  /** Kept as typed on trips saved before companies were picked from clients. */
+  company: text(120),
+  start: z.string().trim().min(1, "Start is required").max(120, "Too long"),
+  end: z.string().trim().min(1, "End is required").max(120, "Too long"),
+  weightTons: optional(nonNegative),
+  billNo: text(60),
+  crnNo: text(60),
+});
+
+export const runningChartTripSchema = tripBaseSchema
+  .extend({ startMeter: meter, endMeter: meter })
   .refine((t) => t.endMeter >= t.startMeter, {
     message: "End meter can't be less than start meter",
     path: ["endMeter"],
@@ -93,18 +97,25 @@ export const runningChartInputSchema = z
 export type RunningChartInput = z.input<typeof runningChartInputSchema>;
 export type RunningChartParsed = z.output<typeof runningChartInputSchema>;
 
-export type RunningChartTripDto = {
+/** A trip of any trip record. Meters are always set on a running chart's trips. */
+export type TripDto = {
   id: string;
   tripNo: number;
   date: string;
+  vehicleId: string;
+  vehicleName: string;
+  driverId: string | null;
+  driverName: string | null;
+  clientId: string | null;
+  /** The client's current name, or what was typed when there's no client. */
   company: string;
   start: string;
   end: string;
   weightTons: number | null;
   billNo: string;
   crnNo: string;
-  startMeter: number;
-  endMeter: number;
+  startMeter: number | null;
+  endMeter: number | null;
   status: TripStatus;
   cashMemoId: string | null;
   cashMemoBillNo: number | null;
@@ -157,7 +168,7 @@ export type RunningChartDto = {
   status: RunningChartStatus;
   fuelLossLitres: number | null;
   fuelLossAmount: number | null;
-  trips: RunningChartTripDto[];
+  trips: TripDto[];
   fuel: RunningChartFuelDto[];
   advances: RunningChartAdvanceDto[];
   expenses: RunningChartExpenseDto[];
@@ -178,14 +189,15 @@ export type RunningChartSummaryDto = {
   status: RunningChartStatus;
 };
 
-/** GET /companies/:c/running-charts/assignable: charts with trips a cash memo can take. */
-export type AssignableChartDto = {
+/** GET /companies/:c/trips/assignable: trip records with trips a cash memo can take. */
+export type AssignableTripRecordDto = {
+  kind: TripRecordKind;
   id: string;
   serialNo: number;
-  startDate: string;
+  date: string;
   status: RunningChartStatus;
-  /** Draft trips, plus (when editing a memo) the trips already on it. */
-  trips: RunningChartTripDto[];
+  /** The vehicle's draft trips, plus (when editing a memo) the trips already on it. */
+  trips: TripDto[];
 };
 
 /** GET /companies/:c/running-charts/form-defaults: what a new chart starts with. */

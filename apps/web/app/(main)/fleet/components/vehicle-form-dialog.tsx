@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,10 +25,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
 const vehicleSchema = z.object({
-  name: z.string().trim().min(1, "Vehicle number is required"),
+  name: z.string().trim().min(1, "Vehicle is required"),
   description: z.string().trim().optional(),
 });
 
@@ -72,6 +75,7 @@ export default function VehicleFormDialog({
     onOpenChange?.(next);
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const createItem = useLookupStore((s) => s.createItem);
   const updateItem = useLookupStore((s) => s.updateItem);
@@ -93,6 +97,7 @@ export default function VehicleFormDialog({
 
   useEffect(() => {
     if (open) {
+      setError("");
       form.reset({
         name: vehicle?.name ?? initialName,
         description: vehicle?.description ?? "",
@@ -112,7 +117,7 @@ export default function VehicleFormDialog({
         v.name.trim().toLowerCase() === name.toLowerCase(),
     );
     if (duplicate) {
-      form.setError("name", { message: "This vehicle number already exists" });
+      form.setError("name", { message: "This vehicle already exists" });
       return;
     }
 
@@ -127,6 +132,7 @@ export default function VehicleFormDialog({
 
     try {
       setIsSubmitting(true);
+      setError("");
       if (isEdit) {
         await updateItem(activeCompany, user.uid, "vehicles", vehicle.id, {
           name,
@@ -141,8 +147,12 @@ export default function VehicleFormDialog({
       form.reset();
       setOpen(false);
       onSaved?.(name);
-    } catch (error) {
-      console.error(`Failed to ${isEdit ? "update" : "create"} vehicle`, error);
+      notifySuccess(`Vehicle ${isEdit ? "saved" : "created"} · ${name}`);
+    } catch (err) {
+      console.error(`Failed to ${isEdit ? "update" : "create"} vehicle`, err);
+      setError(
+        errorMessage(err, "Couldn’t save the vehicle. Please try again."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -185,12 +195,10 @@ export default function VehicleFormDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <RuledDialogHeader
-          eyebrow={
-            isEdit ? `( Fleet · ${vehicle.name} )` : "( Fleet · New vehicle )"
-          }
-          lead={isEdit ? "Edit" : "Register a"}
-          title={isEdit ? "vehicle." : "vehicle."}
-          description="The vehicle number is what you pick when recording a transaction."
+          eyebrow={isEdit ? `Fleet · ${vehicle.name}` : "Fleet · New vehicle"}
+          lead={isEdit ? "Edit" : "New"}
+          title="vehicle."
+          description="Type it the way you want to see it when you pick a vehicle."
         />
         <form
           id={formId}
@@ -210,9 +218,7 @@ export default function VehicleFormDialog({
                     data-invalid={fieldState.invalid}
                     className="sm:col-span-2"
                   >
-                    <FieldLabel htmlFor={`${formId}-name`}>
-                      Vehicle number
-                    </FieldLabel>
+                    <FieldLabel htmlFor={`${formId}-name`}>Vehicle</FieldLabel>
                     <Input
                       {...field}
                       id={`${formId}-name`}
@@ -236,7 +242,7 @@ export default function VehicleFormDialog({
                     className="sm:col-span-2"
                   >
                     <FieldLabel htmlFor={`${formId}-description`}>
-                      Description
+                      Description <OptionalMark />
                     </FieldLabel>
                     <Textarea
                       {...field}
@@ -255,10 +261,11 @@ export default function VehicleFormDialog({
           </FieldGroup>
         </form>
         <RuledDialogFooter
+          error={error}
           summary={
             watchedName
-              ? `${isEdit ? "Saves" : "Adds"} ${watchedName} to the fleet`
-              : "Enter a vehicle number"
+              ? `${isEdit ? "Saves" : "Creates"} ${watchedName}`
+              : "Enter the vehicle"
           }
         >
           <Button
@@ -270,7 +277,11 @@ export default function VehicleFormDialog({
             Cancel
           </Button>
           <Button type="submit" form={formId} disabled={isSubmitting}>
-            {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Add vehicle"}
+            {isSubmitting
+              ? "Saving…"
+              : isEdit
+                ? "Save changes"
+                : "Create vehicle"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

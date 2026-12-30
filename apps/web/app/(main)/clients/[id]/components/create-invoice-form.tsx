@@ -8,7 +8,11 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -18,9 +22,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
+import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
-import { fetchCashMemo, useCashMemos } from "@/lib/data/cash-memos";
+import {
+  type CashMemoDto,
+  fetchCashMemo,
+  useCashMemos,
+} from "@/lib/data/cash-memos";
 import { nextInvoiceSequence, saveInvoice } from "@/lib/data/ledger";
+import { formatDate } from "@/lib/helpers/format-date";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
   leavePage,
@@ -37,7 +48,18 @@ import {
   roundMoney,
   type TemplateColumn,
 } from "../invoice-model";
+import { type UntickedMemo, UntickMemoDialog } from "./untick-memo-dialog";
 import { VehiclePicker } from "./vehicle-picker";
+
+const NEEDS = new Intl.ListFormat("en", { type: "conjunction" });
+/** Base columns as they read in "Row 3 needs …"; custom ones use their own name. */
+const NEED_LABEL: Record<string, string> = {
+  date: "a date",
+  vehicleNo: "a vehicle",
+  quantity: "a quantity",
+  rate: "a rate",
+  amount: "an amount",
+};
 
 /** For lines with no vehicle ("-") or several ("Mix"). */
 const VEHICLE_DEFAULT_OPTIONS = ["-", "Mix"] as const;
@@ -51,7 +73,7 @@ type DraftLine = {
   rate: string;
   amount: string;
   customValues: Record<string, string>;
-  /** Set on rows filled from a cash memo's trips, so unticking the memo removes them. */
+  /** Set on rows filled from a cash memo's trips while this form is open. */
   memoId?: string;
 };
 
@@ -62,6 +84,8 @@ type CreateInvoiceFormProps = {
   invoice?: ClientInvoiceDocument;
   /** Organization setting: false = no VAT on this invoice. */
   vatRegistered?: boolean;
+  /** Organization setting: middle part of new invoice numbers. */
+  invoiceCode?: string;
 };
 
 function todayValue() {
@@ -107,6 +131,37 @@ function lineFromInvoice(
   };
 }
 
+/** What a memo's trip becomes on the invoice. */
+const tripRow = (memo: CashMemoDto, trip: CashMemoDto["trips"][number]) => ({
+  date: toDateInput(new Date(trip.date)),
+  vehicleNo: memo.vehicleName,
+  description: `${trip.start} → ${trip.end}`,
+});
+
+/**
+ * The rows a memo's trips became. Saved rows don't say which memo they're
+ * from, so those are found by date, vehicle and route, one row for each trip.
+ */
+function rowsOfMemo(lines: DraftLine[], memo: CashMemoDto) {
+  const found = new Set(
+    lines.filter((line) => line.memoId === memo.id).map((line) => line.id),
+  );
+  if (found.size > 0) return found;
+  for (const trip of memo.trips) {
+    const row = tripRow(memo, trip);
+    const match = lines.find(
+      (line) =>
+        !line.memoId &&
+        !found.has(line.id) &&
+        line.date === row.date &&
+        line.vehicleNo === row.vehicleNo &&
+        line.description.trim() === row.description,
+    );
+    if (match) found.add(match.id);
+  }
+  return found;
+}
+
 /** A row nothing has been typed into (the starting row of a new invoice). */
 function isBlankLine(line: DraftLine) {
   return (
@@ -117,6 +172,11 @@ function isBlankLine(line: DraftLine) {
     !line.amount.trim() &&
     Object.values(line.customValues).every((value) => !value.trim())
   );
+}
+
+/** Description, and custom columns the template doesn't mark as required. */
+function isOptionalColumn(column: TemplateColumn) {
+  return column.system ? column.key === "description" : !column.required;
 }
 
 function newLine(columns: TemplateColumn[]): DraftLine {
@@ -148,6 +208,7 @@ export default function CreateInvoiceForm({
   template,
   invoice,
   vatRegistered = true,
+  invoiceCode = "",
 }: CreateInvoiceFormProps) {
   const router = useRouter();
   const { activeCompany, user } = useAuth();
@@ -173,9 +234,13 @@ export default function CreateInvoiceForm({
       .then((sequence) => {
         if (!cancelled) setNextSequence(sequence);
       })
-      .catch((loadError) =>
-        console.error("Failed to load the next invoice number", loadError),
-      );
+      .catch((loadError) => {
+        console.error("Failed to load the next invoice number", loadError);
+        if (cancelled) return;
+        notifyError(
+          "Couldn’t load the next invoice number. Type it in, or reload the page.",
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -188,9 +253,10 @@ export default function CreateInvoiceForm({
       formatInvoiceNumber(
         parseDateInput(invoiceDate) ?? new Date(),
         nextSequence,
+        invoiceCode,
       ),
     );
-  }, [nextSequence, numberTouched, invoiceDate]);
+  }, [nextSequence, numberTouched, invoiceDate, invoiceCode]);
 
   const [deliveryDate, setDeliveryDate] = useState(() =>
     invoice ? toDateInput(invoice.delivery.date) : todayValue(),
@@ -208,14 +274,20 @@ export default function CreateInvoiceForm({
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** The rate to put on every row. */
+  const [sharedRate, setSharedRate] = useState("");
 
   // The cash memos this invoice bills: none, one or many. Ticking a memo adds
-  // a row per trip; unticking it removes those rows. Editing rows afterwards
+  // a row per trip; unticking it asks whether they go too. Editing rows afterwards
   // never changes which memos are billed.
   const [cashMemoIds, setCashMemoIds] = useState<string[]>(
     () => invoice?.cashMemos.map((memo) => memo.id) ?? [],
   );
   const [memoLoading, setMemoLoading] = useState<string | null>(null);
+  const [unticked, setUnticked] = useState<UntickedMemo | null>(null);
+  const [askUntick, setAskUntick] = useState(false);
+  /** Rows left on the invoice by unticked memos, by memo. */
+  const [keptRows, setKeptRows] = useState<Record<string, string[]>>({});
   const { data: draftMemos = [] } = useCashMemos(activeCompany ?? "", {
     clientId: client.id,
     status: "draft",
@@ -238,28 +310,49 @@ export default function CreateInvoiceForm({
   }, [draftMemos, invoice]);
 
   async function toggleCashMemo(id: string, checked: boolean) {
-    if (!checked) {
-      setCashMemoIds((current) => current.filter((memoId) => memoId !== id));
-      setLines((current) => {
-        const kept = current.filter((line) => line.memoId !== id);
-        return kept.length > 0 ? kept : [newLine(template.columns)];
-      });
+    if (checked && lines.some((line) => keptRows[id]?.includes(line.id))) {
+      // Its rows were kept, so they're still here: don't add them again.
+      setCashMemoIds((current) => [...current, id]);
       return;
     }
     if (!activeCompany) return;
     try {
       setMemoLoading(id);
+      setError("");
       const memo = await fetchCashMemo(activeCompany, id);
+      if (!checked) {
+        const rows = rowsOfMemo(lines, memo);
+        setUnticked({
+          id,
+          billNo: formatSequence(memo.billNo),
+          rows: lines.flatMap((line, index) =>
+            rows.has(line.id)
+              ? {
+                  id: line.id,
+                  number: index + 1,
+                  text: [
+                    formatDate(parseDateInput(line.date)),
+                    line.vehicleNo,
+                    line.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                }
+              : [],
+          ),
+          missing: Math.max(0, memo.trips.length - rows.size),
+        });
+        setAskUntick(true);
+        return;
+      }
       setCashMemoIds((current) =>
         current.includes(id) ? current : [...current, id],
       );
-      // One row per trip: date, vehicle and route; everything else empty.
+      // One row per trip: date, vehicle and route, quantity 1. Rates are typed
+      // in, or set for every row at once.
       const memoLines = memo.trips.map((trip) => ({
         ...newLine(template.columns),
-        date: toDateInput(new Date(trip.date)),
-        vehicleNo: memo.vehicleName,
-        description: `${trip.start} → ${trip.end}`,
-        quantity: "",
+        ...tripRow(memo, trip),
         memoId: id,
       }));
       // Blank rows (nothing typed in) make way for the memo's trips.
@@ -273,6 +366,20 @@ export default function CreateInvoiceForm({
     } finally {
       setMemoLoading(null);
     }
+  }
+
+  function untickMemo(removeRows: boolean) {
+    if (!unticked) return;
+    const rowIds = unticked.rows.map((row) => row.id);
+    setCashMemoIds((current) => current.filter((id) => id !== unticked.id));
+    if (!removeRows) {
+      setKeptRows((current) => ({ ...current, [unticked.id]: rowIds }));
+      return;
+    }
+    setLines((current) => {
+      const kept = current.filter((line) => !rowIds.includes(line.id));
+      return kept.length > 0 ? kept : [newLine(template.columns)];
+    });
   }
 
   // Unsaved-changes guard for leaving the page. The auto-filled number
@@ -345,67 +452,70 @@ export default function CreateInvoiceForm({
     );
   }
 
-  function validate() {
-    if (!taxInvoiceNo.trim()) return "Tax invoice number is required.";
-    if (invoiceSequence(taxInvoiceNo) === null) {
-      return "The invoice number must end with its running number, e.g. 26JUL_DMKT_0124.";
-    }
-    if (!invoiceDate || !deliveryDate) {
-      return "Invoice and delivery dates are required.";
-    }
-    if (!placeOfSupply.trim()) return "Place of supply is required.";
-    if (lines.length === 0) return "Add at least one cost item.";
+  const sharedRateValid =
+    sharedRate.trim() !== "" && Number.isFinite(Number(sharedRate));
 
-    for (const [index, line] of resolvedLines.entries()) {
-      if (
-        !line.date ||
-        !line.vehicleNo ||
-        line.quantity === "" ||
-        line.rate === "" ||
-        line.amount === ""
-      ) {
-        return `Complete the default fields in row ${index + 1}.`;
+  function applySharedRate() {
+    if (!sharedRateValid) return;
+    setLines((current) =>
+      current.map((line) => ({ ...line, rate: sharedRate })),
+    );
+    setSharedRate("");
+  }
+
+  /** Everything wrong with the form right now, by field. */
+  function findProblems(): Problems {
+    const found: Problems = {};
+    if (!taxInvoiceNo.trim()) {
+      found.number = "Enter the invoice number.";
+    } else if (invoiceSequence(taxInvoiceNo) === null) {
+      found.number = `Must end with its running number, e.g. ${formatInvoiceNumber(new Date(), nextSequence ?? 124, invoiceCode)}.`;
+    }
+    if (!invoiceDate) found.invoiceDate = "Enter the invoice date.";
+    if (!deliveryDate) found.deliveryDate = "Enter the delivery date.";
+    if (!placeOfSupply.trim()) found.place = "Enter the place of supply.";
+    if (lines.length === 0) found.form = "Add at least one row.";
+
+    const isNumber = (value: string) =>
+      value.trim() !== "" && Number.isFinite(Number(value));
+    for (const line of resolvedLines) {
+      if (!line.date) found[`${line.id}.date`] = "Enter the date.";
+      if (!line.vehicleNo)
+        found[`${line.id}.vehicleNo`] = "Select the vehicle.";
+      for (const key of ["quantity", "rate", "amount"] as const) {
+        if (!isNumber(line[key]))
+          found[`${line.id}.${key}`] = "Enter a number.";
       }
-      if (
-        !Number.isFinite(Number(line.quantity)) ||
-        !Number.isFinite(Number(line.rate)) ||
-        !Number.isFinite(Number(line.amount))
-      ) {
-        return `Quantity, rate and amount must be valid numbers in row ${index + 1}.`;
-      }
-      const missingCustom = customColumns.find(
-        (column) =>
-          column.required &&
-          !String(line.customValues[column.key] ?? "").trim(),
-      );
-      if (missingCustom) {
-        return `${missingCustom.label} is required in row ${index + 1}.`;
-      }
-      const invalidCustom = customColumns.find((column) => {
+      for (const column of customColumns) {
         const value = String(line.customValues[column.key] ?? "").trim();
-        if (!value) return false;
-        if (column.type === "number" || column.type === "decimal") {
-          return !Number.isFinite(Number(value));
+        const key = `${line.id}.${column.key}`;
+        if (!value) {
+          if (column.required) found[key] = `Enter ${column.label}.`;
+        } else if (column.type === "number" || column.type === "decimal") {
+          if (!isNumber(value)) found[key] = "Enter a number.";
+        } else if (column.type === "date" && !parseDateInput(value)) {
+          found[key] = "Enter a date.";
         }
-        if (column.type === "date") {
-          return Number.isNaN(new Date(`${value}T00:00:00`).getTime());
-        }
-        return false;
-      });
-      if (invalidCustom) {
-        return `${invalidCustom.label} has an invalid value in row ${index + 1}.`;
       }
     }
-    return "";
+    return found;
   }
+  const { count, problem, check } = useProblems(findProblems());
+
+  /** "Row 3 needs a vehicle and a rate." for each row with marked fields. */
+  const rowNeeds = lines.flatMap((line, index) => {
+    const missing = orderedColumns
+      .filter((column) => problem(`${line.id}.${column.key}`))
+      .map((column) => NEED_LABEL[column.key] ?? column.label);
+    return missing.length > 0
+      ? [`Row ${index + 1} needs ${NEEDS.format(missing)}.`]
+      : [];
+  });
 
   async function createInvoice() {
     if (!activeCompany || !user) return;
-    const validationError = validate();
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
+    setError("");
+    if (!check() || hasUnreadableDate()) return;
 
     try {
       setSaving(true);
@@ -428,6 +538,9 @@ export default function CreateInvoiceForm({
         user,
       });
       leavePage(router, `/clients/${client.id}/invoices/${savedId}`);
+      notifySuccess(
+        `Invoice ${isEditing ? "saved" : "created"} · ${taxInvoiceNo.trim()}`,
+      );
     } catch (createError) {
       console.error(
         isEditing ? "Failed to update invoice" : "Failed to create invoice",
@@ -495,8 +608,6 @@ export default function CreateInvoiceForm({
     index: number,
   ) {
     switch (column.key) {
-      case "no":
-        return index + 1;
       case "date":
         return (
           <CalendarPopover
@@ -582,7 +693,7 @@ export default function CreateInvoiceForm({
     : `/clients/${client.id}`;
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -590,7 +701,7 @@ export default function CreateInvoiceForm({
             ? `Invoice ${invoice.taxInvoiceNo || ""}`.trim()
             : client.name,
         }}
-        eyebrow={`( ${client.name} )`}
+        eyebrow={`${client.name}`}
         lead={isEditing ? "Edit" : "New"}
         title={isEditing ? "tax invoice." : "tax invoice."}
         description={
@@ -604,15 +715,17 @@ export default function CreateInvoiceForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="invoice-no">Tax invoice no</Label>
-          <Input
-            id="invoice-no"
-            className="font-mono"
-            value={taxInvoiceNo}
-            onChange={(event) => {
-              setNumberTouched(true);
-              setTaxInvoiceNo(event.target.value);
-            }}
-          />
+          <CheckedField message={problem("number")}>
+            <Input
+              id="invoice-no"
+              className="font-mono"
+              value={taxInvoiceNo}
+              onChange={(event) => {
+                setNumberTouched(true);
+                setTaxInvoiceNo(event.target.value);
+              }}
+            />
+          </CheckedField>
           {nextSequence !== null &&
           invoiceSequence(taxInvoiceNo) !== nextSequence ? (
             <p className="text-xs text-muted-foreground">
@@ -644,15 +757,19 @@ export default function CreateInvoiceForm({
         </div>
         <div className="flex flex-col gap-2 md:col-span-2">
           <Label htmlFor="invoice-place">Place of supply</Label>
-          <Textarea
-            id="invoice-place"
-            rows={2}
-            value={placeOfSupply}
-            onChange={(event) => setPlaceOfSupply(event.target.value)}
-          />
+          <CheckedField message={problem("place")}>
+            <Textarea
+              id="invoice-place"
+              rows={2}
+              value={placeOfSupply}
+              onChange={(event) => setPlaceOfSupply(event.target.value)}
+            />
+          </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Cash memos</Label>
+          <Label>
+            Cash memos <OptionalMark />
+          </Label>
           {memoOptions.length === 0 ? (
             <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
               No draft memos for this client.
@@ -684,17 +801,24 @@ export default function CreateInvoiceForm({
           )}
           <p className="text-xs text-muted-foreground">
             {memoLoading
-              ? "Adding rows from the memo's trips…"
+              ? "Reading the memo’s trips…"
               : cashMemoIds.length === 0
-                ? "Optional. Tick any number of draft memos to add their trips as rows."
+                ? "Tick any number of draft memos to add their trips as rows."
                 : `${cashMemoIds.length} ${cashMemoIds.length === 1 ? "memo" : "memos"} on this invoice.`}
           </p>
         </div>
+        <UntickMemoDialog
+          memo={unticked}
+          open={askUntick}
+          onOpenChange={setAskUntick}
+          onUntick={untickMemo}
+        />
         <div className="flex flex-col gap-2">
-          <Label htmlFor="invoice-info">Additional information</Label>
+          <Label htmlFor="invoice-info">
+            Additional information <OptionalMark />
+          </Label>
           <Input
             id="invoice-info"
-            placeholder="Optional"
             value={additionalInfo}
             onChange={(event) => setAdditionalInfo(event.target.value)}
           />
@@ -702,8 +826,33 @@ export default function CreateInvoiceForm({
       </section>
 
       <section className="flex flex-col">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:flex-nowrap md:px-6">
           <SectionLabel>02 / Cost breakdown</SectionLabel>
+          {lines.length > 1 ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <Input
+                type="number"
+                step="0.01"
+                aria-label="Rate for all rows"
+                placeholder="Rate"
+                className="h-8 w-28"
+                value={sharedRate}
+                onChange={(event) => setSharedRate(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") applySharedRate();
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!sharedRateValid}
+                onClick={applySharedRate}
+              >
+                Apply rate to all rows
+              </Button>
+            </div>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -727,7 +876,12 @@ export default function CreateInvoiceForm({
                     className="border-b px-2 py-2 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 md:first:pl-6"
                   >
                     {column.label}
-                    {column.required ? " *" : ""}
+                    {isOptionalColumn(column) ? (
+                      <>
+                        {" "}
+                        <OptionalMark />
+                      </>
+                    ) : null}
                   </th>
                 ))}
                 <th className="w-12 border-b pr-4 md:pr-6" />
@@ -743,9 +897,17 @@ export default function CreateInvoiceForm({
                         column.key === "no" ? "" : "min-w-32"
                       }`}
                     >
-                      {column.system
-                        ? renderSystemCell(column, line, index)
-                        : dynamicInput(column, line)}
+                      {column.key === "no" ? (
+                        index + 1
+                      ) : (
+                        <CheckedField
+                          message={problem(`${line.id}.${column.key}`)}
+                        >
+                          {column.system
+                            ? renderSystemCell(column, line, index)
+                            : dynamicInput(column, line)}
+                        </CheckedField>
+                      )}
                     </td>
                   ))}
                   <td className="py-2 pr-4 md:pr-6">
@@ -808,9 +970,23 @@ export default function CreateInvoiceForm({
         </dl>
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
+        {error || problem("form") ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error || problem("form")}
+          </p>
+        ) : count > 0 ? (
+          <div className="flex min-w-0 flex-col gap-1">
+            <ProblemCount count={count} />
+            {rowNeeds.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {rowNeeds.slice(0, 2).join(" ")}
+                {rowNeeds.length > 2
+                  ? ` And ${rowNeeds.length - 2} more ${rowNeeds.length === 3 ? "row" : "rows"}.`
+                  : ""}
+              </p>
+            ) : null}
+          </div>
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
             {lines.length} {lines.length === 1 ? "line" : "lines"} · LKR{" "}

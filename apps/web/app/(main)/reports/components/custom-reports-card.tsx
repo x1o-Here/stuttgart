@@ -3,9 +3,11 @@
 import { ArrowUpRight, FileText, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { Input } from "@/components/ui/input";
 import { useCustomReports } from "@/hooks/use-custom-reports";
+import { formatDate } from "@/lib/helpers/format-date";
 import AddCustomReportDialog from "./add-custom-report-dialog";
 import { ReportPanel } from "./report-panel";
 
@@ -23,11 +25,13 @@ export default function CustomReportsCard() {
 
   return (
     <ReportPanel
-      label="04 / Custom reports"
+      label="Custom reports"
       caption={
         loading
           ? "Loading…"
-          : `${reports.length} saved report${reports.length === 1 ? "" : "s"}`
+          : error
+            ? "Not loaded"
+            : `${reports.length} saved report${reports.length === 1 ? "" : "s"}`
       }
       actions={<AddCustomReportDialog />}
       bodyClassName="p-0"
@@ -49,7 +53,7 @@ export default function CustomReportsCard() {
         {loading ? (
           <LoadingState message="Loading reports..." variant="compact" />
         ) : error ? (
-          <p className="py-6 text-center text-sm text-destructive">{error}</p>
+          <LoadError what="saved reports" className="py-8" />
         ) : filteredReports.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
             <FileText className="size-6 text-muted-foreground" />
@@ -81,9 +85,9 @@ export default function CustomReportsCard() {
                     ) : null}
                     <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                       {report.fromDate && report.toDate
-                        ? `${report.fromDate.toLocaleDateString()} – ${report.toDate.toLocaleDateString()}`
+                        ? `${formatDate(report.fromDate)} – ${formatDate(report.toDate)}`
                         : report.createdAt
-                          ? report.createdAt.toLocaleDateString()
+                          ? formatDate(report.createdAt)
                           : null}
                       {report.accountIds && report.accountIds.length > 0
                         ? ` · ${report.accountIds.length} account${report.accountIds.length === 1 ? "" : "s"}`

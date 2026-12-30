@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { useAuth } from "@/contexts/auth-context";
@@ -28,8 +29,17 @@ export default function ClientInvoiceTemplatePage() {
   const [companyLoading, setCompanyLoading] = useState(true);
   const [templateLoading, setTemplateLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     if (!activeCompany || !clientId) return;
+
+    setFailed(false);
+    // Without an error handler a failed load would show "Loading" forever.
+    const onError = (error: Error) => {
+      console.error("Failed to load the invoice template:", error);
+      setFailed(true);
+    };
 
     const unsubscribeClient = onLiveDoc(
       "ledger",
@@ -49,6 +59,7 @@ export default function ClientInvoiceTemplatePage() {
         }
         setClientLoading(false);
       },
+      onError,
     );
 
     const unsubscribeCompany = onLiveDoc(
@@ -65,6 +76,7 @@ export default function ClientInvoiceTemplatePage() {
         );
         setCompanyLoading(false);
       },
+      onError,
     );
 
     const unsubscribeTemplate = onLiveDoc(
@@ -85,6 +97,7 @@ export default function ClientInvoiceTemplatePage() {
         );
         setTemplateLoading(false);
       },
+      onError,
     );
 
     return () => {
@@ -101,9 +114,22 @@ export default function ClientInvoiceTemplatePage() {
 
   const loading = clientLoading || companyLoading || templateLoading;
 
+  if (loading && failed) {
+    return (
+      <LoadError
+        variant="page"
+        what="the invoice template"
+        back={{
+          href: clientId ? `/clients/${clientId}` : "/clients",
+          label: "client",
+        }}
+      />
+    );
+  }
+
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading invoice template..."
           variant="skeleton"
@@ -115,8 +141,8 @@ export default function ClientInvoiceTemplatePage() {
 
   if (!client || !clientId) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-card p-6 text-center font-sans">
-        <span className="eyebrow">( Not found )</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center font-sans">
+        <span className="eyebrow">Not found</span>
         <p className="heading text-2xl">
           <span className="text-muted-foreground">This client</span> could not
           be found.
@@ -126,10 +152,10 @@ export default function ClientInvoiceTemplatePage() {
   }
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
         back={{ href: `/clients/${clientId}`, label: client.name }}
-        eyebrow={`( ${client.name} )`}
+        eyebrow={`${client.name}`}
         lead="Invoice"
         title="template."
         description="Preview with sample data"
@@ -143,7 +169,7 @@ export default function ClientInvoiceTemplatePage() {
         }
       />
 
-      <div className="flex flex-col gap-2 px-4 py-4 md:px-6">
+      <div className="flex flex-col gap-2 p-5">
         <span className="eyebrow normal-case tracking-normal">
           About this template
         </span>
@@ -157,12 +183,13 @@ export default function ClientInvoiceTemplatePage() {
         </p>
       </div>
 
-      <div className="flex-1 bg-canvas px-4 py-6 md:px-8 md:py-10">
+      <div className="flex-1 bg-dot-grid px-4 py-6 md:px-8 md:py-10">
         <div className="mx-auto w-fit max-w-full overflow-x-auto rounded-md border bg-white shadow-card">
           <InvoicePreview
             template={previewTemplate}
             client={client}
             vatRegistered={company?.vatRegistered ?? true}
+            chequePayee={company?.chequePayee || company?.name}
             preview
           />
         </div>

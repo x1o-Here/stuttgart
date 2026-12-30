@@ -1,11 +1,14 @@
 import { z } from "zod";
 
-/** Add/edit client form, and the body of POST/PATCH /companies/:companyId/clients. */
+/**
+ * Add/edit client form, and the body of POST/PATCH /companies/:companyId/clients.
+ * Only the name is required; the rest may be empty.
+ */
 export const clientInputSchema = z.object({
-  name: z.string().trim().min(1, "Customer name is required"),
-  address: z.string().trim().min(1, "Address is required"),
-  vatNo: z.string().trim().min(1, "VAT number is required"),
-  contactNo: z.string().trim().min(1, "Contact number is required"),
+  name: z.string().trim().min(1, "Client name is required"),
+  address: z.string().trim(),
+  vatNo: z.string().trim(),
+  contactNo: z.string().trim(),
 });
 export type ClientInput = z.infer<typeof clientInputSchema>;
 

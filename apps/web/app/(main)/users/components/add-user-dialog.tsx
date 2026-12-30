@@ -2,26 +2,19 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { userCreateSchema } from "@stuttgart/shared/schemas/identity";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type z from "zod";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { FormError } from "@/components/shared/form-error";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
   RuledDialogSection,
   ruledDialogContentClass,
 } from "@/components/shared/ruled-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import {
   Form,
@@ -32,152 +25,41 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { keepOpenOnOutsideClick } from "@/hooks/use-guarded-dialog";
-import { ApiError } from "@/lib/api-client";
 import { createUser } from "@/lib/data/identity";
-import { cn } from "@/lib/utils";
-import { type CompanyOption, getAllCompanies } from "./companies-cache";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
+import {
+  COMPANIES_FAILED,
+  CompanyMultiSelect,
+  RoleOptions,
+  useCompanyOptions,
+} from "./access-fields";
 
 /** Same rules the server checks (packages/shared). */
 const formSchema = userCreateSchema;
 
 type FormOutput = z.infer<typeof formSchema>;
 
-function getCompanyName(companyOptions: CompanyOption[], companyId: string) {
-  return (
-    companyOptions.find((company) => company.id === companyId)?.name ??
-    companyId
-  );
-}
-
-function CompanyMultiSelect({
-  value,
-  onChange,
-  options,
-  loading,
-}: {
-  value: string[];
-  onChange: (value: string[]) => void;
-  options: CompanyOption[];
-  loading?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-
-  function toggleCompany(companyId: string) {
-    onChange(
-      value.includes(companyId)
-        ? value.filter((id) => id !== companyId)
-        : [...value, companyId],
-    );
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen} modal>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          disabled={loading}
-          className={cn(
-            "w-full justify-between font-normal",
-            value.length === 0 && "text-muted-foreground",
-          )}
-        >
-          <span className="flex flex-1 flex-wrap gap-1 truncate text-left">
-            {loading
-              ? "Loading companies..."
-              : value.length === 0
-                ? "Select companies"
-                : value.map((companyId) => (
-                    <Badge key={companyId} variant="neutral">
-                      {getCompanyName(options, companyId)}
-                    </Badge>
-                  ))}
-          </span>
-          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="z-[100] w-[var(--radix-popover-trigger-width)] p-0"
-        align="start"
-      >
-        <Command>
-          <CommandList>
-            <CommandEmpty>No companies found.</CommandEmpty>
-            <CommandGroup>
-              {options.map((company) => {
-                const isSelected = value.includes(company.id);
-
-                return (
-                  <CommandItem
-                    key={company.id}
-                    value={company.name}
-                    onSelect={() => toggleCompany(company.id)}
-                  >
-                    <span className="flex-1">{company.name}</span>
-                    {isSelected ? (
-                      <Check className="size-4 opacity-60" />
-                    ) : null}
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 export default function AddUserDialog({
   onCreated,
+  onInviteFailed,
 }: {
   onCreated?: () => void;
+  /** The user was created, but the email with their password link wasn't sent. */
+  onInviteFailed: (user: { username: string; email: string }) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [companyOptions, setCompanyOptions] = useState<CompanyOption[]>([]);
-  const [companiesLoading, setCompaniesLoading] = useState(false);
+  const {
+    options: companyOptions,
+    loading: companiesLoading,
+    failed: companiesFailed,
+  } = useCompanyOptions(open);
   const { user: currentUser, role: currentRole } = useAuth();
-
-  useEffect(() => {
-    if (!open) return;
-
-    let cancelled = false;
-    async function fetchCompanies() {
-      setCompaniesLoading(true);
-      try {
-        const options = await getAllCompanies();
-        if (!cancelled) setCompanyOptions(options);
-      } catch (error) {
-        console.error("Failed to fetch companies:", error);
-        if (!cancelled) setCompanyOptions([]);
-      } finally {
-        if (!cancelled) setCompaniesLoading(false);
-      }
-    }
-
-    void fetchCompanies();
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
 
   const form = useForm<FormOutput>({
     defaultValues: {
@@ -188,49 +70,32 @@ export default function AddUserDialog({
     },
     resolver: zodResolver(formSchema),
     mode: "onSubmit",
-    reValidateMode: "onSubmit",
   });
 
   async function onSubmit(data: FormOutput) {
-    const welcomeTemplate = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e1e1e1; border-radius: 8px;">
-          <h2 style="color: #333;">Welcome to Stuttgart</h2>
-          <p>Your account has been successfully created. To get started, please set your password using the secure link below:</p>
-          <div style="margin: 30px 0; text-align: center;">
-            <a href="{{resetLink}}" style="background-color: #000; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">Set My Password</a>
-          </div>
-          <p style="color: #666; font-size: 14px;">This link will expire for your security. If you didn't expect this invitation, you can safely ignore this email.</p>
-          <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
-          <p style="color: #999; font-size: 12px;">Stuttgart App Team</p>
-        </div>
-      `;
-
     try {
       setIsSubmitting(true);
 
       const { emailFailed } = await createUser({
         data,
         currentUser,
-        welcomeTemplate,
       });
       onCreated?.();
-      if (emailFailed) {
-        form.setError("root", {
-          message:
-            "User created, but the welcome email couldn't be sent. Use “Send reset link” in the user's menu.",
-        });
-        return;
-      }
       form.reset();
       setOpen(false);
+      if (emailFailed) {
+        onInviteFailed({ username: data.username, email: data.email });
+        return;
+      }
+      notifySuccess(`User created · invitation sent to ${data.email}`);
     } catch (error) {
       console.error("Failed to add user or send email", error);
 
       form.setError("root", {
-        message:
-          error instanceof ApiError
-            ? error.message
-            : "Failed to create user. Please try again.",
+        message: errorMessage(
+          error,
+          "Couldn’t create the user. Please try again.",
+        ),
       });
     } finally {
       setIsSubmitting(false);
@@ -265,7 +130,7 @@ export default function AddUserDialog({
         <DialogTrigger asChild>
           <Button>
             <Plus />
-            Invite user
+            New user
           </Button>
         </DialogTrigger>
         <DialogContent
@@ -273,9 +138,9 @@ export default function AddUserDialog({
           className={`${ruledDialogContentClass} sm:max-w-lg`}
         >
           <RuledDialogHeader
-            eyebrow="( Administration · New user )"
-            lead="Invite a"
-            title="team member."
+            eyebrow="Administration · Users"
+            lead="New"
+            title="user."
             description="They get an email with a link to set their own password."
           />
           <form id="add-user-form" onSubmit={form.handleSubmit(onSubmit)}>
@@ -334,15 +199,7 @@ export default function AddUserDialog({
                           <SelectValue placeholder="Select a role" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="general">General User</SelectItem>
-                        <SelectItem value="manager">Manager</SelectItem>
-                        {/* Firestore rules: only admins may create admins. */}
-                        {currentRole === "admin" && (
-                          <SelectItem value="admin">Admin</SelectItem>
-                        )}
-                        <SelectItem value="technician">Technician</SelectItem>
-                      </SelectContent>
+                      <RoleOptions canPickAdmin={currentRole === "admin"} />
                     </Select>
                     <FormMessage />
                   </FormItem>
@@ -362,6 +219,9 @@ export default function AddUserDialog({
                         loading={companiesLoading}
                       />
                     </FormControl>
+                    <FormError
+                      message={companiesFailed ? COMPANIES_FAILED : ""}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -369,14 +229,11 @@ export default function AddUserDialog({
             </RuledDialogSection>
           </form>
           <RuledDialogFooter
+            error={rootError}
             summary={
-              rootError ? (
-                <span className="text-destructive">{rootError}</span>
-              ) : watchedEmail ? (
-                `Sends an invite to ${watchedEmail}`
-              ) : (
-                "Enter an email to send the invite"
-              )
+              watchedEmail
+                ? `Sends an invite to ${watchedEmail}`
+                : "Enter an email to send the invite"
             }
           >
             <Button
@@ -392,7 +249,7 @@ export default function AddUserDialog({
               form="add-user-form"
               disabled={isSubmitting || companiesLoading}
             >
-              {isSubmitting ? "Inviting…" : "Send invite"}
+              {isSubmitting ? "Creating…" : "Create user"}
             </Button>
           </RuledDialogFooter>
         </DialogContent>

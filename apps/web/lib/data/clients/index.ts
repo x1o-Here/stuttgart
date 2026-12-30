@@ -73,7 +73,7 @@ export function useCreateClient(companyId: string) {
   const invalidate = useInvalidateClients(companyId);
   const userId = useUserId();
   return useMutation({
-    mutationFn: (input: ClientInput) =>
+    mutationFn: (input: ClientInput): Promise<unknown> =>
       usesApi(FEATURE)
         ? clientsApi.create(companyId, input)
         : firestore.createClient(companyId, userId(), input),

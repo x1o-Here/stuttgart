@@ -2,11 +2,9 @@
  * Client invoice numbers: `26JUL_DMKT_0124`.
  *
  * The first part is the invoice's two-digit year and three-letter month, the
- * middle is a fixed code and the last part is a running number shared by all
- * companies. The running number is what must be unique among live invoices.
+ * middle is the company's own code (Settings → Organization; may be left out)
+ * and the last part is a running number shared by all companies. The running number is what must be unique among live invoices.
  */
-
-export const INVOICE_NUMBER_CODE = "DMKT";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"] as const;
 
@@ -15,9 +13,12 @@ export function invoicePeriod(date: Date): string {
   return `${String(date.getFullYear() % 100).padStart(2, "0")}${MONTHS[date.getMonth()]}`;
 }
 
-/** `26JUL_DMKT_0124`; the running number is padded to at least 4 digits. */
-export function formatInvoiceNumber(date: Date, sequence: number): string {
-  return `${invoicePeriod(date)}_${INVOICE_NUMBER_CODE}_${String(sequence).padStart(4, "0")}`;
+/**
+ * `26JUL_DMKT_0124`, or `26JUL_0124` for a company without a code. The running
+ * number is padded to at least 4 digits.
+ */
+export function formatInvoiceNumber(date: Date, sequence: number, code: string): string {
+  return [invoicePeriod(date), code.trim(), formatSequence(sequence)].filter(Boolean).join("_");
 }
 
 /** The running number at the end of an invoice number, or null if there is none. */

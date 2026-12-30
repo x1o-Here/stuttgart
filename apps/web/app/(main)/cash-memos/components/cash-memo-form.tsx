@@ -1,11 +1,15 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import { CHART_STATUS_LABEL } from "@stuttgart/shared/running-charts/status";
-import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
+import { LoadError } from "@/components/shared/load-error";
+import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -20,15 +24,17 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { useDirty } from "@/hooks/use-dirty";
+import { type Problems, useProblems } from "@/hooks/use-problems";
 import { ApiError } from "@/lib/api-client";
 import {
   type CashMemoDto,
   cashMemoFormDefaults,
   createCashMemo,
   updateCashMemo,
-  useAssignableCharts,
+  useAssignableTrips,
 } from "@/lib/data/cash-memos";
 import { useClients } from "@/lib/data/clients";
+import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
   leavePage,
@@ -37,23 +43,12 @@ import {
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { VehiclePicker } from "../../clients/[id]/components/vehicle-picker";
 import {
-  formatDate,
-  formatNumber,
   parseDateInput,
-  TD,
-  TH,
   toDateInput,
   todayValue,
 } from "../../running-charts/components/chart-format";
-
-/** One table row: a running chart, then one of its trips. */
-type MemoRow = { id: string; chartId: string; tripId: string };
-
-const newRow = (): MemoRow => ({
-  id: crypto.randomUUID(),
-  chartId: "",
-  tripId: "",
-});
+import { NoTripsLeft } from "./no-trips-left";
+import { TripChecklist } from "./trip-checklist";
 
 type Props = {
   /** When set, the form edits this memo. */
@@ -86,23 +81,31 @@ export default function CashMemoForm({ memo }: Props) {
   );
   const [vehicleId, setVehicleId] = useState(() => memo?.vehicleId ?? "");
   const [clientId, setClientId] = useState(() => memo?.clientId ?? "");
-  const [rows, setRows] = useState<MemoRow[]>(() =>
-    memo?.trips.length
-      ? memo.trips.map((t) => ({
-          id: crypto.randomUUID(),
-          chartId: t.chartId,
-          tripId: t.id,
-        }))
-      : [newRow()],
+  /** The ticked trips. */
+  const [tripIds, setTripIds] = useState(
+    () => new Set(memo?.trips.map((t) => t.id)),
   );
+  /** Picked while trips are ticked: waits for a yes, as it clears them. */
+  const [nextVehicle, setNextVehicle] = useState({
+    id: "",
+    name: "",
+    trips: 0,
+  });
+  const [askVehicle, setAskVehicle] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const { data: charts = [], isLoading: chartsLoading } = useAssignableCharts(
+  const { data: records, error: recordsError } = useAssignableTrips(
     activeCompany ?? "",
     vehicleId,
     memo?.id,
   );
+  // A ticked trip can leave the list while this is open: someone else billed
+  // or deleted it. Only what's on screen is saved.
+  const picked = (records ?? [])
+    .flatMap((r) => r.trips)
+    .filter((t) => tripIds.has(t.id));
+  const gone = records ? tripIds.size - picked.length : 0;
 
   // New memos start with the next free bill no.
   useEffect(() => {
@@ -112,9 +115,13 @@ export default function CashMemoForm({ memo }: Props) {
       .then((defaults) => {
         if (!cancelled) setNextBillNo(defaults.nextBillNo);
       })
-      .catch((loadError) =>
-        console.error("Failed to load the next bill no", loadError),
-      );
+      .catch((loadError) => {
+        console.error("Failed to load the next bill no", loadError);
+        if (cancelled) return;
+        notifyError(
+          "Couldn’t load the next memo number. Type it in, or reload the page.",
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -133,52 +140,63 @@ export default function CashMemoForm({ memo }: Props) {
       date,
       vehicleId,
       clientId,
-      rows: rows.map((r) => [r.chartId, r.tripId]),
+      tripIds: [...tripIds].sort(),
     }),
   );
 
   const vehicle = vehicles.find((v) => v.id === vehicleId);
-  const chartById = useMemo(
-    () => new Map(charts.map((c) => [c.id, c])),
-    [charts],
-  );
 
-  function patchRow(id: string, patch: Partial<MemoRow>) {
-    setRows((current) =>
-      current.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    );
+  /** The ticked trips are the old vehicle's, so they go. */
+  function changeVehicle(id: string) {
+    setVehicleId(id);
+    setTripIds(new Set());
   }
 
-  function validate(): string {
+  function tick(ids: string[], on: boolean) {
+    setTripIds((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  /** Everything wrong with the form right now, by field. */
+  function findProblems(): Problems {
+    const found: Problems = {};
     const serial = Number(billNo);
     if (!Number.isInteger(serial) || serial < 1 || serial > 9999) {
-      return "Bill no must be a number from 0001 to 9999.";
+      found.billNo = "Enter a number from 0001 to 9999.";
     }
-    if (!date) return "Date is required.";
-    if (!vehicleId) return "Select the vehicle.";
-    if (!clientId) return "Select the customer.";
-    if (rows.length === 0) return "Add at least one trip.";
-    for (const [i, row] of rows.entries()) {
-      if (!row.chartId || !row.tripId) {
-        return `Pick the running chart and trip in row ${i + 1}.`;
-      }
+    if (!date) found.date = "Enter the date.";
+    if (!vehicleId) found.vehicle = "Select the vehicle.";
+    if (!clientId) found.client = "Select the client.";
+    if (!vehicleId) return found;
+    if (!records) {
+      found.form = recordsError
+        ? "This vehicle’s trips didn’t load. Try again."
+        : "This vehicle’s trips are still loading.";
+    } else if (records.length === 0) {
+      found.form = "This vehicle has no trips left to bill.";
+    } else if (picked.length === 0) {
+      found.form = "Tick at least one trip.";
     }
-    return "";
+    return found;
   }
+  const { count, problem, check } = useProblems(findProblems());
 
   async function save() {
     if (!activeCompany) return;
-    const problem = validate();
-    if (problem) {
-      setError(problem);
-      return;
-    }
+    setError("");
+    if (!check() || hasUnreadableDate()) return;
     const input = {
       billNo: Number(billNo),
       date,
       vehicleId,
       clientId,
-      tripIds: rows.map((r) => r.tripId),
+      tripIds: picked.map((t) => t.id),
     };
     try {
       setSaving(true);
@@ -187,6 +205,9 @@ export default function CashMemoForm({ memo }: Props) {
         ? await updateCashMemo(activeCompany, memo.id, input)
         : await createCashMemo(activeCompany, input);
       leavePage(router, `/cash-memos/${saved.id}`);
+      notifySuccess(
+        `Cash memo ${memo ? "saved" : "created"} · ${formatSequence(input.billNo)}`,
+      );
     } catch (saveError) {
       console.error("Failed to save cash memo", saveError);
       setError(
@@ -199,10 +220,9 @@ export default function CashMemoForm({ memo }: Props) {
   }
 
   const backHref = memo ? `/cash-memos/${memo.id}` : "/finances/cash-memos";
-  const pickedTripIds = new Set(rows.map((r) => r.tripId).filter(Boolean));
 
   return (
-    <div className="flex min-h-full flex-col divide-y">
+    <div className="page">
       <PageHeader
         back={{
           href: backHref,
@@ -210,10 +230,10 @@ export default function CashMemoForm({ memo }: Props) {
             ? `Cash memo ${formatSequence(memo.billNo)}`
             : "Cash memos",
         }}
-        eyebrow="( Fleet · Cash memo )"
+        eyebrow="Documents · Cash memo"
         lead={isEditing ? "Edit" : "New"}
         title="cash memo."
-        description={billNo ? `Bill no ${billNo}` : "Not numbered yet"}
+        description={billNo ? `Memo no ${billNo}` : "Not numbered yet"}
       />
 
       {/* 01 / Memo */}
@@ -222,26 +242,28 @@ export default function CashMemoForm({ memo }: Props) {
           <SectionLabel>01 / Cash memo</SectionLabel>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="cm-bill">Bill no</Label>
-          <Input
-            id="cm-bill"
-            inputMode="numeric"
-            maxLength={4}
-            className="font-mono"
-            value={billNo}
-            onChange={(e) => {
-              setBillTouched(true);
-              setBillNo(e.target.value.replace(/\D/g, ""));
-            }}
-            onBlur={() => {
-              if (billNo && Number(billNo) > 0) {
-                setBillNo(formatSequence(Number(billNo)));
-              }
-            }}
-          />
+          <Label htmlFor="cm-bill">Memo no</Label>
+          <CheckedField message={problem("billNo")}>
+            <Input
+              id="cm-bill"
+              inputMode="numeric"
+              maxLength={4}
+              className="font-mono"
+              value={billNo}
+              onChange={(e) => {
+                setBillTouched(true);
+                setBillNo(e.target.value.replace(/\D/g, ""));
+              }}
+              onBlur={() => {
+                if (billNo && Number(billNo) > 0) {
+                  setBillNo(formatSequence(Number(billNo)));
+                }
+              }}
+            />
+          </CheckedField>
           {nextBillNo !== null && Number(billNo) !== nextBillNo ? (
             <p className="text-xs text-muted-foreground">
-              Next free bill no is{" "}
+              Next free memo no is{" "}
               <span className="font-mono">{formatSequence(nextBillNo)}</span>.
             </p>
           ) : null}
@@ -257,27 +279,31 @@ export default function CashMemoForm({ memo }: Props) {
         </div>
         <div className="flex flex-col gap-2">
           <Label>Vehicle</Label>
-          <VehiclePicker
-            value={vehicle?.name ?? ""}
-            vehicles={vehicles}
-            onChange={(name) => {
-              const picked = useLookupStore
-                .getState()
-                .vehicles.find((v) => v.name === name);
-              const nextId = picked?.id ?? "";
-              if (nextId === vehicleId) return;
-              setVehicleId(nextId);
-              // Trips belong to the vehicle's running charts: start over.
-              setRows([newRow()]);
-            }}
-          />
+          <CheckedField message={problem("vehicle")}>
+            <VehiclePicker
+              value={vehicle?.name ?? ""}
+              vehicles={vehicles}
+              onChange={(name) => {
+                const picked = useLookupStore
+                  .getState()
+                  .vehicles.find((v) => v.name === name);
+                const nextId = picked?.id ?? "";
+                if (nextId === vehicleId) return;
+                if (tripIds.size === 0) return changeVehicle(nextId);
+                setNextVehicle({ id: nextId, name, trips: tripIds.size });
+                setAskVehicle(true);
+              }}
+            />
+          </CheckedField>
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Customer</Label>
+          <Label>Client</Label>
           <Select value={clientId} onValueChange={setClientId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select customer" />
-            </SelectTrigger>
+            <CheckedField message={problem("client")}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select client" />
+              </SelectTrigger>
+            </CheckedField>
             <SelectContent>
               {clients.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
@@ -289,167 +315,65 @@ export default function CashMemoForm({ memo }: Props) {
         </div>
       </section>
 
+      <ConfirmationDialog
+        open={askVehicle}
+        onOpenChange={setAskVehicle}
+        onConfirm={() => changeVehicle(nextVehicle.id)}
+        eyebrow="Cash memo · Vehicle"
+        lead="Change to"
+        title={`${nextVehicle.name}?`}
+        description={`Changing the vehicle removes ${nextVehicle.trips === 1 ? "the trip" : `the ${nextVehicle.trips} trips`} you ticked.`}
+        confirmLabel="Change vehicle"
+        cancelLabel={`Keep ${vehicle?.name ?? "it"}`}
+      />
+
       {/* 02 / Trips */}
       <section className="flex flex-col">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="flex flex-col gap-1 px-4 py-4 md:px-6">
           <SectionLabel>02 / Trips</SectionLabel>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!vehicleId}
-            onClick={() => setRows((current) => [...current, newRow()])}
-          >
-            <Plus />
-            Add trip
-          </Button>
+          {records && records.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Tick the trips this memo covers. Only trips not yet billed are
+              listed.
+            </p>
+          ) : null}
+          {gone > 0 ? (
+            <p role="alert" className="text-sm text-destructive">
+              {gone === 1
+                ? "A trip you ticked was billed or deleted by someone else, so it’s left out."
+                : `${gone} trips you ticked were billed or deleted by someone else, so they’re left out.`}
+            </p>
+          ) : null}
         </div>
         {!vehicleId ? (
           <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-            Select the vehicle to pick trips from its running charts.
+            Select the vehicle to pick from its trips.
           </p>
-        ) : !chartsLoading && charts.length === 0 ? (
-          <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-            This vehicle has no running charts with trips left to bill.
-          </p>
+        ) : records ? (
+          records.length === 0 ? (
+            <NoTripsLeft vehicleId={vehicleId} />
+          ) : (
+            <TripChecklist records={records} ticked={tripIds} onTick={tick} />
+          )
+        ) : recordsError ? (
+          <LoadError what="this vehicle’s trips" className="border-t" />
         ) : (
-          <div className="overflow-auto border-t">
-            <table className="w-full min-w-max text-sm">
-              <thead className="bg-surface-muted">
-                <tr>
-                  <th className={TH}>Running chart no</th>
-                  <th className={TH}>Trip</th>
-                  <th className={`${TH} border-l`}>Date</th>
-                  <th className={TH}>Company</th>
-                  <th className={TH}>Start → End</th>
-                  <th className={`${TH} text-right`}>Weight (t)</th>
-                  <th className={TH}>Bill no</th>
-                  <th className={TH}>CRN no</th>
-                  <th className="w-12 border-b pr-4 md:pr-6" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const chart = chartById.get(row.chartId);
-                  const trip = chart?.trips.find((t) => t.id === row.tripId);
-                  const tripOptions =
-                    chart?.trips.filter(
-                      (t) => t.id === row.tripId || !pickedTripIds.has(t.id),
-                    ) ?? [];
-                  return (
-                    <tr key={row.id} className="border-b align-top">
-                      <td className={TD}>
-                        <Select
-                          value={row.chartId}
-                          onValueChange={(chartId) =>
-                            patchRow(row.id, { chartId, tripId: "" })
-                          }
-                        >
-                          <SelectTrigger
-                            className="w-48"
-                            aria-label="Running chart no"
-                          >
-                            <SelectValue placeholder="Select chart" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {charts.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                <span className="font-mono">
-                                  {formatSequence(c.serialNo)}
-                                </span>
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  · {CHART_STATUS_LABEL[c.status]}
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className={TD}>
-                        <Select
-                          value={row.tripId}
-                          disabled={!chart}
-                          onValueChange={(tripId) =>
-                            patchRow(row.id, { tripId })
-                          }
-                        >
-                          <SelectTrigger className="w-56" aria-label="Trip">
-                            <SelectValue placeholder="Select trip" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {tripOptions.map((t) => (
-                              <SelectItem key={t.id} value={t.id}>
-                                Trip {t.tripNo}
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  · {t.start} → {t.end}
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td
-                        className={`${TD} border-l bg-surface-muted/50 pt-4 font-mono text-xs tabular-nums`}
-                      >
-                        {trip ? formatDate(trip.date) : "–"}
-                      </td>
-                      <td className={`${TD} bg-surface-muted/50 pt-4`}>
-                        {trip?.company || "–"}
-                      </td>
-                      <td className={`${TD} bg-surface-muted/50 pt-4`}>
-                        {trip ? `${trip.start} → ${trip.end}` : "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 text-right font-mono tabular-nums`}
-                      >
-                        {trip?.weightTons != null
-                          ? formatNumber(trip.weightTons, 3)
-                          : "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 font-mono`}
-                      >
-                        {trip?.billNo || "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 font-mono`}
-                      >
-                        {trip?.crnNo || "–"}
-                      </td>
-                      <td className="py-2 pr-4 md:pr-6">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove row"
-                          className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
-                          disabled={rows.length === 1}
-                          onClick={() =>
-                            setRows((current) =>
-                              current.filter((r) => r.id !== row.id),
-                            )
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="border-t p-4">
+            <LoadingState message="Loading trips..." variant="compact" />
           </div>
         )}
       </section>
 
-      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+      <div className="sticky bottom-4 z-10 mt-auto flex flex-col gap-3 px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between md:px-6">
+        {error || problem("form") ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error || problem("form")}
+          </p>
+        ) : count > 0 ? (
+          <ProblemCount count={count} />
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
-            {pickedTripIds.size} {pickedTripIds.size === 1 ? "trip" : "trips"}
+            {picked.length} {picked.length === 1 ? "trip" : "trips"}
             {vehicle ? ` · ${vehicle.name}` : ""}
           </p>
         )}

@@ -13,7 +13,7 @@ function money(value: number) {
 }
 
 export default function ReportsSummaryCards() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear, selectedAccountId } = useReportFilter();
 
   const stats = useMemo(() => {
@@ -65,11 +65,22 @@ export default function ReportsSummaryCards() {
       value: `−${money(stats.debits)}`,
       tone: "text-destructive",
     },
-    {
-      label: "Net cash flow",
-      value: `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net))}`,
-      tone: stats.net >= 0 ? "text-success" : "text-destructive",
-    },
+    // Every transfer adds the same to credits and debits, so across all
+    // accounts the net is always about zero and says nothing.
+    ...(selectedAccountId === "all"
+      ? []
+      : [
+          {
+            label: "Net cash flow",
+            value: `${stats.net > 0 ? "+" : stats.net < 0 ? "−" : ""}${money(Math.abs(stats.net))}`,
+            tone:
+              stats.net > 0
+                ? "text-success"
+                : stats.net < 0
+                  ? "text-destructive"
+                  : "text-foreground",
+          },
+        ]),
     {
       label: "Transactions",
       value: String(stats.txCount),
@@ -88,7 +99,7 @@ export default function ReportsSummaryCards() {
   ];
 
   return (
-    <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+    <div className="cell-grid sm:grid-cols-2 lg:grid-cols-3">
       {cards.map((card) => (
         <div
           key={card.label}
@@ -99,10 +110,10 @@ export default function ReportsSummaryCards() {
           </TruncatedText>
           <TruncatedText
             className={`font-mono text-2xl font-light tabular-nums ${
-              loading ? "text-muted-foreground" : card.tone
+              loading || error ? "text-muted-foreground" : card.tone
             }`}
           >
-            {loading ? "–" : card.value}
+            {loading || error ? "–" : card.value}
           </TruncatedText>
         </div>
       ))}

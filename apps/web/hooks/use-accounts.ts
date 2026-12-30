@@ -8,6 +8,10 @@ import { ledgerApi } from "@/lib/data/ledger/api";
 import { onLiveCollection, poll } from "@/lib/data/live";
 import { db } from "@/lib/firebase/firebase-client";
 import { toDate } from "@/lib/helpers/to-date";
+import {
+  type TransactionSource,
+  transactionSource,
+} from "@/lib/helpers/transaction-source";
 
 export type Transaction = {
   id: string;
@@ -21,6 +25,8 @@ export type Transaction = {
   createdAt?: Date;
   tags?: string[];
   runningBalance?: number;
+  /** Set when a document (invoice, payment, running chart) made the entry. */
+  source?: TransactionSource;
 };
 
 export type Account = {
@@ -36,6 +42,8 @@ export type Account = {
   supplierId?: string;
   /** Set on a vehicle's own account, "Vehicle (<number>)". */
   vehicleId?: string;
+  /** Set on an employee's own account, "EMP_<name>". */
+  employeeId?: string;
 };
 
 function mapTransactionDoc(tx: {
@@ -55,6 +63,7 @@ function mapTransactionDoc(tx: {
     tags: t.tags || [],
     date: toDate(t.date) || new Date(),
     createdAt: toDate(t.createdAt),
+    source: transactionSource(t),
   };
 }
 
@@ -62,7 +71,7 @@ function mapTransactionDoc(tx: {
 export function useAccountsMeta() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const { activeCompany } = useAuth();
 
   useEffect(() => {
@@ -74,7 +83,7 @@ export function useAccountsMeta() {
 
     setAccounts([]);
     setLoading(true);
-    setError(null);
+    setFailed(false);
 
     const unsubscribe = onLiveCollection(
       "ledger",
@@ -94,6 +103,7 @@ export function useAccountsMeta() {
             clientId: data.clientId,
             supplierId: data.supplierId,
             vehicleId: data.vehicleId,
+            employeeId: data.employeeId,
           };
         });
         setAccounts(next);
@@ -101,8 +111,7 @@ export function useAccountsMeta() {
       },
       (err) => {
         console.error("Failed to fetch accounts:", err);
-        setError("Failed to fetch accounts");
-        setLoading(false);
+        setFailed(true);
       },
       { orderBy: "createdAt", direction: "desc" },
     );
@@ -110,7 +119,13 @@ export function useAccountsMeta() {
     return unsubscribe;
   }, [activeCompany]);
 
-  return { accounts, loading, error, activeCompany };
+  return {
+    accounts,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+    activeCompany,
+  };
 }
 
 /**
@@ -125,6 +140,7 @@ export function useAccountTransactionsMap(
     {},
   );
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const unsubsRef = useRef<Record<string, () => void>>({});
   const accountIdsKey = accountIds.slice().sort().join(",");
 
@@ -139,6 +155,7 @@ export function useAccountTransactionsMap(
     }
 
     setLoading(true);
+    setFailed(false);
 
     if (usesApi("ledger")) {
       // API mode: every requested account's entries in one call, re-read on changes.
@@ -159,7 +176,7 @@ export function useAccountTransactionsMap(
         },
         (err) => {
           console.error("Failed to fetch transactions:", err);
-          setLoading(false);
+          setFailed(true);
         },
       );
     }
@@ -206,10 +223,7 @@ export function useAccountTransactionsMap(
         },
         (err) => {
           console.error(`Failed to fetch transactions for ${id}:`, err);
-          if (pendingFirst > 0) {
-            pendingFirst -= 1;
-            if (pendingFirst === 0) setLoading(false);
-          }
+          setFailed(true);
         },
       );
     }
@@ -221,7 +235,11 @@ export function useAccountTransactionsMap(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- accountIdsKey captures id set
   }, [companyId, accountIdsKey]);
 
-  return { txByAccount, loading };
+  return {
+    txByAccount,
+    loading: loading && !failed,
+    error: loading && failed,
+  };
 }
 
 export function mergeAccountsWithTransactions(

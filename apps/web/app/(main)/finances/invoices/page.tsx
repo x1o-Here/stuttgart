@@ -3,6 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -14,32 +15,60 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/auth-context";
 import { useCompanyInvoices } from "@/lib/data/invoices";
+import { dateSearchText, formatDate } from "@/lib/helpers/format-date";
 import {
   invoiceStatusLabel,
   invoiceStatusVariant,
 } from "../../clients/[id]/components/invoices-columns";
+import { formatMoney } from "../../running-charts/components/chart-format";
 import {
-  formatDate,
-  formatMoney,
-} from "../../running-charts/components/chart-format";
-import { FIN_TD, FIN_TH, FinanceSection } from "../components/finance-section";
+  FIN_TD,
+  FIN_TH,
+  FinanceSection,
+  matchesSearch,
+} from "../components/finance-section";
+import { NewInvoiceButton } from "../components/new-invoice-button";
+
+const STATUSES = (["issued", "partial", "paid"] as const).map((value) => ({
+  value,
+  label: invoiceStatusLabel(value),
+}));
 
 export default function FinanceInvoicesPage() {
   const router = useRouter();
   const { activeCompany } = useAuth();
-  const {
-    data: invoices = [],
-    isLoading,
-    error,
-  } = useCompanyInvoices(activeCompany ?? "");
+  const { data, isLoading, error } = useCompanyInvoices(activeCompany ?? "");
+  const all = data ?? [];
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const invoices = all.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      matchesSearch(search, [
+        item.taxInvoiceNo,
+        item.clientName,
+        dateSearchText(item.date),
+      ]),
+  );
 
   return (
     <FinanceSection
       label="Invoices"
       count={invoices.length}
       loading={isLoading}
-      error={error}
-      empty="No invoices yet. Create them from a client's page."
+      // A failed refresh keeps the list already on screen.
+      error={data === undefined ? error : null}
+      filter={{
+        search,
+        onSearch: setSearch,
+        placeholder: "Search by invoice no, client or date",
+        status,
+        onStatus: setStatus,
+        statuses: STATUSES,
+        total: all.length,
+      }}
+      empty="No invoices yet. Add the first one with New invoice."
+      action={<NewInvoiceButton />}
     >
       <Table>
         <TableHeader className="bg-surface-muted">

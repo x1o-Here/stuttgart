@@ -15,6 +15,9 @@ import { LedgerModule } from "./modules/ledger/ledger.module.js";
 import { LookupsModule } from "./modules/lookups/lookups.module.js";
 import { PurchasesModule } from "./modules/purchases/purchases.module.js";
 import { RunningChartsModule } from "./modules/running-charts/running-charts.module.js";
+import { TripRecordDraftsModule } from "./modules/trip-record-drafts/trip-record-drafts.module.js";
+import { TripSeriesModule } from "./modules/trip-series/trip-series.module.js";
+import { TripsModule } from "./modules/trips/trips.module.js";
 import { ReadModelModule } from "./modules/read-model/read-model.module.js";
 import { SalesModule } from "./modules/sales/sales.module.js";
 import { VatReportsModule } from "./modules/vat-reports/vat-reports.module.js";
@@ -43,6 +46,9 @@ import { UsersModule } from "./modules/users/users.module.js";
         InventoryModule,
         VatReportsModule,
         RunningChartsModule,
+        TripSeriesModule,
+        TripRecordDraftsModule,
+        TripsModule,
         CashMemosModule,
     ],
 })

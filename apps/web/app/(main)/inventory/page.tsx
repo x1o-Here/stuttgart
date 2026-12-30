@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -28,6 +29,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { useSpareParts } from "@/hooks/use-spare-parts";
 import { canEditInventory, isTechnician } from "@/lib/auth/roles";
+import { formatDate } from "@/lib/helpers/format-date";
 import type { SparePart, SparePartStatus } from "@/lib/inventory/spare-parts";
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { AssignPartDialog } from "./components/assign-part-dialog";
@@ -39,10 +41,10 @@ type StatusFilter = "active" | SparePartStatus | "all";
 
 const STATUS_META: Record<
   SparePartStatus,
-  { label: string; variant: "success" | "brand" | "neutral" }
+  { label: string; variant: "success" | "info" | "neutral" }
 > = {
   in_stock: { label: "In stock", variant: "success" },
-  assigned: { label: "Assigned", variant: "brand" },
+  assigned: { label: "Fitted", variant: "info" },
   scrapped: { label: "Scrapped", variant: "neutral" },
 };
 
@@ -123,7 +125,7 @@ export default function InventoryPage() {
       },
       {
         id: "vehicle",
-        header: "Assigned to",
+        header: "Fitted to",
         size: 150,
         cell: ({ row }) => {
           const { vehicleId, vehicleName } = row.original;
@@ -131,7 +133,7 @@ export default function InventoryPage() {
             return <span className="text-muted-foreground">–</span>;
           }
           const chip =
-            "inline-flex max-w-full items-center gap-1.5 rounded-sm bg-brand-soft px-1.5 py-0.5 font-mono text-xs text-brand";
+            "inline-flex max-w-full items-center gap-1.5 rounded-sm bg-info-soft px-1.5 py-0.5 font-mono text-xs text-info";
           return technician ? (
             <span className={chip}>
               <span className="truncate">{vehicleName}</span>
@@ -152,9 +154,7 @@ export default function InventoryPage() {
         size: 110,
         cell: ({ row }) => (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {row.original.createdAt
-              ? row.original.createdAt.toLocaleDateString()
-              : "–"}
+            {row.original.createdAt ? formatDate(row.original.createdAt) : "–"}
           </span>
         ),
       },
@@ -189,15 +189,16 @@ export default function InventoryPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Operations · Inventory )"
-        lead="Spare parts"
-        title="inventory."
+        eyebrow="Operations"
+        title="Inventory"
         description={
           loading
             ? "Loading parts…"
-            : `${counts.inStock} in stock · ${counts.assigned} assigned`
+            : error
+              ? "Not loaded"
+              : `${counts.inStock} in stock · ${counts.assigned} fitted`
         }
         actions={<PartDialog />}
       />
@@ -211,9 +212,7 @@ export default function InventoryPage() {
           />
         </div>
       ) : error ? (
-        <p className="m-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
+        <LoadError what="spare parts" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
@@ -242,9 +241,9 @@ export default function InventoryPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent position="popper" side="bottom">
-                  <SelectItem value="active">In stock + assigned</SelectItem>
+                  <SelectItem value="active">In stock + fitted</SelectItem>
                   <SelectItem value="in_stock">In stock</SelectItem>
-                  <SelectItem value="assigned">Assigned</SelectItem>
+                  <SelectItem value="assigned">Fitted</SelectItem>
                   <SelectItem value="scrapped">Scrapped</SelectItem>
                   <SelectItem value="all">All parts</SelectItem>
                 </SelectContent>
@@ -255,7 +254,7 @@ export default function InventoryPage() {
             table={table}
             emptyMessage={
               parts.length === 0
-                ? "No spare parts yet. Add the first one from the header."
+                ? "No spare parts yet. Create the first one from the header."
                 : "No parts match this search."
             }
           />

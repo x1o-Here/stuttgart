@@ -100,9 +100,9 @@ export function supplierInvoiceStatus(
 
 export const SUPPLIER_INVOICE_STATUS_META: Record<
   SupplierInvoiceStatus,
-  { label: string; variant: "brand" | "warning" | "success" }
+  { label: string; variant: "info" | "warning" | "success" }
 > = {
-  issued: { label: "Unpaid", variant: "brand" },
+  issued: { label: "Unpaid", variant: "info" },
   partial: { label: "Partly paid", variant: "warning" },
   paid: { label: "Paid", variant: "success" },
 };

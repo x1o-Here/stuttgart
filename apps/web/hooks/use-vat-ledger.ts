@@ -21,10 +21,12 @@ function useParties(side: Side) {
   const { activeCompany } = useAuth();
   const [parties, setParties] = useState<Party[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) return;
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "vat-reports",
       ["companies", activeCompany, side],
@@ -38,12 +40,12 @@ function useParties(side: Side) {
       },
       (error) => {
         console.error(`Failed to load ${side} for VAT:`, error);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, side]);
 
-  return { parties, loading };
+  return { parties, loading, error: loading && failed };
 }
 
 /** Live VAT-bearing invoices for every client or supplier. */
@@ -53,6 +55,7 @@ function useSideInvoices(side: Side, parties: Party[]) {
     {},
   );
   const [loaded, setLoaded] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState(false);
   const key = parties.map((p) => `${p.id}:${p.name}`).join("|");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` encodes parties
@@ -60,6 +63,7 @@ function useSideInvoices(side: Side, parties: Party[]) {
     if (!activeCompany) return;
     setByParty({});
     setLoaded(new Set());
+    setFailed(false);
     const unsubs = parties.map((party) =>
       onLiveCollection(
         "vat-reports",
@@ -94,7 +98,7 @@ function useSideInvoices(side: Side, parties: Party[]) {
         },
         (error) => {
           console.error(`Failed to load ${side} invoices for VAT:`, error);
-          setLoaded((current) => new Set(current).add(party.id));
+          setFailed(true);
         },
       ),
     );
@@ -105,17 +109,19 @@ function useSideInvoices(side: Side, parties: Party[]) {
 
   const invoices = useMemo(() => Object.values(byParty).flat(), [byParty]);
   const loading = parties.some((party) => !loaded.has(party.id));
-  return { invoices, loading };
+  return { invoices, loading, error: loading && failed };
 }
 
 function useVatPayments() {
   const { activeCompany } = useAuth();
   const [payments, setPayments] = useState<VatPaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) return;
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "vat-reports",
       ["companies", activeCompany, "vatPayments"],
@@ -141,12 +147,12 @@ function useVatPayments() {
       },
       (error) => {
         console.error("Failed to load VAT payments:", error);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany]);
 
-  return { payments, loading };
+  return { payments, loading, error: loading && failed };
 }
 
 /**
@@ -170,13 +176,12 @@ export function useVatLedger() {
     [outgoing.invoices, incoming.invoices, vatPayments.payments],
   );
 
+  const parts = [clients, suppliers, outgoing, incoming, vatPayments];
+  // One missing part makes every total wrong, so it fails as a whole.
+  const error = parts.some((part) => part.error);
   return {
     ...summary,
-    loading:
-      clients.loading ||
-      suppliers.loading ||
-      outgoing.loading ||
-      incoming.loading ||
-      vatPayments.loading,
+    loading: !error && parts.some((part) => part.loading),
+    error,
   };
 }

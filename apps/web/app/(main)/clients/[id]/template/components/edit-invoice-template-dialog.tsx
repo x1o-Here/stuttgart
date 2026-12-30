@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -36,6 +38,8 @@ import { useDirty } from "@/hooks/use-dirty";
 import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import type { CompanyRecord } from "@/lib/companies/types";
 import { saveTemplate as saveInvoiceTemplate } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import {
   createCustomColumnKey,
   DEFAULT_AMOUNT_FORMULA,
@@ -55,7 +59,7 @@ const COLUMN_TYPES: { value: TemplateColumnType; label: string }[] = [
   { value: "number", label: "Number" },
   { value: "decimal", label: "Decimal" },
   { value: "date", label: "Date" },
-  { value: "vehicle", label: "Vehicle lookup" },
+  { value: "vehicle", label: "Vehicle" },
 ];
 
 const FORMULA_OPERATORS: { insert: string; label: string; name: string }[] = [
@@ -302,9 +306,15 @@ export default function EditInvoiceTemplateDialog({
         user,
       });
       setOpen(false);
+      notifySuccess(`Invoice template saved · ${clientName}`);
     } catch (saveError) {
       console.error("Failed to save invoice template", saveError);
-      setError("Failed to save the invoice template.");
+      setError(
+        errorMessage(
+          saveError,
+          "Couldn’t save the invoice template. Please try again.",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -323,7 +333,7 @@ export default function EditInvoiceTemplateDialog({
         className={`${ruledDialogContentClass} sm:max-w-4xl`}
       >
         <RuledDialogHeader
-          eyebrow={`( Invoice template · ${clientName} )`}
+          eyebrow={`Invoice template · ${clientName}`}
           lead="Manage"
           title="invoice template."
           description="Applies to new invoices for this client. Issued invoices keep the template they were created with."
@@ -336,7 +346,7 @@ export default function EditInvoiceTemplateDialog({
               Pulled from the active company. Update company details under Users
               → Companies.
             </p>
-            <dl className="grid gap-px overflow-hidden rounded-md border bg-border text-sm sm:grid-cols-2">
+            <dl className="cell-grid overflow-hidden rounded-md border text-sm sm:grid-cols-2">
               <div className="flex flex-col gap-1 bg-surface-muted px-3 py-2">
                 <dt className="eyebrow">Company name</dt>
                 <dd>{company?.name || "–"}</dd>
@@ -352,7 +362,7 @@ export default function EditInvoiceTemplateDialog({
                 </dd>
               </div>
               <div className="flex flex-col gap-1 bg-surface-muted px-3 py-2">
-                <dt className="eyebrow">Telephone no</dt>
+                <dt className="eyebrow">Phone</dt>
                 <dd className="font-mono">{company?.telephoneNo || "–"}</dd>
               </div>
             </dl>
@@ -480,62 +490,80 @@ export default function EditInvoiceTemplateDialog({
           <section className="flex flex-col gap-3 border-b px-6 py-5">
             <SectionLabel>03 / Signing section</SectionLabel>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                placeholder="Left label"
-                aria-label="Left label"
-                value={draft.signing.leftLabel}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      leftLabel: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Left name"
-                aria-label="Left name"
-                value={draft.signing.leftName}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      leftName: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Right label"
-                aria-label="Right label"
-                value={draft.signing.rightLabel}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      rightLabel: event.target.value,
-                    },
-                  }))
-                }
-              />
-              <Input
-                placeholder="Right name"
-                aria-label="Right name"
-                value={draft.signing.rightName}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    signing: {
-                      ...current.signing,
-                      rightName: event.target.value,
-                    },
-                  }))
-                }
-              />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-left-title">
+                  Left signature: title
+                </Label>
+                <Input
+                  id="signature-left-title"
+                  placeholder="Prepared by"
+                  value={draft.signing.leftLabel}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        leftLabel: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-left-name">
+                  Left signature: name <OptionalMark />
+                </Label>
+                <Input
+                  id="signature-left-name"
+                  value={draft.signing.leftName}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        leftName: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-right-title">
+                  Right signature: title
+                </Label>
+                <Input
+                  id="signature-right-title"
+                  placeholder="Authorized by"
+                  value={draft.signing.rightLabel}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        rightLabel: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="signature-right-name">
+                  Right signature: name <OptionalMark />
+                </Label>
+                <Input
+                  id="signature-right-name"
+                  value={draft.signing.rightName}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      signing: {
+                        ...current.signing,
+                        rightName: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </div>
             </div>
           </section>
 

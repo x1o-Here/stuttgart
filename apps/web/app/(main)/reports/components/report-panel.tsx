@@ -2,7 +2,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 type ReportPanelProps = {
-  /** Numbered caption, e.g. "02 / Month-end balances". */
+  /** Numbered caption, e.g. "Month-end balances". */
   label: React.ReactNode;
   /** Muted mono line under the caption. */
   caption?: React.ReactNode;
@@ -13,7 +13,7 @@ type ReportPanelProps = {
   children: React.ReactNode;
 };
 
-/** A ruled cell of the reports grid: caption row + body, no card chrome. */
+/** A panel of the reports grid: title row and body. */
 export function ReportPanel({
   label,
   caption,
@@ -25,13 +25,13 @@ export function ReportPanel({
   return (
     <section
       className={cn(
-        "flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-card",
+        "flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card",
         className,
       )}
     >
       <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="eyebrow normal-case tracking-normal">{label}</h3>
+          <h3 className="text-sm font-medium">{label}</h3>
           {caption && (
             <p className="truncate text-xs text-muted-foreground">{caption}</p>
           )}

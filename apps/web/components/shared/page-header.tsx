@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 type PageHeaderProps = {
   /** Back button above the eyebrow, labelled with the destination page. */
   back?: { href: string; label: string };
-  /** Mono micro-label above the title, e.g. "( Finance · Accounts )". */
+  /** Mono micro-label above the title, e.g. "Finance · Accounts". */
   eyebrow?: React.ReactNode;
   /** Muted lead phrase of the two-tone title. */
   lead?: React.ReactNode;
@@ -18,7 +18,7 @@ type PageHeaderProps = {
   className?: string;
 };
 
-/** Compact header strip that opens a ruled page frame. */
+/** Header that opens a `page`; it sits on the canvas, above the panels. */
 export function PageHeader({
   back,
   eyebrow,
@@ -31,7 +31,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-wrap items-end justify-between gap-4 px-4 py-4 md:px-6 md:py-5",
+        "flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function PageHeader({
           </Link>
         )}
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <h1 className="heading truncate text-2xl leading-tight md:text-3xl">
+        <h1 className="heading truncate text-3xl leading-tight md:text-4xl">
           {lead && <span className="text-muted-foreground">{lead}</span>}{" "}
           <span className="text-foreground">{title}</span>
         </h1>
@@ -58,7 +58,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-end gap-4">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
     </header>
   );
@@ -77,7 +77,7 @@ export function HeaderFigure({
   tone?: "default" | "negative";
 }) {
   return (
-    <div className="flex flex-col items-start gap-1 md:items-end">
+    <div className="mr-4 flex flex-col items-start gap-1 md:items-end">
       <span className="eyebrow">{label}</span>
       <p className="flex items-baseline gap-2">
         {unit && (

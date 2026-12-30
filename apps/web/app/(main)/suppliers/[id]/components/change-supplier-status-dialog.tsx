@@ -6,6 +6,8 @@ import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { setSupplierStatus } from "@/lib/data/ledger";
+import { errorMessage } from "@/lib/helpers/error-message";
+import { notifySuccess } from "@/lib/helpers/notify";
 import type { Supplier } from "@/lib/suppliers/supplier-model";
 
 export default function ChangeSupplierStatusDialog({
@@ -15,6 +17,7 @@ export default function ChangeSupplierStatusDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
   const deactivating = supplier.status === "active";
   const nextStatus = deactivating ? "inactive" : "active";
@@ -22,11 +25,18 @@ export default function ChangeSupplierStatusDialog({
   async function handleConfirm() {
     if (!activeCompany || !user) return;
     setSaving(true);
+    setError("");
     try {
       await setSupplierStatus({ activeCompany, supplier, nextStatus, user });
       setOpen(false);
-    } catch (error) {
-      console.error("Failed to change supplier status", error);
+      notifySuccess(
+        `${supplier.name} ${nextStatus === "active" ? "activated" : "deactivated"}`,
+      );
+    } catch (err) {
+      console.error("Failed to change supplier status", err);
+      setError(
+        errorMessage(err, "Couldn’t change the status. Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -36,7 +46,9 @@ export default function ChangeSupplierStatusDialog({
     <ConfirmationDialog
       open={open}
       onOpenChange={(next) => {
-        if (!saving) setOpen(next);
+        if (saving) return;
+        setError("");
+        setOpen(next);
       }}
       trigger={
         <Button variant="outline">
@@ -44,7 +56,7 @@ export default function ChangeSupplierStatusDialog({
           {deactivating ? "Deactivate" : "Activate"}
         </Button>
       }
-      eyebrow={`( Supplier status · ${deactivating ? "Active" : "Inactive"} )`}
+      eyebrow={`Supplier status · ${deactivating ? "Active" : "Inactive"}`}
       lead={deactivating ? "Deactivate" : "Activate"}
       title={`${supplier.name}?`}
       description={
@@ -63,6 +75,7 @@ export default function ChangeSupplierStatusDialog({
       destructive={deactivating}
       pending={saving}
       keepOpen
+      error={error}
       onConfirm={() => void handleConfirm()}
     />
   );

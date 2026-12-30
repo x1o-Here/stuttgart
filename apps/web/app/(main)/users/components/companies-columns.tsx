@@ -41,7 +41,7 @@ export function getCompaniesColumns(
     },
     {
       accessorKey: "telephoneNo",
-      header: "Telephone",
+      header: "Phone",
       size: 150,
       cell: ({ row }) => (
         <span className="font-mono text-xs">

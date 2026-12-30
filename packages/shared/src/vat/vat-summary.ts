@@ -60,12 +60,12 @@ export type VatTotals = {
 
 export const VAT_STATUS_META: Record<
   VatQuarterStatus,
-  { label: string; variant: "warning" | "brand" | "success" | "neutral" }
+  { label: string; variant: "warning" | "info" | "success" | "neutral" }
 > = {
   upcoming: { label: "Upcoming", variant: "neutral" },
-  in_progress: { label: "In progress", variant: "brand" },
+  in_progress: { label: "In progress", variant: "info" },
   payable: { label: "Payable", variant: "warning" },
-  part_paid: { label: "Part paid", variant: "brand" },
+  part_paid: { label: "Partly paid", variant: "info" },
   paid: { label: "Paid", variant: "success" },
   refundable: { label: "Refundable", variant: "neutral" },
   nil: { label: "Nil", variant: "neutral" },

@@ -4,7 +4,10 @@ import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmationDialog from "@/components/custom/confirmation-dialog";
 import { AccountSelect } from "@/components/shared/account-select";
-import CalendarPopover from "@/components/shared/calendar-popover";
+import CalendarPopover, {
+  hasUnreadableDate,
+} from "@/components/shared/calendar-popover";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import {
   RuledDialogFooter,
   RuledDialogHeader,
@@ -24,6 +27,7 @@ import { useGuardedDialog } from "@/hooks/use-guarded-dialog";
 import { ApiError } from "@/lib/api-client";
 import { isClientAccountTypeName } from "@/lib/constants/client-account";
 import { saveInvoicePayment } from "@/lib/data/ledger";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import {
   type ClientInvoiceDocument,
   defaultInvoicePaymentDescription,
@@ -119,6 +123,11 @@ export default function InvoicePaymentDialog({
     [activeAccounts, clientAccount?.id],
   );
 
+  // A new payment starts with everything still owed. Kept while the dialog is
+  // open, so a background refresh never rewrites what was typed.
+  const [openingAmount, setOpeningAmount] = useState(outstanding);
+  if (!open && openingAmount !== outstanding) setOpeningAmount(outstanding);
+
   useEffect(() => {
     if (!open) return;
     if (payment) {
@@ -134,11 +143,11 @@ export default function InvoicePaymentDialog({
       setDate(todayValue());
       setDescription(defaultInvoicePaymentDescription(invoice.taxInvoiceNo));
       setChequeNo("");
-      setAmount("");
+      setAmount(String(openingAmount));
       setCreditingAccountId("");
     }
     setError("");
-  }, [open, payment, invoice.taxInvoiceNo]);
+  }, [open, payment, invoice.taxInvoiceNo, openingAmount]);
 
   function resetForm() {
     setDate(todayValue());
@@ -149,8 +158,15 @@ export default function InvoicePaymentDialog({
     setError("");
   }
 
+  const overBalance = roundMoney(Number(amount) || 0) > maxAmount;
+  const overBalanceMessage = `This is more than the LKR ${maxAmount.toLocaleString(
+    "en-US",
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  )} left to pay. Enter that or less.`;
+
   async function handleSave() {
     if (!activeCompany || !user) return;
+    if (hasUnreadableDate()) return;
 
     const paymentAmount = roundMoney(Number(amount));
     const creditAccount = activeAccounts.find(
@@ -173,27 +189,20 @@ export default function InvoicePaymentDialog({
       setError("Enter a valid payment amount greater than zero.");
       return;
     }
-    if (paymentAmount > maxAmount) {
-      setError(
-        `Amount cannot exceed ${maxAmount.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}.`,
-      );
-      return;
-    }
+    // The message is already under the amount.
+    if (overBalance) return;
     if (!creditAccount) {
-      setError("Select a crediting account.");
+      setError("Select the To Account.");
       return;
     }
     if (!debitAccount) {
       setError(
-        `No account found named "${invoice.client.name}". Create an account with this client name to debit the payment.`,
+        `No account found named "${invoice.client.name}". Create an account with this client name to take the payment from.`,
       );
       return;
     }
     if (debitAccount.id === creditAccount.id) {
-      setError("Crediting account cannot be the same as the client account.");
+      setError("Choose two different accounts.");
       return;
     }
 
@@ -216,6 +225,7 @@ export default function InvoicePaymentDialog({
       });
       if (!isEditing) resetForm();
       setOpen(false);
+      notifySuccess(`Payment saved · ${lkr(paymentAmount)}`);
     } catch (saveError) {
       console.error("Failed to save invoice payment", saveError);
       setError(
@@ -244,7 +254,7 @@ export default function InvoicePaymentDialog({
           date: todayValue(),
           description: defaultInvoicePaymentDescription(invoice.taxInvoiceNo),
           chequeNo: "",
-          amount: "",
+          amount: String(openingAmount),
           creditingAccountId: "",
         },
   );
@@ -288,12 +298,9 @@ export default function InvoicePaymentDialog({
         </DialogTrigger>
       ) : (
         <DialogTrigger asChild>
-          <Button
-            className="shrink-0"
-            disabled={disabled || outstanding <= 0 || invoice.status === "paid"}
-          >
+          <Button className="shrink-0" disabled={disabled || outstanding <= 0}>
             <Plus />
-            Record payment
+            New payment
           </Button>
         </DialogTrigger>
       )}
@@ -302,9 +309,9 @@ export default function InvoicePaymentDialog({
         className={ruledDialogContentClass}
       >
         <RuledDialogHeader
-          eyebrow={`( Payment · Invoice ${invoice.taxInvoiceNo || "–"} )`}
-          lead={isEditing ? "Edit" : "Record a"}
-          title={isEditing ? "payment." : "payment."}
+          eyebrow={`Payment · Invoice ${invoice.taxInvoiceNo || "–"}`}
+          lead={isEditing ? "Edit" : "New"}
+          title="payment."
           description={`Outstanding on this invoice: LKR ${money(outstanding)}.`}
         />
 
@@ -319,11 +326,12 @@ export default function InvoicePaymentDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="payment-cheque">Cheque no</Label>
+            <Label htmlFor="payment-cheque">
+              Cheque no <OptionalMark />
+            </Label>
             <Input
               id="payment-cheque"
               value={chequeNo}
-              placeholder="Optional"
               className="font-mono"
               onChange={(event) => setChequeNo(event.target.value)}
             />
@@ -342,7 +350,7 @@ export default function InvoicePaymentDialog({
         <RuledDialogSection label="02 / Money flow">
           <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>From (client account)</Label>
+              <Label>From Account</Label>
               <div className="flex h-9 items-center truncate rounded-md border bg-surface-muted px-3 text-sm">
                 {clientAccount?.name || (
                   <span className="text-destructive">
@@ -358,7 +366,7 @@ export default function InvoicePaymentDialog({
               <ArrowRight className="size-4" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <Label>To (crediting)</Label>
+              <Label>To Account</Label>
               <AccountSelect
                 value={creditingAccountId}
                 onValueChange={setCreditingAccountId}
@@ -382,39 +390,23 @@ export default function InvoicePaymentDialog({
                 inputMode="decimal"
                 step="0.01"
                 min="0.01"
-                max={maxAmount}
                 placeholder="0.00"
                 className="h-12 pl-12 font-mono text-2xl font-light tabular-nums md:text-2xl"
                 value={amount}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (next === "") {
-                    setAmount("");
-                    return;
-                  }
-                  const parsed = Number(next);
-                  if (!Number.isFinite(parsed)) {
-                    setAmount(next);
-                    return;
-                  }
-                  if (parsed > maxAmount) {
-                    setAmount(String(maxAmount));
-                    setError(
-                      `Amount cannot exceed ${maxAmount.toLocaleString(
-                        undefined,
-                        {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        },
-                      )}.`,
-                    );
-                    return;
-                  }
-                  setAmount(next);
-                  if (error.startsWith("Amount cannot exceed")) setError("");
-                }}
+                aria-invalid={overBalance || undefined}
+                aria-describedby={overBalance ? "payment-over" : undefined}
+                onChange={(event) => setAmount(event.target.value)}
               />
             </div>
+            {overBalance ? (
+              <p
+                id="payment-over"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {overBalanceMessage}
+              </p>
+            ) : null}
           </div>
           {error ? (
             <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-destructive sm:col-span-2">
@@ -431,8 +423,11 @@ export default function InvoicePaymentDialog({
           >
             Cancel
           </Button>
-          <Button disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Saving…" : isEditing ? "Save changes" : "Record payment"}
+          <Button
+            disabled={saving || overBalance}
+            onClick={() => void handleSave()}
+          >
+            {saving ? "Saving…" : isEditing ? "Save changes" : "Save payment"}
           </Button>
         </RuledDialogFooter>
       </DialogContent>

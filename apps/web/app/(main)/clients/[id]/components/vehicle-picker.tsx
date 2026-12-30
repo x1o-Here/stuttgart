@@ -29,6 +29,9 @@ type VehiclePickerProps = {
   placeholder?: string;
   /** Fixed choices listed above the vehicles, for lines without a single vehicle. */
   defaultOptions?: readonly string[];
+  disabled?: boolean;
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"];
+  "aria-describedby"?: string;
 };
 
 const NO_OPTIONS: readonly string[] = [];
@@ -43,6 +46,8 @@ export function VehiclePicker({
   vehicles,
   placeholder = "Vehicle",
   defaultOptions = NO_OPTIONS,
+  disabled = false,
+  ...aria
 }: VehiclePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -84,6 +89,8 @@ export function VehiclePicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            disabled={disabled}
+            {...aria}
             className="w-full justify-between px-3 font-normal"
           >
             <span
@@ -100,7 +107,7 @@ export function VehiclePicker({
         <PopoverContent className="w-64 p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Type vehicle number"
+              placeholder="Type to find a vehicle"
               value={query}
               onValueChange={setQuery}
               className="font-mono"
@@ -149,12 +156,12 @@ export function VehiclePicker({
                 <p className="text-muted-foreground">
                   {typed ? (
                     <>
-                      No vehicle number{" "}
+                      No vehicle{" "}
                       <span className="font-mono text-foreground">{typed}</span>
                       .
                     </>
                   ) : (
-                    "No vehicles in the fleet yet."
+                    "No vehicles yet."
                   )}
                 </p>
                 <Button
@@ -166,7 +173,7 @@ export function VehiclePicker({
                   }}
                 >
                   <Plus />
-                  {typed ? `Add vehicle ${typed}` : "Add vehicle"}
+                  {typed ? `New vehicle ${typed}` : "New vehicle"}
                 </Button>
               </div>
             ) : null}

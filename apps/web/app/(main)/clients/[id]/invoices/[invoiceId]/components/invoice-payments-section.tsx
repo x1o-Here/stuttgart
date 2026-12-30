@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import type {
   ClientInvoiceDocument,
@@ -11,15 +12,21 @@ type InvoicePaymentsSectionProps = {
   clientId: string;
   invoice: ClientInvoiceDocument;
   payments: InvoicePayment[];
+  locked: boolean;
   loading?: boolean;
+  failed?: boolean;
 };
 
 export default function InvoicePaymentsSection({
   clientId,
   invoice,
   payments,
+  locked,
   loading = false,
+  failed = false,
 }: InvoicePaymentsSectionProps) {
+  if (failed) return <LoadError what="this invoice’s payments" />;
+
   if (loading) {
     return (
       <div className="p-4">
@@ -37,6 +44,7 @@ export default function InvoicePaymentsSection({
       clientId={clientId}
       invoice={invoice}
       payments={payments}
+      locked={locked}
     />
   );
 }

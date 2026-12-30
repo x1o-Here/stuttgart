@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/helpers/format-date";
 import { toDate } from "@/lib/helpers/to-date";
 
 export type InvoiceStatus =
@@ -12,7 +13,6 @@ export type InvoiceStatus =
   | "issued"
   | "paid"
   | "partial"
-  | "overdue"
   | "cancelled";
 
 export type ClientInvoice = {
@@ -43,18 +43,23 @@ export function invoiceStatusVariant(status: InvoiceStatus) {
       return "success" as const;
     case "partial":
       return "warning" as const;
-    case "overdue":
-      return "danger" as const;
     case "issued":
-      return "brand" as const;
+      return "info" as const;
     default:
       return "neutral" as const;
   }
 }
 
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  draft: "Draft",
+  issued: "Unpaid",
+  partial: "Partly paid",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+
 export function invoiceStatusLabel(status: InvoiceStatus) {
-  if (status === "paid") return "Complete";
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return INVOICE_STATUS_LABEL[status];
 }
 
 export function getInvoicesColumns(
@@ -74,7 +79,7 @@ export function getInvoicesColumns(
         const date = toDate(row.original.date);
         return (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {date ? date.toLocaleDateString() : "–"}
+            {date ? formatDate(date) : "–"}
           </span>
         );
       },

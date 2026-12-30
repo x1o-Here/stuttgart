@@ -13,6 +13,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HeaderFigure, PageHeader } from "@/components/shared/page-header";
 import { RuledTable, TableCaption } from "@/components/shared/ruled-table";
@@ -23,7 +24,11 @@ import { useSupplierInvoiceStats, useSuppliers } from "@/hooks/use-suppliers";
 import type { Supplier } from "@/lib/suppliers/supplier-model";
 import AddSupplierDialog from "./components/add-supplier-dialog";
 
-type SupplierRow = Supplier & { openInvoices: number; outstanding: number };
+/** Totals are null until (or unless) the supplier's invoices have loaded. */
+type SupplierRow = Supplier & {
+  openInvoices: number | null;
+  outstanding: number | null;
+};
 
 const money = (value: number) =>
   value.toLocaleString("en-US", {
@@ -65,7 +70,7 @@ const columns: ColumnDef<SupplierRow>[] = [
   },
   {
     accessorKey: "contactNo",
-    header: "Contact",
+    header: "Phone",
     size: 140,
     cell: ({ row }) => (
       <TruncatedText className="font-mono text-xs">
@@ -93,7 +98,7 @@ const columns: ColumnDef<SupplierRow>[] = [
     enableGlobalFilter: false,
     cell: ({ row }) => (
       <div className="text-right font-mono tabular-nums">
-        {row.original.openInvoices}
+        {row.original.openInvoices ?? "–"}
       </div>
     ),
   },
@@ -104,7 +109,9 @@ const columns: ColumnDef<SupplierRow>[] = [
     enableGlobalFilter: false,
     cell: ({ row }) => (
       <div className="text-right font-mono tabular-nums text-foreground">
-        {money(row.original.outstanding)}
+        {row.original.outstanding === null
+          ? "–"
+          : money(row.original.outstanding)}
       </div>
     ),
   },
@@ -127,20 +134,27 @@ const columns: ColumnDef<SupplierRow>[] = [
 
 export default function SuppliersPage() {
   const router = useRouter();
-  const { suppliers, loading } = useSuppliers();
-  const stats = useSupplierInvoiceStats(suppliers.map((s) => s.id));
+  const { suppliers, loading, error } = useSuppliers();
+  const {
+    stats,
+    complete: totalsComplete,
+    error: totalsError,
+  } = useSupplierInvoiceStats(suppliers.map((s) => s.id));
   const [search, setSearch] = useState("");
 
   const rows = useMemo<SupplierRow[]>(
     () =>
       suppliers.map((supplier) => ({
         ...supplier,
-        openInvoices: stats[supplier.id]?.openInvoices ?? 0,
-        outstanding: stats[supplier.id]?.outstanding ?? 0,
+        openInvoices: stats[supplier.id]?.openInvoices ?? null,
+        outstanding: stats[supplier.id]?.outstanding ?? null,
       })),
     [suppliers, stats],
   );
-  const totalOutstanding = rows.reduce((sum, row) => sum + row.outstanding, 0);
+  const totalOutstanding = rows.reduce(
+    (sum, row) => sum + (row.outstanding ?? 0),
+    0,
+  );
   const activeCount = rows.filter((row) => row.status === "active").length;
 
   const table = useReactTable({
@@ -154,22 +168,27 @@ export default function SuppliersPage() {
   });
 
   return (
-    <div className="flex h-full flex-col divide-y bg-card font-sans">
+    <div className="page page-fill">
       <PageHeader
-        eyebrow="( Purchasing · Suppliers )"
-        lead="Suppliers and"
-        title="payables."
+        eyebrow="Finance"
+        title="Suppliers"
         description={
           loading
             ? "Loading suppliers…"
-            : `${activeCount} active · ${rows.length} in total`
+            : error
+              ? "Not loaded"
+              : `${activeCount} active · ${rows.length} in total`
         }
         actions={
           <>
             <HeaderFigure
-              label="( Outstanding )"
+              label="Outstanding"
               unit="LKR"
-              value={money(totalOutstanding)}
+              value={
+                loading || error || !totalsComplete
+                  ? "–"
+                  : money(totalOutstanding)
+              }
             />
             <AddSupplierDialog />
           </>
@@ -184,15 +203,24 @@ export default function SuppliersPage() {
             rows={5}
           />
         </div>
+      ) : error ? (
+        <LoadError what="suppliers" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
+          {totalsError ? (
+            <LoadError
+              variant="inline"
+              what="what is owed to some suppliers"
+              className="border-b"
+            />
+          ) : null}
           <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
             <TableCaption
               label="Supplier register"
               count={table.getFilteredRowModel().rows.length}
             />
             <Input
-              placeholder="Search by name, TIN, type or contact"
+              placeholder="Search by name, TIN, type or phone"
               aria-label="Search suppliers"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -203,7 +231,7 @@ export default function SuppliersPage() {
             emptyMessage={
               rows.length
                 ? "No suppliers match this search."
-                : "No suppliers yet. Add the first one from the header."
+                : "No suppliers yet. Create the first one from the header."
             }
             onRowClick={(supplier) => router.push(`/suppliers/${supplier.id}`)}
           />

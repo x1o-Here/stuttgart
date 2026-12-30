@@ -19,10 +19,12 @@ export function useSuppliers() {
   const { activeCompany } = useAuth();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany) return;
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "ledger",
       ["companies", activeCompany, "suppliers"],
@@ -36,23 +38,30 @@ export function useSuppliers() {
       },
       (error) => {
         console.error("Failed to load suppliers:", error);
-        setLoading(false);
+        setFailed(true);
       },
       { orderBy: "createdAt", direction: "desc" },
     );
   }, [activeCompany]);
 
-  return { suppliers, loading };
+  return {
+    suppliers,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
 export function useSupplier(supplierId: string | undefined) {
   const { activeCompany } = useAuth();
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !supplierId) return;
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       ["companies", activeCompany, "suppliers", supplierId],
@@ -66,13 +75,17 @@ export function useSupplier(supplierId: string | undefined) {
       },
       (error) => {
         console.error("Failed to load supplier:", error);
-        setSupplier(null);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, supplierId]);
 
-  return { supplier, loading };
+  return {
+    supplier,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
 /** Active invoices of one supplier, newest first. */
@@ -80,10 +93,12 @@ export function useSupplierInvoices(supplierId: string | undefined) {
   const { activeCompany } = useAuth();
   const [invoices, setInvoices] = useState<SupplierInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !supplierId) return;
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "ledger",
       ["companies", activeCompany, "suppliers", supplierId, "invoices"],
@@ -97,13 +112,18 @@ export function useSupplierInvoices(supplierId: string | undefined) {
       },
       (error) => {
         console.error("Failed to load supplier invoices:", error);
-        setLoading(false);
+        setFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
   }, [activeCompany, supplierId]);
 
-  return { invoices, loading };
+  return {
+    invoices,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
 export function useSupplierInvoice(
@@ -113,10 +133,12 @@ export function useSupplierInvoice(
   const { activeCompany } = useAuth();
   const [invoice, setInvoice] = useState<SupplierInvoice | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !supplierId || !invoiceId) return;
     setLoading(true);
+    setFailed(false);
     return onLiveDoc(
       "ledger",
       [
@@ -137,13 +159,17 @@ export function useSupplierInvoice(
       },
       (error) => {
         console.error("Failed to load supplier invoice:", error);
-        setInvoice(null);
-        setLoading(false);
+        setFailed(true);
       },
     );
   }, [activeCompany, supplierId, invoiceId]);
 
-  return { invoice, loading };
+  return {
+    invoice,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
 export function useSupplierPayments(
@@ -153,10 +179,12 @@ export function useSupplierPayments(
   const { activeCompany } = useAuth();
   const [payments, setPayments] = useState<InvoicePayment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!activeCompany || !supplierId || !invoiceId) return;
     setLoading(true);
+    setFailed(false);
     return onLiveCollection(
       "ledger",
       [
@@ -178,7 +206,7 @@ export function useSupplierPayments(
       },
       (error) => {
         console.error("Failed to load supplier payments:", error);
-        setLoading(false);
+        setFailed(true);
       },
       { orderBy: "date", direction: "desc" },
     );
@@ -189,18 +217,29 @@ export function useSupplierPayments(
     [payments],
   );
 
-  return { payments, paidAmount, loading };
+  return {
+    payments,
+    paidAmount,
+    loading: loading && !failed,
+    /** Nothing could be loaded (a failed refresh keeps the old data). */
+    error: loading && failed,
+  };
 }
 
-/** Invoice totals per supplier (open count + outstanding), live. */
+/**
+ * Invoice totals per supplier (open count + outstanding), live. A supplier
+ * missing from `stats` hasn't loaded; `error` is true when one of them failed.
+ */
 export function useSupplierInvoiceStats(supplierIds: string[]) {
   const { activeCompany } = useAuth();
   const [stats, setStats] = useState<
     Record<string, { openInvoices: number; outstanding: number }>
   >({});
+  const [failedIds, setFailedIds] = useState<string[]>([]);
   const key = supplierIds.join("|");
 
   useEffect(() => {
+    setFailedIds([]);
     if (!activeCompany || !key) {
       setStats({});
       return;
@@ -229,8 +268,12 @@ export function useSupplierInvoiceStats(supplierIds: string[]) {
             },
           }));
         },
-        (error) =>
-          console.error(`Failed to load invoices for ${supplierId}:`, error),
+        (error) => {
+          console.error(`Failed to load invoices for ${supplierId}:`, error);
+          setFailedIds((current) =>
+            current.includes(supplierId) ? current : [...current, supplierId],
+          );
+        },
       ),
     );
     return () => {
@@ -238,5 +281,9 @@ export function useSupplierInvoiceStats(supplierIds: string[]) {
     };
   }, [activeCompany, key]);
 
-  return stats;
+  return {
+    stats,
+    complete: supplierIds.every((id) => stats[id]),
+    error: failedIds.some((id) => !stats[id]),
+  };
 }

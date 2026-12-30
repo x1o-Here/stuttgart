@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatDate } from "@/lib/helpers/format-date";
 import type {
   ClientSnapshot,
   DeliveryDetails,
@@ -24,6 +25,8 @@ type InvoicePreviewProps = {
   exportTopGap?: boolean;
   /** false: no VAT lines, titled "Invoice" (company not registered for VAT). */
   vatRegistered?: boolean;
+  /** Who cheques are made out to; the supplier on the invoice when not given. */
+  chequePayee?: string;
 };
 
 function formatAmount(value: number) {
@@ -31,13 +34,6 @@ function formatAmount(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-}
-
-function formatDate(value?: Date) {
-  if (!value || Number.isNaN(value.getTime()) || value.getTime() === 0) {
-    return "—";
-  }
-  return value.toLocaleDateString();
 }
 
 function displayCustomValue(
@@ -50,9 +46,7 @@ function displayCustomValue(
   }
   if (column.type === "date") {
     const date = new Date(String(value));
-    return Number.isNaN(date.getTime())
-      ? String(value)
-      : date.toLocaleDateString();
+    return Number.isNaN(date.getTime()) ? String(value) : formatDate(date);
   }
   return String(value);
 }
@@ -126,6 +120,7 @@ export default function InvoicePreview({
   preview = false,
   exportTopGap = false,
   vatRegistered = true,
+  chequePayee = "",
 }: InvoicePreviewProps) {
   const columns = template.columns;
   const rows =
@@ -133,6 +128,7 @@ export default function InvoicePreview({
       ? [null, null, null, null, null]
       : lineItems;
   const totals = calculateInvoiceTotals(totalAmount, vatRegistered);
+  const payee = chequePayee || template.supplier.name;
 
   return (
     <div className="mx-auto w-full max-w-[210mm]">
@@ -148,7 +144,13 @@ export default function InvoicePreview({
         {exportTopGap ? (
           <div
             aria-hidden
-            style={{ height: "calc(297mm / 8 - 0.5in)" }}
+            style={{
+              height: "calc(297mm / 8 - 0.5in)",
+              // Takes 1/3 inch off the printed page. The paper (100% + its side
+              // padding) can be narrower than A4 and is enlarged to fit it, so
+              // this is a share of its width: 1/3in of 210mm.
+              marginTop: "calc((100% + 32mm + 2px) * -0.04032)",
+            }}
             className="shrink-0"
           />
         ) : null}
@@ -303,13 +305,16 @@ export default function InvoicePreview({
           <p className="mb-10 text-[11px] leading-relaxed text-zinc-700">
             Please make an arrangement to pay the above mentioned bill amount.
             <br />
-            Cheques should be drawn in favour &quot;D.M.K TRANSPORT (PVT)
-            LTD&quot;
-            <br />
+            {payee ? (
+              <>
+                Cheques should be drawn in favour &quot;{payee}&quot;
+                <br />
+              </>
+            ) : null}
             <br />
             Thanking you
             <br />
-            Your faithfull
+            Yours faithfully
           </p>
 
           <div className="mt-auto grid grid-cols-2 gap-12 pt-16">

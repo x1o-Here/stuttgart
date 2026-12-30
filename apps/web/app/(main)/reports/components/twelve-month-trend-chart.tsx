@@ -35,8 +35,11 @@ function monthLabel(key: string) {
 }
 
 export default function TwelveMonthTrendChart() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedAccountId } = useReportFilter();
+
+  // Across all accounts credits and debits cancel out.
+  const showNet = selectedAccountId !== "all";
 
   const data = useMemo(() => {
     const scoped =
@@ -81,10 +84,18 @@ export default function TwelveMonthTrendChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="07 / 12-month cash flow"
-      caption={"Credits, debits and net by month"}
+      label="12-month cash flow"
+      caption={
+        showNet
+          ? "Credits, debits and net by month"
+          : "Credits and debits by month"
+      }
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading trend..."
           variant="compact"
@@ -113,7 +124,13 @@ export default function TwelveMonthTrendChart() {
               fill="var(--color-debits)"
               radius={[4, 4, 0, 0]}
             />
-            <Bar dataKey="net" fill="var(--color-net)" radius={[4, 4, 0, 0]} />
+            {showNet ? (
+              <Bar
+                dataKey="net"
+                fill="var(--color-net)"
+                radius={[4, 4, 0, 0]}
+              />
+            ) : null}
           </BarChart>
         </ChartContainer>
       )}

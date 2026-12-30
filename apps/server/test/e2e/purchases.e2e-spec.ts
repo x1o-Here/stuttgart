@@ -40,9 +40,11 @@ describe("purchases", () => {
     afterEach(async () => expect(await brokenBalances(db)).toEqual([]));
 
     it("requires the same fields as the supplier form", async () => {
-        const res = await as(app, ids.general).post(`/companies/${CO}/suppliers`, { ...supplierBody, tin: "", address: "" });
+        const res = await as(app, ids.general).post(`/companies/${CO}/suppliers`, { ...supplierBody, tin: "", address: "", contactNo: "" });
         expect(res.status).toBe(400);
         expect(res.body.message).toEqual(["tin: TIN is required", "address: Address is required"]);
+        const noPhone = await as(app, ids.general).post(`/companies/${CO}/suppliers`, { ...supplierBody, name: "No Phone", contactNo: "" });
+        expect(noPhone.status).toBe(201);
     });
 
     it("renaming a supplier renames its account", async () => {
@@ -88,9 +90,19 @@ describe("purchases", () => {
         expect((await api.post(`${base()}/invoices`, invoiceBody())).status).toBe(201);
     });
 
-    it("validates tax number format and line quantities", async () => {
+    it("records the tax number as printed, whatever its length", async () => {
         const api = as(app, ids.general);
-        expect((await api.post(`${base()}/invoices`, invoiceBody({ taxInvoiceNo: "SHORT" }))).status).toBe(400);
+        const res = await api.post(`${base()}/invoices`, invoiceBody({ taxInvoiceNo: " No.  45 (a) " }));
+        expect(res.status).toBe(201);
+        expect((await db.supplierInvoice.findUniqueOrThrow({ where: { id: res.body.id } })).taxInvoiceNo).toBe("NO. 45 (A)");
+        // Only spacing and capitals differ, so it's the same number.
+        expect((await api.post(`${base()}/invoices`, invoiceBody({ taxInvoiceNo: "no. 45 (A)" }))).status).toBe(400);
+    });
+
+    it("validates the tax number and line quantities", async () => {
+        const api = as(app, ids.general);
+        expect((await api.post(`${base()}/invoices`, invoiceBody({ taxInvoiceNo: "  " }))).status).toBe(400);
+        expect((await api.post(`${base()}/invoices`, invoiceBody({ taxInvoiceNo: "9".repeat(51) }))).status).toBe(400);
         const badQty = await api.post(`${base()}/invoices`, invoiceBody({ lineItems: [{ description: "Tyres", quantity: 1.5 }] }));
         expect(badQty.status).toBe(400);
         expect(badQty.body.message).toContain("whole number");

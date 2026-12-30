@@ -11,6 +11,7 @@ import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
+import { ThemePicker } from "@/components/layout/theme-toggle";
 import { CompanyChips } from "@/components/shared/company-chips";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -187,7 +188,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="h-full bg-card p-4 font-sans md:p-6">
+      <div className="p-4 md:p-8">
         <LoadingState
           message="Loading profile..."
           variant="skeleton"
@@ -199,18 +200,18 @@ export default function ProfilePage() {
 
   const roleText = roleLabel(role);
   const facts = [
-    { label: "01 / Username", value: username || "–" },
+    { label: "Username", value: username || "–" },
     {
-      label: "02 / Email",
+      label: "Email",
       value: <span className="font-mono">{user?.email || "–"}</span>,
     },
     {
-      label: "03 / Role",
+      label: "Role",
       value: (
         <Badge
           variant={
             role === "admin"
-              ? "brand"
+              ? "info"
               : role === "manager"
                 ? "warning"
                 : "neutral"
@@ -221,17 +222,16 @@ export default function ProfilePage() {
       ),
     },
     {
-      label: "04 / Companies",
+      label: "Companies",
       value: <CompanyChips companies={companies} activeId={activeCompany} />,
     },
   ];
 
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
-        eyebrow={`( Account · ${roleText} )`}
-        lead="Your"
-        title="profile."
+        eyebrow={`Account · ${roleText}`}
+        title="Profile"
         description={
           canChangePassword
             ? "Signs in with email and password"
@@ -239,7 +239,7 @@ export default function ProfilePage() {
         }
       />
 
-      <dl className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="cell-grid sm:grid-cols-2 xl:grid-cols-4">
         {facts.map((fact) => (
           <div
             key={fact.label}
@@ -254,8 +254,8 @@ export default function ProfilePage() {
       </dl>
 
       <ProfileSection
-        label="05 / Active company"
-        description="Switches which company’s accounts, clients, fleet and reports you’re working in."
+        label="Active company"
+        description="Switches which company’s accounts, clients, vehicles and reports you’re working in."
       >
         {companies.length === 0 ? (
           <p className="rounded-md border bg-surface-muted px-3 py-2.5 text-sm text-muted-foreground">
@@ -287,7 +287,14 @@ export default function ProfilePage() {
       </ProfileSection>
 
       <ProfileSection
-        label="06 / Username"
+        label="Appearance"
+        description="System follows your device’s light or dark setting. Saved on this device."
+      >
+        <ThemePicker />
+      </ProfileSection>
+
+      <ProfileSection
+        label="Username"
         description="This name appears in the sidebar, on audit entries and across the app."
       >
         <Form {...usernameForm}>
@@ -323,7 +330,7 @@ export default function ProfilePage() {
       </ProfileSection>
 
       <ProfileSection
-        label="07 / Password"
+        label="Password"
         description="Confirm your current password, then choose a new one of at least 6 characters."
       >
         {!canChangePassword ? (
@@ -415,9 +422,9 @@ function ProfileSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-4 px-4 py-6 md:grid-cols-[18rem_minmax(0,32rem)] md:gap-10 md:px-6">
+    <section className="grid gap-4 p-5 md:grid-cols-[18rem_minmax(0,32rem)] md:gap-10 md:p-6">
       <div className="flex flex-col gap-1">
-        <h2 className="eyebrow normal-case tracking-normal">{label}</h2>
+        <h2 className="text-sm font-medium">{label}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>

@@ -15,11 +15,11 @@ import { ReportPanel } from "./report-panel";
 
 const chartConfig = {
   balance: { label: "Balance" },
-  activity: { label: "Volume (LKR)", color: "var(--chart-1)" },
+  activity: { label: "Volume (LKR)", color: "var(--muted-foreground)" },
 } satisfies ChartConfig;
 
 export default function AccountTypeBreakdownChart() {
-  const { accounts, loading } = useAccountsContext();
+  const { accounts, loading, error } = useAccountsContext();
   const { selectedMonthYear } = useReportFilter();
 
   const data = useMemo(() => {
@@ -61,10 +61,14 @@ export default function AccountTypeBreakdownChart() {
   return (
     <ReportPanel
       className="min-h-80"
-      label="06 / By account type"
+      label="By account type"
       caption={`Transaction volume this month · ${selectedMonthYear}`}
     >
-      {loading ? (
+      {error ? (
+        <p className="my-auto py-6 text-center text-sm text-muted-foreground">
+          Not loaded
+        </p>
+      ) : loading ? (
         <LoadingState
           message="Loading account types..."
           variant="compact"

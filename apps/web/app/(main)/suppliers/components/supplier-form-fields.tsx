@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import type z from "zod";
+import { OptionalMark } from "@/components/shared/optional-mark";
 import { QuickAddLookupDialog } from "@/components/shared/quick-add-lookup-dialog";
 import { RuledDialogSection } from "@/components/shared/ruled-dialog";
 import {
@@ -115,7 +116,7 @@ export function SupplierFormSections({
                   ))}
                   <SelectItem value="__new__">
                     <Plus />
-                    Create new supplier type
+                    New supplier type
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -143,7 +144,9 @@ export function SupplierFormSections({
           name="contactNo"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Contact No</FormLabel>
+              <FormLabel>
+                Phone <OptionalMark />
+              </FormLabel>
               <FormControl>
                 <Input
                   type="tel"

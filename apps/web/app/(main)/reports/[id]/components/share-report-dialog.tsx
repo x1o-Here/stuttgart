@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { notifyError } from "@/lib/helpers/notify";
 
 type ShareReportDialogProps = {
   open: boolean;
@@ -41,6 +42,7 @@ export default function ShareReportDialog({
       window.setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       console.error("Failed to copy report link:", error);
+      notifyError("Couldn’t copy the link. Select it and copy it by hand.");
     }
   }
 
@@ -48,10 +50,10 @@ export default function ShareReportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${ruledDialogContentClass} sm:max-w-lg`}>
         <RuledDialogHeader
-          eyebrow={`( Share · ${reportName} )`}
+          eyebrow={`Share · ${reportName}`}
           lead="Share"
           title="this report."
-          description="Anyone with access to this workspace can open the link."
+          description="Anyone who can sign in to this company can open it."
         />
         <RuledDialogSection label="01 / Link">
           <div className="flex items-center gap-2 sm:col-span-2">
@@ -71,7 +73,7 @@ export default function ShareReportDialog({
             </Button>
           </div>
         </RuledDialogSection>
-        <RuledDialogFooter summary="Opens with the report’s saved filters">
+        <RuledDialogFooter summary="Opens with the report’s default view">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Done
           </Button>

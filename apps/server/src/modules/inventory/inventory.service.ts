@@ -84,7 +84,7 @@ export class InventoryService {
         return this.prisma.$transaction(async (tx) => {
             const part = await this.part(tx, companyId, id);
             if (part.status !== "in_stock") {
-                throw new BadRequestException("This part was just assigned or scrapped by someone else.");
+                throw new BadRequestException("This part was just fitted or scrapped by someone else.");
             }
             const vehicle = await tx.vehicle.findFirst({ where: { id: vehicleId, companyId, entityStatus: true } });
             if (!vehicle) throw new BadRequestException("This vehicle no longer exists.");
@@ -96,7 +96,7 @@ export class InventoryService {
                 userId: user.uid,
                 companyId,
                 action: "update",
-                description: `Spare part ${part.partId} assigned to ${vehicle.name}`,
+                description: `Spare part ${part.partId} fitted to ${vehicle.name}`,
                 entityId: id,
             });
         });
@@ -106,7 +106,7 @@ export class InventoryService {
     release(companyId: string, user: AuthUser, id: string, mode: "stock" | "scrapped") {
         return this.prisma.$transaction(async (tx) => {
             const part = await this.part(tx, companyId, id);
-            if (part.status !== "assigned") throw new BadRequestException("This part is no longer on a vehicle.");
+            if (part.status !== "assigned") throw new BadRequestException("This part is no longer fitted to a vehicle.");
             const vehicle = part.vehicleId ? await tx.vehicle.findUnique({ where: { id: part.vehicleId } }) : null;
             await tx.sparePart.update({
                 where: { id },

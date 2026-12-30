@@ -97,7 +97,7 @@ export class LookupsService {
         const name = input.name.trim();
         if (kind === "account-types" && isSystemAccountTypeName(name)) {
             throw new BadRequestException(
-                `The "${name}" account type is system-managed and cannot be created manually.`,
+                `“${name}” is a built-in account type, so you don’t need to add it.`,
             );
         }
         const data = this.fields(kind, input);
@@ -161,7 +161,7 @@ export class LookupsService {
                 userId: user.uid,
                 companyId,
                 action: "update",
-                description: `${LABEL[kind]} updated: ${input.name ?? id}`,
+                description: `${LABEL[kind]} updated: ${input.name ?? existing.name}`,
                 entityId: id,
             });
             return toDto(row);

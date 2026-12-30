@@ -6,12 +6,12 @@ import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/finances/running-charts", label: "01 / Running charts" },
-  { href: "/finances/invoices", label: "02 / Invoices" },
-  { href: "/finances/cash-memos", label: "03 / Cash memos" },
+  { href: "/finances/trip-records", label: "Trip records" },
+  { href: "/finances/invoices", label: "Invoices" },
+  { href: "/finances/cash-memos", label: "Cash memos" },
 ];
 
-/** Finances: running charts, client invoices and cash memos, each on its own page. */
+/** Documents (at /finances, so old links keep working): trip records, client invoices and cash memos, each on its own page. */
 export default function FinancesLayout({
   children,
 }: {
@@ -19,16 +19,15 @@ export default function FinancesLayout({
 }) {
   const pathname = usePathname();
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto bg-card font-sans">
+    <div className="page">
       <PageHeader
-        eyebrow="( Finances )"
-        lead="All"
-        title="finances."
-        description="Running charts, invoices and cash memos across the company."
+        eyebrow="Finance"
+        title="Documents"
+        description="Trip records, invoices and cash memos across the company."
       />
       <nav
-        aria-label="Finances"
-        className="flex shrink-0 gap-6 overflow-x-auto px-4"
+        aria-label="Documents"
+        className="flex h-10 w-fit max-w-full shrink-0 items-center overflow-x-auto rounded-lg border bg-muted p-[3px] dark:bg-canvas"
       >
         {TABS.map((tab) => {
           const active = pathname.startsWith(tab.href);
@@ -38,9 +37,9 @@ export default function FinancesLayout({
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-10 shrink-0 items-center border-b-2 px-1 text-sm",
+                "flex h-full shrink-0 items-center rounded-md border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                 active
-                  ? "border-foreground text-foreground"
+                  ? "border-border bg-card text-foreground dark:bg-accent"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >

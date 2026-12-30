@@ -52,7 +52,7 @@ export default function ClientsDataTable<TValue>({
           count={table.getFilteredRowModel().rows.length}
         />
         <Input
-          placeholder="Search by name, VAT number or contact"
+          placeholder="Search by name, TIN or phone"
           value={globalFilter}
           onChange={(e) => setGlobalFilter(e.target.value)}
         />
@@ -60,7 +60,11 @@ export default function ClientsDataTable<TValue>({
 
       <RuledTable
         table={table}
-        emptyMessage="No clients match this search."
+        emptyMessage={
+          data.length
+            ? "No clients match this search."
+            : "No clients yet. Add the first one with New client."
+        }
         onRowClick={(client) => router.push(`/clients/${client.id}`)}
       />
     </div>

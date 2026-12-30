@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { FormError } from "../shared/form-error";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +25,8 @@ type ConfirmationDialogProps = {
   description?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** A second way to go on, between Cancel and confirm. */
+  alternative?: { label: string; onSelect: () => void };
   /** Styles the confirm action as destructive (delete, discard). */
   destructive?: boolean;
   pending?: boolean;
@@ -38,24 +41,28 @@ type ConfirmationDialogProps = {
   keepOpen?: boolean;
   /** Disables only the confirm action (e.g. preconditions not met). */
   confirmDisabled?: boolean;
+  /** Why the action failed. Use with `keepOpen`, so it stays readable. */
+  error?: string | null;
 };
 
 export default function ConfirmationDialog({
   open,
   onOpenChange,
   onConfirm,
-  eyebrow = "( Unsaved changes )",
+  eyebrow = "Unsaved changes",
   lead = "Discard",
   title = "your changes?",
   description = "You have unsaved changes. Closing now will discard them.",
   confirmLabel = "Discard",
   cancelLabel = "Keep editing",
+  alternative,
   destructive = true,
   pending = false,
   trigger,
   children,
   keepOpen = false,
   confirmDisabled = false,
+  error,
 }: ConfirmationDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -71,6 +78,11 @@ export default function ConfirmationDialog({
         </AlertDialogHeader>
 
         {children && <div className="border-t px-6 py-5">{children}</div>}
+        {error && (
+          <div className="border-t px-6 py-4">
+            <FormError message={error} />
+          </div>
+        )}
 
         <AlertDialogFooter className="border-t bg-surface-muted px-6 py-4">
           <AlertDialogCancel
@@ -79,6 +91,19 @@ export default function ConfirmationDialog({
           >
             {cancelLabel}
           </AlertDialogCancel>
+          {alternative ? (
+            <AlertDialogAction
+              className={buttonVariants({
+                variant: "outline",
+                // Over the main button's own text colour.
+                className: "text-foreground",
+              })}
+              disabled={pending}
+              onClick={alternative.onSelect}
+            >
+              {alternative.label}
+            </AlertDialogAction>
+          ) : null}
           <AlertDialogAction
             className={buttonVariants({
               variant: destructive ? "destructive" : "default",

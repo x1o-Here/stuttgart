@@ -19,6 +19,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
+import { formatDate } from "@/lib/helpers/format-date";
+import { lkr, notifySuccess } from "@/lib/helpers/notify";
 import { deleteVatPayment, VatPaymentError } from "@/lib/vat/vat-payments";
 import {
   VAT_STATUS_META,
@@ -63,7 +65,7 @@ function InvoiceList({
                 className="grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-3 px-6 py-2 text-sm hover:bg-surface-muted"
               >
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                  {invoice.date.toLocaleDateString()}
+                  {formatDate(invoice.date)}
                 </span>
                 <span className="min-w-0 truncate">
                   <span className="font-mono">{invoice.invoiceNo}</span>
@@ -106,6 +108,7 @@ function DeletePaymentButton({
         quarterLabel,
       });
       setOpen(false);
+      notifySuccess(`VAT payment deleted · ${lkr(payment.amount)}`);
     } catch (err) {
       console.error("Failed to delete VAT payment", err);
       setError(
@@ -134,7 +137,7 @@ function DeletePaymentButton({
           <Trash2 />
         </Button>
       }
-      eyebrow={`( VAT · ${quarterLabel} )`}
+      eyebrow={`VAT · ${quarterLabel}`}
       lead="Delete"
       title="this VAT payment?"
       description={`LKR ${money(payment.amount)} goes back to ${payment.accountName} and the quarter’s balance goes up again.`}
@@ -171,29 +174,29 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
       </DialogTrigger>
       <DialogContent className={ruledDialogContentClass}>
         <RuledDialogHeader
-          eyebrow={`( VAT · ${row.quarter.startDate.toLocaleDateString()} – ${row.quarter.endDate.toLocaleDateString()} )`}
+          eyebrow={`VAT · ${formatDate(row.quarter.startDate)} – ${formatDate(row.quarter.endDate)}`}
           lead="Quarter"
           title={`${row.quarter.label}.`}
           description={
             <span className="flex items-center gap-2">
               <Badge variant={meta.variant}>{meta.label}</Badge>
-              Due VAT = Outgoing VAT − Incoming VAT
+              Due VAT = Output VAT − Input VAT
             </span>
           }
         />
         <InvoiceList
-          label="01 / Outgoing VAT · client invoices"
+          label="Output VAT (sales) · client invoices"
           invoices={row.outgoing}
           total={row.outputVat}
         />
         <InvoiceList
-          label="02 / Incoming VAT · supplier invoices"
+          label="Input VAT (purchases) · supplier invoices"
           invoices={row.incoming}
           total={row.inputVat}
         />
         <section className="flex flex-col">
           <div className="flex items-baseline justify-between gap-3 px-6 py-3">
-            <SectionLabel>03 / VAT paid</SectionLabel>
+            <SectionLabel>VAT paid</SectionLabel>
             <span className="font-mono text-xs tabular-nums text-muted-foreground">
               LKR {money(row.paid)}
             </span>
@@ -210,7 +213,7 @@ export function VatQuarterDialog({ row }: { row: VatQuarterRow }) {
                   className="grid grid-cols-[5.5rem_1fr_auto_auto] items-center gap-3 px-6 py-2 text-sm"
                 >
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {payment.date.toLocaleDateString()}
+                    {formatDate(payment.date)}
                   </span>
                   <span className="min-w-0 truncate">
                     {payment.accountName}

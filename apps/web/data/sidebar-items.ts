@@ -1,103 +1,114 @@
 import {
+  Bell,
   ChartColumn,
   ContactRound,
   Factory,
+  Files,
   IdCard,
-  KeyRound,
   Landmark,
   LayoutDashboard,
   Settings2,
-  SquareKanban,
   Truck,
   UserCog,
-  Users,
-  Wallet,
   Warehouse,
 } from "lucide-react";
 import type { SidebarRouteKey } from "@/lib/active-route";
-import type { Role } from "@/lib/auth/roles";
+import { isTechnician, type Role } from "@/lib/auth/roles";
 
-/** Roles that see an item; omitted = every role except technician. */
-type SidebarItem = {
+export type SidebarItem = {
   key: SidebarRouteKey;
   title: string;
   href: string;
   icon: typeof LayoutDashboard;
+  /** Roles that see the item; omitted = every role except technician. */
   roles?: Role[];
 };
 
-const MainSidebarContent: SidebarItem[] = [
+export type SidebarGroupItems = { label: string; items: SidebarItem[] };
+
+const SIDEBAR_GROUPS: SidebarGroupItems[] = [
   {
-    key: "dashboard" as SidebarRouteKey,
-    title: "Dashboard",
-    href: "/",
-    icon: LayoutDashboard,
+    label: "Overview",
+    items: [
+      {
+        key: "dashboard",
+        title: "Dashboard",
+        href: "/",
+        icon: LayoutDashboard,
+      },
+      {
+        key: "notifications",
+        title: "Notifications",
+        href: "/notifications",
+        icon: Bell,
+      },
+      { key: "reports", title: "Reports", href: "/reports", icon: ChartColumn },
+    ],
   },
   {
-    key: "accounts" as SidebarRouteKey,
-    title: "Accounts",
-    href: "/accounts",
-    icon: Landmark,
+    label: "Finance",
+    items: [
+      { key: "accounts", title: "Accounts", href: "/accounts", icon: Landmark },
+      { key: "finances", title: "Documents", href: "/finances", icon: Files },
+      {
+        key: "clients",
+        title: "Clients",
+        href: "/clients",
+        icon: ContactRound,
+      },
+      {
+        key: "suppliers",
+        title: "Suppliers",
+        href: "/suppliers",
+        icon: Factory,
+      },
+    ],
   },
   {
-    key: "clients" as SidebarRouteKey,
-    title: "Clients",
-    href: "/clients",
-    icon: ContactRound,
+    label: "Operations",
+    items: [
+      { key: "fleet", title: "Fleet", href: "/fleet", icon: Truck },
+      {
+        key: "inventory",
+        title: "Inventory",
+        href: "/inventory",
+        icon: Warehouse,
+        roles: ["admin", "manager", "general", "technician"],
+      },
+      {
+        key: "employees",
+        title: "Employees",
+        href: "/employees",
+        icon: IdCard,
+      },
+    ],
   },
   {
-    key: "suppliers" as SidebarRouteKey,
-    title: "Suppliers",
-    href: "/suppliers",
-    icon: Factory,
-  },
-  {
-    key: "fleet" as SidebarRouteKey,
-    title: "Fleet",
-    href: "/fleet",
-    icon: Truck,
-  },
-  {
-    key: "finances" as SidebarRouteKey,
-    title: "Finances",
-    href: "/finances",
-    icon: Wallet,
-  },
-  {
-    key: "inventory" as SidebarRouteKey,
-    title: "Inventory",
-    href: "/inventory",
-    icon: Warehouse,
-    roles: ["admin", "manager", "general", "technician"],
-  },
-  {
-    key: "employees" as SidebarRouteKey,
-    title: "Employees",
-    href: "/employees",
-    icon: IdCard,
-  },
-  {
-    key: "reports" as SidebarRouteKey,
-    title: "Reports",
-    href: "/reports",
-    icon: ChartColumn,
-  },
-  {
-    key: "users" as SidebarRouteKey,
-    title: "Users",
-    href: "/users",
-    icon: UserCog,
-    roles: ["admin", "manager"],
+    label: "Administration",
+    items: [
+      {
+        key: "users",
+        title: "Users",
+        href: "/users",
+        icon: UserCog,
+        roles: ["admin", "manager"],
+      },
+      {
+        key: "settings",
+        title: "Settings",
+        href: "/settings",
+        icon: Settings2,
+      },
+    ],
   },
 ];
 
-const MainSidebarFooter = [
-  {
-    key: "settings" as SidebarRouteKey,
-    title: "Settings",
-    href: "/settings",
-    icon: Settings2,
-  },
-];
-
-export { MainSidebarContent, MainSidebarFooter };
+/** The groups a role can see, without empty ones. */
+export function visibleSidebarGroups(role: string | null): SidebarGroupItems[] {
+  return SIDEBAR_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      item.roles ? item.roles.includes(role as Role) : !isTechnician(role),
+    ),
+  })).filter((group) => group.items.length > 0);
+}
