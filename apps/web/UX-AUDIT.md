@@ -25,11 +25,11 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | 3 | **Fixed.** Once a client invoice is fully paid, a wrong payment can't be corrected or removed in the app. | [I1](#6-clients-and-client-invoices) |
 | 4 | "Receipts Account" is where the money leaves from. It reads the wrong way round. | [T1](#4-recording-transactions) |
 | 5 | **Fixed.** A running chart can't be saved until you delete an empty advance row and type 0 for Bata. | [R1, R2](#8-running-charts-trips) |
-| 6 | A user's role or companies can't be changed after the invite. | [U1](#11-users-employees-and-sign-in) |
+| 6 | **Fixed.** A user's role or companies can't be changed after the invite. | [U1](#11-users-employees-and-sign-in) |
 | 7 | **Fixed.** Supplier invoice numbers must be exactly 15 characters, but the page says to copy the number as printed. | [S1](#7-suppliers-and-supplier-invoices) |
 | 8 | **Fixed.** When a list fails to load, it looks empty, or shows zero outstanding. | [X3](#2-problems-found-across-the-whole-app) |
 | 9 | **Fixed.** Every client invoice asks for cheques to "D.M.K TRANSPORT (PVT) LTD", whichever company issued it. | [I2](#6-clients-and-client-invoices) |
-| 10 | Sign-in has no "Forgot password", and blames the password for every failure. | [U2, U3](#11-users-employees-and-sign-in) |
+| 10 | **Fixed.** Sign-in has no "Forgot password", and blames the password for every failure. | [U2, U3](#11-users-employees-and-sign-in) |
 
 ---
 
@@ -191,16 +191,16 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| U1 | High | A user's menu offers only "Send password reset" and "Remove user". Role and companies can't be changed. | A promotion means removing the person and inviting them again. | Add "Edit access". | `users/components/user-actions.tsx:132` |
-| U2 | High | Sign-in has no "Forgot password?" link. | People are locked out until an admin helps. | Add the link and email a reset. | `(auth)/sign-in/page.tsx` |
-| U3 | High | Every failed sign-in says "Invalid email or password", including a lost connection or too many attempts. If Google sign-in fails, nothing is shown. | People keep retrying the right password. | Separate messages for no connection, too many attempts, and Google errors. | `(auth)/sign-in/page.tsx:95`, `:125` |
-| U4 | Medium | If the invite email fails, the message says to use "Send reset link". The menu item is called "Send password reset". The filled-in form stays open. | Pressing "Send invite" again only says the user already exists. | Close the form, show the message on the list, and match the names. | `users/components/add-user-dialog.tsx:220` |
+| U1 | High · **Fixed** | A user's menu offers only "Send password reset" and "Remove user". Role and companies can't be changed. | A promotion means removing the person and inviting them again. | Add "Edit access". **Done:** A user's menu now has "Edit access" for role and companies. Only admins and managers can use it. Only admins can change an admin or make one, managers can't change their own access, and nobody can change their own role. Every change is in the audit log. | `users/components/user-actions.tsx:132` |
+| U2 | High · **Fixed** | Sign-in has no "Forgot password?" link. | People are locked out until an admin helps. | Add the link and email a reset. **Done:** "Forgot password?" emails a reset link. It never says whether an address has an account. | `(auth)/sign-in/page.tsx` |
+| U3 | High · **Fixed** | Every failed sign-in says "Invalid email or password", including a lost connection or too many attempts. If Google sign-in fails, nothing is shown. | People keep retrying the right password. | Separate messages for no connection, too many attempts, and Google errors. **Done:** Separate messages for wrong details, no connection, too many attempts, a removed account, a blocked Google window and other Google errors. | `(auth)/sign-in/page.tsx:95`, `:125` |
+| U4 | Medium · **Fixed** | If the invite email fails, the message says to use "Send reset link". The menu item is called "Send password reset". The filled-in form stays open. | Pressing "Send invite" again only says the user already exists. | Close the form, show the message on the list, and match the names. **Done:** The form closes, and a message on the list says who wasn't emailed and to choose "Send password reset", the menu item's name. | `users/components/add-user-dialog.tsx:220` |
 | U5 | Medium | Roles are listed without saying what each can do. | An admin must guess between General User and Manager. | One line under each, for example "Technician: inventory only". | `users/components/add-user-dialog.tsx:338` |
 | U6 | Medium | Employees can't be removed or marked as left. | Former staff stay in the list, and former drivers stay in the driver picker. | Add "Mark as left". | `employees/page.tsx` |
 | U7 | Medium | Adding an employee mentions "an EMP_ account" and "EPF and ETF accounts". | An internal code name with no explanation. | "Also creates an account to track their salary and advances." Confirm the purpose. | `employees/components/employee-dialog.tsx:138` |
-| U8 | Medium | The audit log shows long internal IDs under each user, company and transaction, and an Active/Inactive status. | The useful text is crowded out, and an "inactive" log entry means nothing to readers. | Remove IDs and status. Link the entry to its record. | `users/components/audit-logs-columns.tsx:82`, `:103`, `:119`, `:131` |
-| U9 | Low | The Companies tab is titled "Companies and suppliers." | It lists no suppliers. They have their own page. | "Companies". | `users/page.tsx:17` |
-| U10 | Low | A Google user without access sees a plain browser pop-up: "No account found. Contact admin." | It looks broken and doesn't name the address used. | Show it on the page with the email. | `(auth)/sign-in/page.tsx:119` |
+| U8 | Medium · **Fixed** | The audit log shows long internal IDs under each user, company and transaction, and an Active/Inactive status. | The useful text is crowded out, and an "inactive" log entry means nothing to readers. | Remove IDs and status. Link the entry to its record. **Done:** IDs, the transaction column and the status are gone. The description links to the client, supplier, invoice, account, vehicle, trip record, cash memo or report while it still exists. Employees, spare parts and users have no page of their own, so those entries aren't linked. | `users/components/audit-logs-columns.tsx:82`, `:103`, `:119`, `:131` |
+| U9 | Low · **Fixed** | The Companies tab is titled "Companies and suppliers." | It lists no suppliers. They have their own page. | "Companies". **Done:** The page title follows the tab: Users, Companies or Audit log. | `users/page.tsx:17` |
+| U10 | Low · **Fixed** | A Google user without access sees a plain browser pop-up: "No account found. Contact admin." | It looks broken and doesn't name the address used. | Show it on the page with the email. **Done:** The message is on the page and names the address. Google always asks which account to use, so another can be tried. | `(auth)/sign-in/page.tsx:119` |
 
 ---
 
@@ -220,7 +220,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), ~~R1, R2~~ (done), ~~S1~~ (done), G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
-3. **Unblock people:** U1, U2, U3, ~~I3, S3~~ (done), F1.
+3. **Unblock people:** ~~U1, U2, U3, I3, S3~~ (done), F1.
 4. **Shorten the long jobs:** ~~R3, R5, M2~~ (done), ~~M1, I4, I9~~ (done).
 5. **Polish:** the remaining Medium and Low items.
 

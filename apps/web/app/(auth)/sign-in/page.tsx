@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FirebaseError } from "firebase/app";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -31,8 +30,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
+import { googleSignInError, signInError } from "@/lib/auth/sign-in-error";
 import { hasProfile } from "@/lib/data/identity";
 import { auth } from "@/lib/firebase/firebase-client";
+import { ForgotPasswordDialog } from "./forgot-password-dialog";
 
 const formSchema = z.object({
   email: z.string().min(1, "Email is required").email("Invalid email address"),
@@ -67,10 +68,12 @@ function SignInForm() {
   const redirectTo = resolvePostAuthPath(searchParams.get("next"));
 
   useEffect(() => {
-    if (!loading && user) {
+    // Wait for a Google sign-in to be checked before leaving the page, or its
+    // "no account" message would be lost.
+    if (!loading && user && !isLoading) {
       router.replace(redirectTo);
     }
-  }, [loading, user, router, redirectTo]);
+  }, [loading, user, isLoading, router, redirectTo]);
 
   const form = useForm({
     defaultValues: {
@@ -93,7 +96,7 @@ function SignInForm() {
       router.push(redirectTo);
     } catch (error) {
       console.error("Failed to sign in", error);
-      form.setError("root", { message: "Invalid email or password" });
+      form.setError("root", { message: signInError(error) });
     } finally {
       setIsLoading(false);
     }
@@ -107,6 +110,8 @@ function SignInForm() {
       await setPersistence(auth, browserLocalPersistence);
 
       const provider = new GoogleAuthProvider();
+      // Always ask which account, so a wrong one can be swapped for another.
+      provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
 
       const user = result.user;
@@ -115,11 +120,15 @@ function SignInForm() {
       const provisioned = await hasProfile(user.uid);
 
       if (!provisioned) {
-        await deleteUser(user);
+        const email = user.email ?? "this Google account";
+        // Signs out as well. If it fails, still don't leave them signed in.
+        await deleteUser(user).catch((error) => {
+          console.error("Failed to remove the unused sign-in", error);
+        });
         await auth.signOut();
 
         form.setError("root", {
-          message: "No account found for this Google user. Ask an admin.",
+          message: `There’s no Stuttgart account for ${email}. Ask an admin to add it, or try another Google account.`,
         });
         return;
       }
@@ -127,19 +136,8 @@ function SignInForm() {
       router.push(redirectTo);
     } catch (error) {
       console.error("Failed to sign in with Google", error);
-      const code = error instanceof FirebaseError ? error.code : "";
-      // Closing the Google window is a choice, not a failure.
-      if (
-        code !== "auth/popup-closed-by-user" &&
-        code !== "auth/cancelled-popup-request"
-      ) {
-        form.setError("root", {
-          message:
-            code === "auth/popup-blocked"
-              ? "Your browser blocked the Google window. Allow pop-ups for this site and try again."
-              : "Couldn’t sign in with Google. Please try again.",
-        });
-      }
+      const message = googleSignInError(error);
+      if (message) form.setError("root", { message });
     } finally {
       setIsLoading(false);
     }
@@ -205,23 +203,28 @@ function SignInForm() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="rememberMe"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-2 space-y-0 text-sm">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">
-                      Keep me signed in on this device
-                    </FormLabel>
-                  </FormItem>
-                )}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FormField
+                  control={form.control}
+                  name="rememberMe"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center gap-2 space-y-0 text-sm">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">
+                        Keep me signed in on this device
+                      </FormLabel>
+                    </FormItem>
+                  )}
+                />
+                <ForgotPasswordDialog
+                  getEmail={() => form.getValues("email")}
+                />
+              </div>
               {form.formState.errors.root && (
                 <div
                   role="alert"

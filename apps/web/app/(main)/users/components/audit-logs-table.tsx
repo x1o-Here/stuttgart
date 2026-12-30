@@ -47,12 +47,8 @@ const fuzzyFilter = (
   const haystack = [
     original.action,
     original.description,
-    original.companyId,
     original.companyName,
-    original.userId,
     original.username,
-    original.transactionId,
-    original.entityStatus ? "active" : "inactive",
     formatDateTime(original.createdAt),
     dateSearchText(original.createdAt),
   ]
@@ -70,7 +66,6 @@ export default function AuditLogsTable() {
   const [actionFilter, setActionFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [sorting, setSorting] = useState<SortingState>([
@@ -153,9 +148,8 @@ export default function AuditLogsTable() {
         { id: "action", value: actionFilter },
         { id: "company", value: companyFilter },
         { id: "user", value: userFilter },
-        { id: "entityStatus", value: statusFilter },
       ].filter((filter) => filter.value !== "all"),
-    [actionFilter, companyFilter, userFilter, statusFilter],
+    [actionFilter, companyFilter, userFilter],
   );
 
   const table = useReactTable({
@@ -182,7 +176,6 @@ export default function AuditLogsTable() {
     actionFilter !== "all" ||
     companyFilter !== "all" ||
     userFilter !== "all" ||
-    statusFilter !== "all" ||
     !!dateFrom ||
     !!dateTo;
 
@@ -191,7 +184,6 @@ export default function AuditLogsTable() {
     setActionFilter("all");
     setCompanyFilter("all");
     setUserFilter("all");
-    setStatusFilter("all");
     setDateFrom(undefined);
     setDateTo(undefined);
   }
@@ -276,20 +268,6 @@ export default function AuditLogsTable() {
                   {user.name}
                 </SelectItem>
               ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger
-              className="w-full bg-card sm:w-36"
-              aria-label="Status"
-            >
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
             </SelectContent>
           </Select>
 

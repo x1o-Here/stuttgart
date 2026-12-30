@@ -31,6 +31,10 @@ export const userCreateSchema = z.object({
 });
 export type UserCreate = z.infer<typeof userCreateSchema>;
 
+/** Edit access dialog, and the body of PATCH /users/:uid/access. */
+export const userAccessSchema = userCreateSchema.pick({ role: true, companies: true });
+export type UserAccess = z.infer<typeof userAccessSchema>;
+
 export type UserDto = {
   id: string;
   username: string;
@@ -87,6 +91,24 @@ export type CompanyDto = {
 
 // ── Audit log ────────────────────────────────────────────────────────────
 
+/** The record an audit entry is about, when it still exists and has a page of its own. */
+export type AuditRecordRef = {
+  kind:
+    | "client"
+    | "client-invoice"
+    | "supplier"
+    | "supplier-invoice"
+    | "account"
+    | "vehicle"
+    | "running-chart"
+    | "trip-series"
+    | "cash-memo"
+    | "report";
+  id: string;
+  /** The client or supplier an invoice belongs to. */
+  parentId?: string;
+};
+
 export type AuditLogDto = {
   id: string;
   action: string;
@@ -96,7 +118,7 @@ export type AuditLogDto = {
   userId: string;
   /** "(removed)" is appended for removed accounts. */
   username: string;
-  entityId: string;
-  entityStatus: boolean;
+  /** Null when there is nothing to open, or the reader isn't in that company. */
+  record: AuditRecordRef | null;
   createdAt: string;
 };

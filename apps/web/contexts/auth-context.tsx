@@ -178,6 +178,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const profile = await fetchAuthProfile(nextUser);
+        // Signed out while it loaded: don't bring them back.
+        if (auth.currentUser?.uid !== nextUser.uid) return;
         applyProfile(profile);
       } catch (error) {
         console.error("Error fetching user data:", error);

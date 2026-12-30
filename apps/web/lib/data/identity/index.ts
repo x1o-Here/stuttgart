@@ -4,10 +4,10 @@
  * so components never touch either directly.
  */
 
-import axios from "axios";
 import type { User } from "firebase/auth";
 import { ApiError } from "@/lib/api-client";
 import { usesApi } from "../flags";
+import { sendAccountEmail } from "./account-email";
 import { identityApi } from "./api";
 import * as firestore from "./firestore";
 import type { CompanyFields, ProfileData } from "./types";
@@ -20,6 +20,12 @@ export type {
 } from "./types";
 
 const api = () => usesApi("identity");
+
+/** A user's role and companies. API only: Firestore is read-only since the move. */
+export const updateUserAccess = identityApi.updateUserAccess;
+
+/** Disables a user's sign-in and frees their email. API only, like updateUserAccess. */
+export const removeUser = identityApi.removeUser;
 
 /** The signed-in user's profile; null when there is none yet. Throws for removed accounts. */
 export async function loadProfile(user: User): Promise<ProfileData | null> {
@@ -115,14 +121,12 @@ export const updateCompanySettings = identityApi.updateCompanySettings;
 export async function createUser({
   data,
   currentUser,
-  welcomeTemplate,
 }: {
   data: { username: string; email: string; role: string; companies: string[] };
   currentUser: User | null;
-  welcomeTemplate: string;
 }): Promise<{ emailFailed: boolean }> {
   if (!api()) {
-    await firestore.createUser({ data, currentUser, welcomeTemplate });
+    await firestore.createUser({ data, currentUser });
     return { emailFailed: false };
   }
   await identityApi.createUser({
@@ -132,11 +136,7 @@ export async function createUser({
     companies: data.companies,
   });
   try {
-    await axios.post("/api/users/send-reset-link", {
-      email: data.email,
-      subject: "Welcome to Stuttgart",
-      htmlTemplate: welcomeTemplate,
-    });
+    await sendAccountEmail(data.email, "welcome");
     return { emailFailed: false };
   } catch (emailError) {
     console.error("User created but the welcome email failed", emailError);

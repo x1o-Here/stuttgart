@@ -161,7 +161,7 @@ export class LookupsService {
                 userId: user.uid,
                 companyId,
                 action: "update",
-                description: `${LABEL[kind]} updated: ${input.name ?? id}`,
+                description: `${LABEL[kind]} updated: ${input.name ?? existing.name}`,
                 entityId: id,
             });
             return toDto(row);

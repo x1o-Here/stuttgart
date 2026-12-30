@@ -1,3 +1,5 @@
+import type { AuditRecordRef } from "@stuttgart/shared/schemas/identity";
+
 export type ProfileData = {
   username: string | null;
   role: string | null;
@@ -25,8 +27,8 @@ export type AuditLogEntry = {
   companyName: string;
   userId: string;
   username: string;
-  transactionId: string;
-  entityStatus: boolean;
+  /** What the entry is about, when it can be opened. */
+  record: AuditRecordRef | null;
   createdAt: Date | null;
 };
 

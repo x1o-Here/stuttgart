@@ -5,6 +5,7 @@ import type {
   CompanySettingsInput,
   MeDto,
   RoleValue,
+  UserAccess,
   UserDto,
 } from "@stuttgart/shared/schemas/identity";
 import { api } from "@/lib/api-client";
@@ -41,6 +42,10 @@ export const identityApi = {
     role: RoleValue;
     companies: string[];
   }) => (await api.post<UserDto>("/users", input)).data,
+
+  updateUserAccess: async (uid: string, input: UserAccess) => {
+    await api.patch(`/users/${uid}/access`, input);
+  },
 
   removeUser: async (uid: string) => {
     await api.post(`/users/${uid}/remove`);
@@ -84,8 +89,7 @@ export const identityApi = {
       companyName: log.companyName,
       userId: log.userId,
       username: log.username,
-      transactionId: log.entityId,
-      entityStatus: log.entityStatus,
+      record: log.record,
       createdAt: new Date(log.createdAt),
     }));
   },

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import type { MeDto, MeUpdate, UserCreate, UserDto } from "@stuttgart/shared/schemas/identity";
+import { roleLabel } from "@stuttgart/shared/auth/roles";
+import type { MeDto, MeUpdate, UserAccess, UserCreate, UserDto } from "@stuttgart/shared/schemas/identity";
 import { FirebaseService } from "../../infra/firebase/firebase.service.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { audit } from "../audit/audit.js";
@@ -122,6 +123,65 @@ export class UsersService {
             await this.firebase.auth.deleteUser(uid).catch(() => undefined);
             throw error;
         }
+    }
+
+    /**
+     * Changes a user's role and companies. The guard reads both on every
+     * request, so it applies to their next one.
+     */
+    async updateAccess(caller: AuthUser, uid: string, input: UserAccess): Promise<void> {
+        await this.prisma.$transaction(async (tx) => {
+            const target = await tx.user.findUnique({
+                where: { id: uid },
+                include: { companies: { include: { company: { select: { name: true, entityStatus: true } } } } },
+            });
+            if (!target) throw new NotFoundException("User not found");
+            if (!target.entityStatus) throw new ConflictException("This user has been removed");
+            if (caller.role !== "admin") {
+                if (uid === caller.uid) throw new ForbiddenException("You can't change your own access. Ask an admin.");
+                if (target.role === "admin") throw new ForbiddenException("Only admins can change an admin's access");
+                if (input.role === "admin") throw new ForbiddenException("Only admins can make someone an admin");
+            }
+            // Also keeps at least one admin: nobody can step down by themselves.
+            if (uid === caller.uid && input.role !== target.role) {
+                throw new BadRequestException("You can't change your own role. Ask another admin.");
+            }
+
+            const chosen = new Set(input.companies);
+            const companies = await tx.company.findMany({
+                where: { id: { in: [...chosen] }, entityStatus: true },
+                select: { id: true, name: true },
+            });
+            if (companies.length !== chosen.size) {
+                throw new BadRequestException("One of these companies is no longer active. Reload the page and try again.");
+            }
+            const current = new Set(target.companies.map((c) => c.companyId));
+            const added = companies.filter((c) => !current.has(c.id));
+            // Inactive companies can't be picked, so access to them is left as it is.
+            const removed = target.companies.filter((c) => c.company.entityStatus && !chosen.has(c.companyId));
+
+            const changes = [
+                input.role === target.role ? null : `role ${roleLabel(target.role)} → ${roleLabel(input.role)}`,
+                added.length ? `added to ${added.map((c) => c.name).join(", ")}` : null,
+                removed.length ? `removed from ${removed.map((c) => c.company.name).join(", ")}` : null,
+            ].filter((change) => change !== null);
+            if (changes.length === 0) return;
+
+            await tx.user.update({ where: { id: uid }, data: { role: input.role } });
+            await tx.userCompany.deleteMany({
+                where: { userId: uid, companyId: { in: removed.map((c) => c.companyId) } },
+            });
+            await tx.userCompany.createMany({
+                data: added.map((c) => ({ userId: uid, companyId: c.id })),
+                skipDuplicates: true,
+            });
+            await audit(tx, {
+                userId: caller.uid,
+                action: "update",
+                description: `Access changed for ${target.username}: ${changes.join("; ")}`,
+                entityId: uid,
+            });
+        });
     }
 
     /**

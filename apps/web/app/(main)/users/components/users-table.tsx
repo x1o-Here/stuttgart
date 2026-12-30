@@ -68,7 +68,9 @@ export default function UsersTable({
         .sort((a, b) => Number(a.removed) - Number(b.removed))
         .map((user) => ({
           ...user,
-          companyNames: user.companies.map((id) => companyNames[id] ?? id),
+          companyNames: user.companies.map(
+            (id, index) => companyNames[id] ?? user.companyNames?.[index] ?? id,
+          ),
         }))}
       caption="User directory"
       searchPlaceholder="Search by username, email or role"

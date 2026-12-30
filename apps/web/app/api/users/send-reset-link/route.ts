@@ -1,39 +1,36 @@
-import axios from "axios";
 import { NextResponse } from "next/server";
-import { adminAuth } from "@/lib/firebase/firebase-admin";
+import { z } from "zod";
+import {
+  ACCOUNT_EMAIL_KINDS,
+  sendAccountEmail,
+} from "@/lib/server/account-email";
+import { refuseUnlessUserAdmin } from "@/lib/server/require-user-admin";
 
+const bodySchema = z.object({
+  email: z.string().trim().email(),
+  kind: z.enum(ACCOUNT_EMAIL_KINDS),
+});
+
+/** Emails a user the link to set their password. Admins and managers only. */
 export async function POST(req: Request) {
-  try {
-    const { email, subject, htmlTemplate } = await req.json();
+  const refusal = await refuseUnlessUserAdmin(req);
+  if (refusal) return refusal;
 
-    if (!email || !htmlTemplate) {
-      return NextResponse.json(
-        { error: "Email and htmlTemplate are required" },
-        { status: 400 },
-      );
-    }
-
-    // 1. Generate the personalized password reset link
-    const resetLink = await adminAuth.generatePasswordResetLink(email);
-
-    // 2. Inject the link into the provided template
-    const processedHtml = htmlTemplate.replace(/{{resetLink}}/g, resetLink);
-
-    // 3. Prepare for internal API call
-    const { origin } = new URL(req.url);
-
-    // 4. Send the custom email via the central email API
-    await axios.post(`${origin}/api/send-email`, {
-      email,
-      subject,
-      html: processedHtml,
-    });
-
-    return NextResponse.json({ message: "Reset link sent successfully" });
-  } catch (error: any) {
-    console.error("Error in generate-reset-link:", error);
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
     return NextResponse.json(
-      { error: error.message || "Failed to generate or send reset link" },
+      { error: "Enter a valid email address." },
+      { status: 400 },
+    );
+  }
+  try {
+    await sendAccountEmail(body.data.email, body.data.kind);
+    return NextResponse.json({ message: "Email sent" });
+  } catch (error) {
+    // The reason can name internal services, so it stays in the server log.
+    console.error("Couldn't send the account email:", error);
+    return NextResponse.json(
+      { error: "The email couldn’t be sent. Please try again." },
       { status: 500 },
     );
   }
