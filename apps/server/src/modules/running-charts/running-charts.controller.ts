@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { type RunningChartParsed, runningChartInputSchema } from "@stuttgart/shared/schemas/running-charts";
 import { type AuthUser, CompanyAccessGuard, CurrentUser } from "../auth/index.js";
+import { draftRef } from "../trip-record-drafts/draft-ref.js";
 import { RunningChartsService } from "./running-charts.service.js";
 
 @Controller("companies/:companyId/running-charts")
@@ -27,28 +28,21 @@ export class RunningChartsController {
         return this.charts.formDefaults(companyId, user, vehicleId || undefined);
     }
 
-    /** Charts of `vehicleId` with trips a cash memo can take (draft, or already on `cashMemoId`). */
-    @Get("assignable")
-    assignable(
-        @Param("companyId") companyId: string,
-        @Query("vehicleId") vehicleId: string,
-        @Query("cashMemoId") cashMemoId?: string,
-    ) {
-        return this.charts.assignable(companyId, vehicleId ?? "", cashMemoId || undefined);
-    }
-
     @Get(":id")
     get(@Param("companyId") companyId: string, @Param("id") id: string) {
         return this.charts.get(companyId, id);
     }
 
+    /** `?draftId=&draftVersion=` finishes that draft: it's deleted as the record is created. */
     @Post()
     create(
         @Param("companyId") companyId: string,
         @CurrentUser() user: AuthUser,
         @Body({ schema: runningChartInputSchema }) body: RunningChartParsed,
+        @Query("draftId") draftId?: string,
+        @Query("draftVersion") draftVersion?: string,
     ) {
-        return this.charts.create(companyId, user, body);
+        return this.charts.create(companyId, user, body, draftRef(draftId, draftVersion));
     }
 
     @Patch(":id")

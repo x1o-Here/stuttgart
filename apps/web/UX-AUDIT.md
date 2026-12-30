@@ -4,7 +4,7 @@ Where the app is confusing, gets in the way, or leaves people guessing: wording,
 
 - **Date:** 29 December 2026, on `core/revamp-ux` at `1021d3d`
 - **Method:** a review of the labels, fields, checks and messages in the code, plus the main screens viewed with sample data. No users were interviewed, so severity is a judgement. Confirm the top items with the people who enter data every day.
-- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12, I14 to I17, S1, S3 and S5 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
+- **Status:** X1 to X8 and X10 were fixed on 29 December 2026, and T1 to T6, T8, T9, A1, A2, A5 to A10, I1 to I12, I14 to I17, S1, S3, S5, R1 to R9 and M2 on 30 December 2026. They are marked **Fixed** below. Their descriptions and line numbers show the app as it was before. Everything else is still open.
 
 **Severity**
 
@@ -24,7 +24,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | 2 | **Fixed.** Many saves and deletes fail without any message. The dialog just stays open. | [X2](#2-problems-found-across-the-whole-app) |
 | 3 | **Fixed.** Once a client invoice is fully paid, a wrong payment can't be corrected or removed in the app. | [I1](#6-clients-and-client-invoices) |
 | 4 | "Receipts Account" is where the money leaves from. It reads the wrong way round. | [T1](#4-recording-transactions) |
-| 5 | A running chart can't be saved until you delete an empty advance row and type 0 for Bata. | [R1, R2](#8-running-charts-trips) |
+| 5 | **Fixed.** A running chart can't be saved until you delete an empty advance row and type 0 for Bata. | [R1, R2](#8-running-charts-trips) |
 | 6 | A user's role or companies can't be changed after the invite. | [U1](#11-users-employees-and-sign-in) |
 | 7 | **Fixed.** Supplier invoice numbers must be exactly 15 characters, but the page says to copy the number as printed. | [S1](#7-suppliers-and-supplier-invoices) |
 | 8 | **Fixed.** When a list fails to load, it looks empty, or shows zero outstanding. | [X3](#2-problems-found-across-the-whole-app) |
@@ -60,7 +60,7 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | Account money enters | Payments Account, Crediting account, Crediting To, To (crediting), To account | **To Account** |
 | Someone we bill | Client, Customer | **Client** |
 | Vehicle | Vehicle, Vehicle no, Vehicle number, Fleet | **Vehicle**, with **Fleet** only as the menu name |
-| Journey record | Running chart, chart, Trips (tab name) | **Journey record** for the whole thing, **Running chart** for the sheet, **Trip** for one row. Trips will later be added on their own. |
+| Trip record | Running chart, chart, Trips (tab name), Journey record | **Trip record** for either kind: **Running chart** or **Trip series** (only trips). **Trip** for one row. |
 | Client invoice, fully paid | Complete, Paid | **Paid** |
 | Part paid | Partial (clients), Partly paid (suppliers), Part paid (VAT) | **Partly paid** |
 | Not paid yet | Issued (clients), Unpaid (suppliers) | **Unpaid** |
@@ -150,15 +150,15 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
-| R1 | High | A new chart starts with an empty advance row. Left empty, saving fails with "Enter the date and an amount above zero for advance 1." An empty fuel row is ignored. | Trips without an advance can't be saved until the row is deleted, and nothing says so. | Ignore empty advance rows, as with fuel. | `running-charts/components/running-chart-form.tsx:252`, `:431` |
-| R2 | High | The Bata row can't be removed and must have an amount. With no Bata, you must type 0. | Another failed save with an unhelpful reason. | Treat empty as 0. | `running-charts/components/running-chart-form.tsx:436`, `:1095` |
-| R3 | High | The whole chart must be complete before it can be saved. There is no way to save a part-filled one. | If a figure is missing, the only choices are to wait or to lose what was typed. | Add "Save draft", which posts nothing to the accounts. | `running-charts/components/running-chart-form.tsx` |
-| R4 | Medium | The last step says "It's credited, and Vehicle (WP LA-1234) is debited." | Bookkeeping words at the moment someone must choose. | "Nimal has LKR 2,500 left. Where does it go back to?" | `running-charts/components/running-chart-form.tsx:1178` |
-| R5 | Medium | Trip rows hold 11 columns plus an action, so they scroll sideways. Bill no and the meters can be off screen on a laptop. | Fields get missed. | Show each trip as a two-line row, or group the optional fields. | `running-charts/components/running-chart-form.tsx:703` |
-| R6 | Medium | Every fuel, advance and expense row shows an account picker, already set to a default. | It suggests a decision is needed on every row. | Show the default once, with "Change" where needed. | `running-charts/components/running-chart-form.tsx` |
-| R7 | Medium | Driver lists only employees whose role is Driver. If there are none, the list is empty with no hint. | A dead end for a new company. | "No drivers yet. Add an employee with the Driver role." | `running-charts/components/running-chart-form.tsx:176`, `:650` |
-| R8 | Medium | A chart started from Documents shows "Dashboard" as the way back, and Cancel goes there. | You lose your place. | Return to where the user started. | `running-charts/components/running-chart-form.tsx:532`, `:586` |
-| R9 | Medium | Charts read Draft, Partial or Complete, but this means "trips on a cash memo", not "chart finished". | "Draft" sounds unsaved, though the money is already posted. | "Not billed", "Partly billed", "Billed". | `packages/shared/src/running-charts/status.ts:17` |
+| R1 | High · **Fixed** | A new chart starts with an empty advance row. Left empty, saving fails with "Enter the date and an amount above zero for advance 1." An empty fuel row is ignored. | Trips without an advance can't be saved until the row is deleted, and nothing says so. | Ignore empty advance rows, as with fuel. | `running-charts/components/running-chart-form.tsx:252`, `:431` |
+| R2 | High · **Fixed** | The Bata row can't be removed and must have an amount. With no Bata, you must type 0. | Another failed save with an unhelpful reason. | Treat empty as 0. | `running-charts/components/running-chart-form.tsx:436`, `:1095` |
+| R3 | High · **Fixed** | The whole chart must be complete before it can be saved. There is no way to save a part-filled one. | If a figure is missing, the only choices are to wait or to lose what was typed. | Add "Save draft", which posts nothing to the accounts. | `running-charts/components/running-chart-form.tsx` |
+| R4 | Medium · **Fixed** | The last step says "It's credited, and Vehicle (WP LA-1234) is debited." | Bookkeeping words at the moment someone must choose. | "Nimal has LKR 2,500 left. Where does it go back to?" | `running-charts/components/running-chart-form.tsx:1178` |
+| R5 | Medium · **Fixed** | Trip rows hold 11 columns plus an action, so they scroll sideways. Bill no and the meters can be off screen on a laptop. | Fields get missed. | Show each trip as a two-line row, or group the optional fields. | `running-charts/components/running-chart-form.tsx:703` |
+| R6 | Medium · **Fixed** | Every fuel, advance and expense row shows an account picker, already set to a default. | It suggests a decision is needed on every row. | Show the default once, with "Change" where needed. | `running-charts/components/running-chart-form.tsx` |
+| R7 | Medium · **Fixed** | Driver lists only employees whose role is Driver. If there are none, the list is empty with no hint. | A dead end for a new company. | "No drivers yet. Add an employee with the Driver role." | `running-charts/components/running-chart-form.tsx:176`, `:650` |
+| R8 | Medium · **Fixed** | A chart started from Documents shows "Dashboard" as the way back, and Cancel goes there. | You lose your place. | Return to where the user started. | `running-charts/components/running-chart-form.tsx:532`, `:586` |
+| R9 | Medium · **Fixed** | Charts read Draft, Partial or Complete, but this means "trips on a cash memo", not "chart finished". | "Draft" sounds unsaved, though the money is already posted. | "Not billed", "Partly billed", "Billed". | `packages/shared/src/running-charts/status.ts:17` |
 | R10 | Low | Fuel use is shown as litres per km, for example 0.312. | It is hard to judge at a glance. | Show km per litre. | `running-charts/components/running-chart-form.tsx` |
 | R11 | Low | "Fuel loss (litres)" and "(amount)" don't say how to measure the loss, or whether it affects the accounts. | People will fill them in differently. | Add a line of help, once the rule is agreed. | `running-charts/components/running-chart-form.tsx:935` |
 
@@ -169,9 +169,9 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 | ID | Severity | What the user meets | Why it hurts | Suggested fix | Where |
 |---|---|---|---|---|---|
 | M1 | Medium | A memo on an invoice says "delete the invoice to change this memo". An invoice with payments can't be deleted. Until the invoice is fully paid, it is enough to edit it and untick the memo, but the message doesn't say so. | It points people to a drastic step that often isn't possible. | "On invoice 26DEC_DMKT_0016. Edit that invoice and untick this memo to change it." For paid invoices, a manager's approval may be needed first (I1). | `cash-memos/[id]/page.tsx:23`, `cash-memos/components/cash-memo-actions.tsx:96` |
-| M2 | Medium | Each trip needs two pickers: the chart, then the trip. | Ten trips take twenty choices. | List the vehicle's unbilled trips with checkboxes. | `cash-memos/components/cash-memo-form.tsx:320` |
+| M2 | Medium · **Fixed** | Each trip needs two pickers: the chart, then the trip. | Ten trips take twenty choices. | List the vehicle's unbilled trips with checkboxes. | `cash-memos/components/cash-memo-form.tsx:320` |
 | M3 | Medium | Changing the vehicle clears all chosen trips without asking. | One wrong click loses the work. | Ask first: "Changing the vehicle removes 6 trips." | `cash-memos/components/cash-memo-form.tsx:271` |
-| M4 | Medium | "This vehicle has no running charts with trips left to bill." is shown without a next step. | It is unclear whether the chart is missing or already billed. | Add "New running chart" for this vehicle. | `cash-memos/components/cash-memo-form.tsx:313` |
+| M4 | Medium | "This vehicle has no trips left to bill." is shown without a next step. | It is unclear whether the chart is missing or already billed. | Add "New trip record" for this vehicle. | `cash-memos/components/cash-memo-form.tsx:313` |
 
 ---
 
@@ -218,10 +218,10 @@ Paths are relative to `apps/web/app/(main)/` unless they start with `components/
 
 ## 13. Suggested order of work
 
-1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), R1, R2, ~~S1~~ (done), G1. Most are small changes in one place.
+1. **Prevent wrong or lost records:** ~~X1, X2, X3, T1, T2~~ (done), ~~I1, I2~~ (done), ~~R1, R2~~ (done), ~~S1~~ (done), G1. Most are small changes in one place.
 2. ~~**Use one vocabulary:**~~ (done) apply section 3 everywhere, including errors, exports and printed documents.
 3. **Unblock people:** U1, U2, U3, ~~I3, S3~~ (done), F1.
-4. **Shorten the long jobs:** R3 (drafts), R5, M1, M2 (tick trips), ~~I4, I9~~ (done).
+4. **Shorten the long jobs:** ~~R3, R5, M2~~ (done), M1, ~~I4, I9~~ (done).
 5. **Polish:** the remaining Medium and Low items.
 
 ## 14. Questions only you can answer

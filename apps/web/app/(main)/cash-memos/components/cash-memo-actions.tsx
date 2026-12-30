@@ -66,7 +66,7 @@ export function DeleteCashMemoDialog({
       eyebrow={`Delete · Cash memo ${billNo}`}
       lead="Delete"
       title={`cash memo ${billNo}?`}
-      description="Its trips go back to draft on their running charts, so they can be put on another memo."
+      description="Its trips go back to draft on their trip records, so they can be put on another memo."
       confirmLabel={deleting ? "Deleting…" : "Delete cash memo"}
       cancelLabel="Keep it"
     >

@@ -20,7 +20,7 @@ export default function EditRunningChartPage() {
       <LoadError
         variant="page"
         what="this running chart"
-        back={{ href: "/finances/running-charts", label: "running charts" }}
+        back={{ href: "/finances/trip-records", label: "trip records" }}
       />
     );
   }

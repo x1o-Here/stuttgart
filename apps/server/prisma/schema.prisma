@@ -99,6 +99,10 @@ model User {
   employeesUpdated        Employee[]        @relation("EmployeeUpdatedBy")
   runningChartsCreated    RunningChart[]    @relation("RunningChartCreatedBy")
   runningChartsUpdated    RunningChart[]    @relation("RunningChartUpdatedBy")
+  tripSeriesCreated       TripSeries[]      @relation("TripSeriesCreatedBy")
+  tripSeriesUpdated       TripSeries[]      @relation("TripSeriesUpdatedBy")
+  tripDraftsCreated       TripRecordDraft[] @relation("TripRecordDraftCreatedBy")
+  tripDraftsUpdated       TripRecordDraft[] @relation("TripRecordDraftUpdatedBy")
   cashMemosCreated        CashMemo[]        @relation("CashMemoCreatedBy")
   cashMemosUpdated        CashMemo[]        @relation("CashMemoUpdatedBy")
 
@@ -145,6 +149,8 @@ model Company {
   employees        Employee[]
   employeeRoles    EmployeeRole[]
   runningCharts    RunningChart[]
+  tripSeries       TripSeries[]
+  tripRecordDrafts TripRecordDraft[]
   cashMemos        CashMemo[]
   auditLogs        AuditLog[]
 
@@ -231,6 +237,7 @@ model Vehicle {
   spareParts    SparePart[]
   account       Account?
   runningCharts RunningChart[]
+  trips         RunningChartTrip[]
   cashMemos     CashMemo[]
 
   @@unique([companyId, name])
@@ -351,6 +358,7 @@ model Client {
   invoiceTemplate InvoiceTemplate?
   invoices        Invoice[]
   cashMemos       CashMemo[]
+  trips           RunningChartTrip[]
 
   @@index([companyId])
   @@map("clients")
@@ -646,6 +654,7 @@ model Employee {
   account        Account?
   drivenCharts   RunningChart[] @relation("RunningChartDriver")
   assistedCharts RunningChart[] @relation("RunningChartAssistant")
+  trips          RunningChartTrip[]
 
   @@unique([companyId, employeeNo], where: raw("entity_status"))
   @@map("employees")
@@ -717,25 +726,87 @@ model RunningChart {
   @@map("running_charts")
 }
 
+/// Trips recorded without a running chart. No ledger entries.
+model TripSeries {
+  id           String             @id @default(cuid())
+  companyId    String             @map("company_id")
+  company      Company            @relation(fields: [companyId], references: [id])
+  /// Shown as 4 digits; unique per company among live series (separate from running charts' serials).
+  serialNo     Int                @map("serial_no")
+  date         DateTime           @db.Timestamptz(3)
+  entityStatus Boolean            @default(true) @map("entity_status")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String?            @map("created_by_id")
+  createdBy    User?              @relation("TripSeriesCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById  String?            @map("updated_by_id")
+  updatedBy    User?              @relation("TripSeriesUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  trips        RunningChartTrip[]
+
+  @@unique([companyId, serialNo], where: raw("entity_status"))
+  @@map("trip_series")
+}
+
+/// A running chart or trip series someone hasn't finished: the form as typed.
+/// Kept apart from the real records, so it posts nothing and can't be billed.
+/// Deleted when the record is created from it.
+model TripRecordDraft {
+  id          String   @id @default(cuid())
+  companyId   String   @map("company_id")
+  company     Company  @relation(fields: [companyId], references: [id])
+  /// "chart" or "series" (checked in the database).
+  kind        String
+  /// chartDraftSchema or seriesDraftSchema in @stuttgart/shared.
+  data        Json
+  /// Goes up on every save, so two people can't overwrite each other unseen.
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String?  @map("created_by_id")
+  createdBy   User?    @relation("TripRecordDraftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById String?  @map("updated_by_id")
+  updatedBy   User?    @relation("TripRecordDraftUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, updatedAt])
+  @@map("trip_record_drafts")
+}
+
+/// A trip of a running chart or of a trip series: exactly one of chartId and
+/// seriesId is set (checked in the database).
 model RunningChartTrip {
-  id         String       @id @default(cuid())
-  chartId    String       @map("chart_id")
-  chart      RunningChart @relation(fields: [chartId], references: [id], onDelete: Cascade)
-  tripNo     Int          @map("trip_no")
-  date       DateTime     @db.Timestamptz(3)
+  id         String        @id @default(cuid())
+  chartId    String?       @map("chart_id")
+  chart      RunningChart? @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  seriesId   String?       @map("series_id")
+  series     TripSeries?   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  tripNo     Int           @map("trip_no")
+  date       DateTime      @db.Timestamptz(3)
+  /// On a running chart, always the chart's vehicle.
+  vehicleId  String        @map("vehicle_id")
+  vehicle    Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  /// Only on a trip series; a running chart names its driver itself.
+  driverId   String?       @map("driver_id")
+  driver     Employee?     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  clientId   String?       @map("client_id")
+  client     Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  /// The client's name when saved, or text typed before trips had a client.
   company    String
   start      String
   end        String
-  weightTons Decimal?     @map("weight_tons") @db.Decimal(10, 3)
-  billNo     String       @default("") @map("bill_no")
-  crnNo      String       @default("") @map("crn_no")
-  startMeter Int          @map("start_meter")
-  endMeter   Int          @map("end_meter")
+  weightTons Decimal?      @map("weight_tons") @db.Decimal(10, 3)
+  billNo     String        @default("") @map("bill_no")
+  crnNo      String        @default("") @map("crn_no")
+  /// Always set on a running chart's trips.
+  startMeter Int?          @map("start_meter")
+  endMeter   Int?          @map("end_meter")
   /// Set while the trip is on a cash memo ("assigned"); null = "draft".
-  cashMemoId String?      @map("cash_memo_id")
-  cashMemo   CashMemo?    @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
+  cashMemoId String?       @map("cash_memo_id")
+  cashMemo   CashMemo?     @relation(fields: [cashMemoId], references: [id], onDelete: SetNull)
 
   @@unique([chartId, tripNo])
+  @@unique([seriesId, tripNo])
+  @@index([vehicleId])
+  @@index([clientId])
   @@index([cashMemoId])
   @@map("running_chart_trips")
 }

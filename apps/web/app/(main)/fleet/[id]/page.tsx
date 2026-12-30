@@ -3,7 +3,6 @@
 // keep rendering stale rows when the data changes. Opt this file out.
 "use no memo";
 
-import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
 import {
   getCoreRowModel,
   getFilteredRowModel,
@@ -35,14 +34,13 @@ import {
   useAccountsContext,
 } from "@/contexts/useAccountsContext";
 import { useSpareParts } from "@/hooks/use-spare-parts";
-import { useRunningCharts } from "@/lib/data/running-charts";
+import { useTripRecords } from "@/lib/data/trip-series";
 import { formatDate } from "@/lib/helpers/format-date";
 import { useLookupFailed, useLookupStore } from "@/stores/use-lookup-store";
 import { buildLedgerTransactions } from "../../components/logistics/build-ledger-transactions";
 import { transactionsColumns } from "../../components/logistics/columns";
-import { RunningChartActions } from "../../running-charts/components/running-chart-actions";
-import { ChartStatusBadge } from "../../running-charts/components/status-badge";
 import DeleteModal from "../../settings/[...setting]/components/modals/delete-modal";
+import { TripRecordsTable } from "../../trip-records/components/records-table";
 import { RemovePartDialog } from "../components/remove-part-dialog";
 import VehicleFormDialog from "../components/vehicle-form-dialog";
 
@@ -99,13 +97,13 @@ function VehicleDetailContent() {
 
   const { activeCompany } = useAuth();
   const {
-    data: chartsData,
-    isLoading: chartsLoading,
-    error: chartsError,
-  } = useRunningCharts(activeCompany ?? "", params.id);
-  const charts = chartsData ?? [];
+    data: recordsData,
+    isLoading: recordsLoading,
+    error: recordsError,
+  } = useTripRecords(activeCompany ?? "", params.id);
+  const records = recordsData ?? [];
   // Figures that haven't loaded show "–", never zero.
-  const chartsUnknown = chartsData === undefined;
+  const recordsUnknown = recordsData === undefined;
   const ledgerUnknown = ledgerLoading || ledgerError;
   const partsUnknown = partsLoading || partsError;
 
@@ -221,10 +219,12 @@ function VehicleDetailContent() {
       ),
     },
     {
-      label: "Running charts",
+      label: "Trip records",
       value: (
         <span className="font-mono text-2xl font-light tabular-nums">
-          {chartsUnknown ? "–" : charts.length}
+          {recordsUnknown
+            ? "–"
+            : records.filter((r) => r.status !== "unfinished").length}
         </span>
       ),
     },
@@ -282,7 +282,7 @@ function VehicleDetailContent() {
         className="flex flex-1 flex-col gap-4"
       >
         <TabsList>
-          <TabsTrigger value="trips">Journey records</TabsTrigger>
+          <TabsTrigger value="trips">Trip records</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="parts">Spare parts</TabsTrigger>
         </TabsList>
@@ -290,102 +290,32 @@ function VehicleDetailContent() {
           <section className="flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <TableCaption
-                label="Journey records"
-                count={chartsUnknown ? undefined : charts.length}
+                label="Trip records"
+                count={recordsUnknown ? undefined : records.length}
               />
               <Button asChild size="sm" variant="outline">
-                <Link href={`/running-charts/new?vehicle=${vehicle.id}`}>
+                <Link href={`/trip-records/new?vehicle=${vehicle.id}`}>
                   <Plus />
-                  New running chart
+                  New trip record
                 </Link>
               </Button>
             </div>
-            {chartsLoading ? (
+            {recordsLoading ? (
               <div className="px-4 pb-4">
                 <LoadingState
-                  message="Loading running charts..."
+                  message="Loading trip records..."
                   variant="compact"
                 />
               </div>
-            ) : chartsUnknown && chartsError ? (
-              <LoadError what="running charts" className="border-t" />
-            ) : charts.length === 0 ? (
+            ) : recordsUnknown && recordsError ? (
+              <LoadError what="trip records" className="border-t" />
+            ) : records.length === 0 ? (
               <p className="border-t px-4 py-6 text-sm text-muted-foreground">
-                No running charts for this vehicle yet.
+                No trip records for this vehicle yet.
               </p>
             ) : (
               <div className="overflow-x-auto border-t">
-                <Table>
-                  <TableHeader className="bg-surface-muted">
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className={PART_TH}>Serial</TableHead>
-                      <TableHead className={PART_TH}>Start date</TableHead>
-                      <TableHead className={PART_TH}>Driver</TableHead>
-                      <TableHead className={`${PART_TH} text-right`}>
-                        Trips
-                      </TableHead>
-                      <TableHead className={`${PART_TH} text-right`}>
-                        Distance (km)
-                      </TableHead>
-                      <TableHead className={`${PART_TH} text-right`}>
-                        Total cost
-                      </TableHead>
-                      <TableHead className={PART_TH}>Status</TableHead>
-                      <TableHead className={PART_TH}>
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {charts.map((chart) => (
-                      <TableRow
-                        key={chart.id}
-                        className="cursor-pointer hover:bg-surface-muted"
-                        onClick={() =>
-                          router.push(`/running-charts/${chart.id}`)
-                        }
-                      >
-                        <TableCell className={PART_TD}>
-                          <Link
-                            href={`/running-charts/${chart.id}`}
-                            className="font-mono font-medium text-foreground underline-offset-4 hover:underline"
-                          >
-                            {formatSequence(chart.serialNo)}
-                          </Link>
-                        </TableCell>
-                        <TableCell
-                          className={`font-mono text-xs tabular-nums text-muted-foreground ${PART_TD}`}
-                        >
-                          {formatDate(new Date(chart.startDate))}
-                        </TableCell>
-                        <TableCell className={PART_TD}>
-                          {chart.driverName}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono tabular-nums ${PART_TD}`}
-                        >
-                          {chart.tripCount}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono tabular-nums ${PART_TD}`}
-                        >
-                          {chart.totalDistance.toLocaleString()}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono tabular-nums ${PART_TD}`}
-                        >
-                          {formatAmount(chart.totalExpenses)}
-                        </TableCell>
-                        <TableCell className={PART_TD}>
-                          <ChartStatusBadge status={chart.status} />
-                        </TableCell>
-                        <TableCell className={`w-[120px] ${PART_TD}`}>
-                          <RunningChartActions chart={chart} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <TripRecordsTable records={records} showVehicle={false} />
               </div>
             )}
           </section>

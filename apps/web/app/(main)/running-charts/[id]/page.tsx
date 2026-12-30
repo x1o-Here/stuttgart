@@ -12,18 +12,26 @@ import { useState } from "react";
 import { isNotFound, LoadError } from "@/components/shared/load-error";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useOrigin } from "@/hooks/use-origin";
 import { useRunningChart } from "@/lib/data/running-charts";
 import { formatDate } from "@/lib/helpers/format-date";
-import { formatMoney, formatNumber, TD, TH } from "../components/chart-format";
-import { DeleteRunningChartDialog } from "../components/running-chart-actions";
-import { ChartStatusBadge, TripStatusBadge } from "../components/status-badge";
+import { DeleteTripRecordDialog } from "../../trip-records/components/record-actions";
+import {
+  RecordSection,
+  RecordTable,
+} from "../../trip-records/components/record-parts";
+import {
+  ChartStatusBadge,
+  TripStatus,
+} from "../../trip-records/components/status-badge";
+import { formatMoney, formatNumber } from "../components/chart-format";
 
 export default function RunningChartPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const origin = useOrigin();
   const { activeCompany } = useAuth();
   const { data: chart, error } = useRunningChart(
     activeCompany ?? "",
@@ -36,7 +44,7 @@ export default function RunningChartPage() {
       <LoadError
         variant="page"
         what="this running chart"
-        back={{ href: "/finances/running-charts", label: "running charts" }}
+        back={{ href: "/finances/trip-records", label: "trip records" }}
       />
     );
   }
@@ -69,8 +77,8 @@ export default function RunningChartPage() {
   return (
     <div className="page">
       <PageHeader
-        back={{ href: `/fleet/${chart.vehicleId}`, label: chart.vehicleName }}
-        eyebrow={`Journey record · ${chart.vehicleName}`}
+        back={origin}
+        eyebrow={`Trip record · ${chart.vehicleName}`}
         lead="Running chart"
         title={<span className="font-mono">{serial}</span>}
         description={
@@ -103,11 +111,11 @@ export default function RunningChartPage() {
           </>
         }
       />
-      <DeleteRunningChartDialog
-        chart={chart}
+      <DeleteTripRecordDialog
+        record={{ ...chart, kind: "chart" }}
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        onDeleted={() => router.push(`/fleet/${chart.vehicleId}`)}
+        onDeleted={() => router.push(origin.href)}
       />
 
       <dl className="cell-grid sm:grid-cols-2 lg:grid-cols-5">
@@ -132,8 +140,8 @@ export default function RunningChartPage() {
         ))}
       </dl>
 
-      <Section label="Trip details">
-        <Table
+      <RecordSection label="Trip details">
+        <RecordTable
           head={[
             "Trip",
             "Date",
@@ -154,39 +162,26 @@ export default function RunningChartPage() {
             blank(t.weightTons, (w) => formatNumber(w, 3)),
             t.billNo || "–",
             t.crnNo || "–",
-            t.cashMemoId && t.cashMemoBillNo !== null ? (
-              <Link
-                key="status"
-                href={`/cash-memos/${t.cashMemoId}`}
-                className="inline-flex items-center gap-2 underline-offset-4 hover:underline"
-              >
-                <TripStatusBadge status={t.status} />
-                <span className="font-mono text-xs">
-                  {formatSequence(t.cashMemoBillNo)}
-                </span>
-              </Link>
-            ) : (
-              <TripStatusBadge key="status" status={t.status} />
-            ),
+            <TripStatus key="status" trip={t} />,
           ])}
         />
-      </Section>
+      </RecordSection>
 
-      <Section label="Meter readings">
-        <Table
+      <RecordSection label="Meter readings">
+        <RecordTable
           head={["Trip", "Start meter", "End meter", "Km"]}
           rows={chart.trips.map((t) => [
             t.tripNo,
-            t.startMeter,
-            t.endMeter,
-            tripDistance(t),
+            t.startMeter ?? "–",
+            t.endMeter ?? "–",
+            tripDistance(t) ?? "–",
           ])}
           numeric={[1, 2, 3]}
         />
-      </Section>
+      </RecordSection>
 
-      <Section label="Fuel">
-        <Table
+      <RecordSection label="Fuel">
+        <RecordTable
           head={["Date", "Litres", "Rupees", "Meter reading", "From Account"]}
           rows={chart.fuel.map((f) => [
             formatDate(f.date),
@@ -227,10 +222,10 @@ export default function RunningChartPage() {
             </div>
           ))}
         </dl>
-      </Section>
+      </RecordSection>
 
-      <Section label="Given to driver">
-        <Table
+      <RecordSection label="Given to driver">
+        <RecordTable
           head={["Date", "Voucher no", "Amount"]}
           rows={chart.advances.map((a) => [
             formatDate(a.date),
@@ -240,14 +235,14 @@ export default function RunningChartPage() {
           numeric={[2]}
           empty="Nothing given to the driver."
         />
-      </Section>
+      </RecordSection>
 
       {chart.advances.length > 0 ? (
-        <Section
+        <RecordSection
           label="Advance accounts"
           aside={`→ ${chart.vehicleAccountName}`}
         >
-          <Table
+          <RecordTable
             head={["Voucher no", "Amount", "From Account"]}
             rows={chart.advances.map((a) => [
               a.voucherNo || "–",
@@ -256,11 +251,11 @@ export default function RunningChartPage() {
             ])}
             numeric={[1]}
           />
-        </Section>
+        </RecordSection>
       ) : null}
 
-      <Section label="Spent by driver">
-        <Table
+      <RecordSection label="Spent by driver">
+        <RecordTable
           head={["Date", "Description", "Amount"]}
           rows={chart.expenses.map((e) => [
             formatDate(e.date),
@@ -270,14 +265,14 @@ export default function RunningChartPage() {
           numeric={[2]}
           empty="No expenses."
         />
-      </Section>
+      </RecordSection>
 
       {chart.expenses.length > 0 ? (
-        <Section
+        <RecordSection
           label="Expense accounts"
           aside={`${chart.vehicleAccountName} →`}
         >
-          <Table
+          <RecordTable
             head={["Description", "Amount", "To Account"]}
             rows={chart.expenses.map((e) => [
               e.description,
@@ -286,7 +281,7 @@ export default function RunningChartPage() {
             ])}
             numeric={[1]}
           />
-        </Section>
+        </RecordSection>
       ) : null}
 
       <section className="flex px-4 py-5 md:px-6">
@@ -322,85 +317,6 @@ export default function RunningChartPage() {
           </div>
         </dl>
       </section>
-    </div>
-  );
-}
-
-function Section({
-  label,
-  aside,
-  children,
-}: {
-  label: string;
-  aside?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="flex flex-col">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-3 md:px-6">
-        <SectionLabel>{label}</SectionLabel>
-        {aside ? (
-          <span className="font-mono text-xs text-muted-foreground">
-            {aside}
-          </span>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Table({
-  head,
-  rows,
-  numeric = [],
-  empty = "Nothing here.",
-}: {
-  head: string[];
-  rows: React.ReactNode[][];
-  numeric?: number[];
-  empty?: string;
-}) {
-  if (rows.length === 0) {
-    return (
-      <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-        {empty}
-      </p>
-    );
-  }
-  const align = (i: number) =>
-    numeric.includes(i) ? "text-right font-mono tabular-nums" : "";
-  return (
-    <div className="overflow-auto border-t">
-      <table className="w-full min-w-max text-sm">
-        <thead className="bg-surface-muted">
-          <tr>
-            {head.map((h, i) => (
-              <th
-                key={h}
-                className={`${TH} ${numeric.includes(i) ? "text-right" : ""} last:pr-4 md:last:pr-6`}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, r) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: read-only rows in saved order
-            <tr key={r} className="border-b last:border-b-0">
-              {cells.map((cell, i) => (
-                <td
-                  key={head[i]}
-                  className={`${TD} py-2.5 ${align(i)} last:pr-4 md:last:pr-6`}
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

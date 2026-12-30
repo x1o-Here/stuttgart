@@ -1,6 +1,7 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
+import { tripRecordLabel } from "@stuttgart/shared/running-charts/status";
 import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { useCashMemo } from "@/lib/data/cash-memos";
+import { tripRecordHref } from "@/lib/data/trip-series";
 import { formatDate } from "@/lib/helpers/format-date";
 import {
   formatNumber,
@@ -144,7 +146,7 @@ export default function CashMemoPage() {
           <table className="w-full min-w-max text-sm">
             <thead className="bg-surface-muted">
               <tr>
-                <th className={TH}>Running chart no</th>
+                <th className={TH}>Trip record</th>
                 <th className={TH}>Trip</th>
                 <th className={TH}>Date</th>
                 <th className={TH}>Company</th>
@@ -159,10 +161,10 @@ export default function CashMemoPage() {
                 <tr key={t.id} className="border-b last:border-b-0">
                   <td className={`${TD} py-2.5`}>
                     <Link
-                      href={`/running-charts/${t.chartId}`}
-                      className="font-mono font-medium underline-offset-4 hover:underline"
+                      href={tripRecordHref(t.source)}
+                      className="font-medium underline-offset-4 hover:underline"
                     >
-                      {formatSequence(t.chartSerialNo)}
+                      {tripRecordLabel(t.source.kind, t.source.serialNo)}
                     </Link>
                   </td>
                   <td className={`${TD} py-2.5 font-mono`}>{t.tripNo}</td>

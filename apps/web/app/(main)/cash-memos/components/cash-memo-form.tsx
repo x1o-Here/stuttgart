@@ -1,14 +1,14 @@
 "use client";
 
 import { formatSequence } from "@stuttgart/shared/invoices/invoice-number";
-import { CHART_STATUS_LABEL } from "@stuttgart/shared/running-charts/status";
-import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import CalendarPopover, {
   hasUnreadableDate,
 } from "@/components/shared/calendar-popover";
 import { CheckedField, ProblemCount } from "@/components/shared/checked-field";
+import { LoadError } from "@/components/shared/load-error";
+import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionLabel } from "@/components/shared/ruled-dialog";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,9 @@ import {
   cashMemoFormDefaults,
   createCashMemo,
   updateCashMemo,
-  useAssignableCharts,
+  useAssignableTrips,
 } from "@/lib/data/cash-memos";
 import { useClients } from "@/lib/data/clients";
-import { formatDate } from "@/lib/helpers/format-date";
 import { notifyError, notifySuccess } from "@/lib/helpers/notify";
 import {
   guardedNavigate,
@@ -43,22 +42,11 @@ import {
 import { useLookupStore } from "@/stores/use-lookup-store";
 import { VehiclePicker } from "../../clients/[id]/components/vehicle-picker";
 import {
-  formatNumber,
   parseDateInput,
-  TD,
-  TH,
   toDateInput,
   todayValue,
 } from "../../running-charts/components/chart-format";
-
-/** One table row: a running chart, then one of its trips. */
-type MemoRow = { id: string; chartId: string; tripId: string };
-
-const newRow = (): MemoRow => ({
-  id: crypto.randomUUID(),
-  chartId: "",
-  tripId: "",
-});
+import { TripChecklist } from "./trip-checklist";
 
 type Props = {
   /** When set, the form edits this memo. */
@@ -91,23 +79,24 @@ export default function CashMemoForm({ memo }: Props) {
   );
   const [vehicleId, setVehicleId] = useState(() => memo?.vehicleId ?? "");
   const [clientId, setClientId] = useState(() => memo?.clientId ?? "");
-  const [rows, setRows] = useState<MemoRow[]>(() =>
-    memo?.trips.length
-      ? memo.trips.map((t) => ({
-          id: crypto.randomUUID(),
-          chartId: t.chartId,
-          tripId: t.id,
-        }))
-      : [newRow()],
+  /** The ticked trips. */
+  const [tripIds, setTripIds] = useState(
+    () => new Set(memo?.trips.map((t) => t.id)),
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const { data: charts = [], isLoading: chartsLoading } = useAssignableCharts(
+  const { data: records, error: recordsError } = useAssignableTrips(
     activeCompany ?? "",
     vehicleId,
     memo?.id,
   );
+  // A ticked trip can leave the list while this is open: someone else billed
+  // or deleted it. Only what's on screen is saved.
+  const picked = (records ?? [])
+    .flatMap((r) => r.trips)
+    .filter((t) => tripIds.has(t.id));
+  const gone = records ? tripIds.size - picked.length : 0;
 
   // New memos start with the next free bill no.
   useEffect(() => {
@@ -142,20 +131,20 @@ export default function CashMemoForm({ memo }: Props) {
       date,
       vehicleId,
       clientId,
-      rows: rows.map((r) => [r.chartId, r.tripId]),
+      tripIds: [...tripIds].sort(),
     }),
   );
 
   const vehicle = vehicles.find((v) => v.id === vehicleId);
-  const chartById = useMemo(
-    () => new Map(charts.map((c) => [c.id, c])),
-    [charts],
-  );
-
-  function patchRow(id: string, patch: Partial<MemoRow>) {
-    setRows((current) =>
-      current.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    );
+  function tick(ids: string[], on: boolean) {
+    setTripIds((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }
 
   /** Everything wrong with the form right now, by field. */
@@ -168,18 +157,15 @@ export default function CashMemoForm({ memo }: Props) {
     if (!date) found.date = "Enter the date.";
     if (!vehicleId) found.vehicle = "Select the vehicle.";
     if (!clientId) found.client = "Select the client.";
-    // Without a vehicle or its charts there are no rows on screen to mark.
     if (!vehicleId) return found;
-    if (rows.length === 0) {
-      found.form = "Add at least one trip.";
-    } else if (!chartsLoading && charts.length === 0) {
+    if (!records) {
+      found.form = recordsError
+        ? "This vehicle’s trips didn’t load. Try again."
+        : "This vehicle’s trips are still loading.";
+    } else if (records.length === 0) {
       found.form = "This vehicle has no trips left to bill.";
-    } else {
-      for (const row of rows) {
-        if (!row.chartId)
-          found[`${row.id}.chart`] = "Select the running chart.";
-        else if (!row.tripId) found[`${row.id}.trip`] = "Select the trip.";
-      }
+    } else if (picked.length === 0) {
+      found.form = "Tick at least one trip.";
     }
     return found;
   }
@@ -194,7 +180,7 @@ export default function CashMemoForm({ memo }: Props) {
       date,
       vehicleId,
       clientId,
-      tripIds: rows.map((r) => r.tripId),
+      tripIds: picked.map((t) => t.id),
     };
     try {
       setSaving(true);
@@ -218,7 +204,6 @@ export default function CashMemoForm({ memo }: Props) {
   }
 
   const backHref = memo ? `/cash-memos/${memo.id}` : "/finances/cash-memos";
-  const pickedTripIds = new Set(rows.map((r) => r.tripId).filter(Boolean));
 
   return (
     <div className="page">
@@ -289,8 +274,8 @@ export default function CashMemoForm({ memo }: Props) {
                 const nextId = picked?.id ?? "";
                 if (nextId === vehicleId) return;
                 setVehicleId(nextId);
-                // Trips belong to the vehicle's running charts: start over.
-                setRows([newRow()]);
+                // Trips belong to the vehicle's running records: start over.
+                setTripIds(new Set());
               }}
             />
           </CheckedField>
@@ -316,159 +301,39 @@ export default function CashMemoForm({ memo }: Props) {
 
       {/* 02 / Trips */}
       <section className="flex flex-col">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="flex flex-col gap-1 px-4 py-4 md:px-6">
           <SectionLabel>02 / Trips</SectionLabel>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!vehicleId}
-            onClick={() => setRows((current) => [...current, newRow()])}
-          >
-            <Plus />
-            Add trip
-          </Button>
+          {records && records.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Tick the trips this memo covers. Only trips not yet billed are
+              listed.
+            </p>
+          ) : null}
+          {gone > 0 ? (
+            <p role="alert" className="text-sm text-destructive">
+              {gone === 1
+                ? "A trip you ticked was billed or deleted by someone else, so it’s left out."
+                : `${gone} trips you ticked were billed or deleted by someone else, so they’re left out.`}
+            </p>
+          ) : null}
         </div>
         {!vehicleId ? (
           <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-            Select the vehicle to pick trips from its running charts.
+            Select the vehicle to pick from its trips.
           </p>
-        ) : !chartsLoading && charts.length === 0 ? (
-          <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
-            This vehicle has no running charts with trips left to bill.
-          </p>
+        ) : records ? (
+          records.length === 0 ? (
+            <p className="border-t px-4 py-4 text-sm text-muted-foreground md:px-6">
+              This vehicle has no trips left to bill.
+            </p>
+          ) : (
+            <TripChecklist records={records} ticked={tripIds} onTick={tick} />
+          )
+        ) : recordsError ? (
+          <LoadError what="this vehicle’s trips" className="border-t" />
         ) : (
-          <div className="overflow-auto border-t">
-            <table className="w-full min-w-max text-sm">
-              <thead className="bg-surface-muted">
-                <tr>
-                  <th className={TH}>Running chart no</th>
-                  <th className={TH}>Trip</th>
-                  <th className={`${TH} border-l`}>Date</th>
-                  <th className={TH}>Company</th>
-                  <th className={TH}>Start → End</th>
-                  <th className={`${TH} text-right`}>Weight (t)</th>
-                  <th className={TH}>Bill no</th>
-                  <th className={TH}>CRN no</th>
-                  <th className="w-12 border-b pr-4 md:pr-6" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const chart = chartById.get(row.chartId);
-                  const trip = chart?.trips.find((t) => t.id === row.tripId);
-                  const tripOptions =
-                    chart?.trips.filter(
-                      (t) => t.id === row.tripId || !pickedTripIds.has(t.id),
-                    ) ?? [];
-                  return (
-                    <tr key={row.id} className="border-b align-top">
-                      <td className={TD}>
-                        <Select
-                          value={row.chartId}
-                          onValueChange={(chartId) =>
-                            patchRow(row.id, { chartId, tripId: "" })
-                          }
-                        >
-                          <CheckedField message={problem(`${row.id}.chart`)}>
-                            <SelectTrigger
-                              className="w-48"
-                              aria-label="Running chart no"
-                            >
-                              <SelectValue placeholder="Select running chart" />
-                            </SelectTrigger>
-                          </CheckedField>
-                          <SelectContent>
-                            {charts.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                <span className="font-mono">
-                                  {formatSequence(c.serialNo)}
-                                </span>
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  · {CHART_STATUS_LABEL[c.status]}
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className={TD}>
-                        <Select
-                          value={row.tripId}
-                          disabled={!chart}
-                          onValueChange={(tripId) =>
-                            patchRow(row.id, { tripId })
-                          }
-                        >
-                          <CheckedField message={problem(`${row.id}.trip`)}>
-                            <SelectTrigger className="w-56" aria-label="Trip">
-                              <SelectValue placeholder="Select trip" />
-                            </SelectTrigger>
-                          </CheckedField>
-                          <SelectContent>
-                            {tripOptions.map((t) => (
-                              <SelectItem key={t.id} value={t.id}>
-                                Trip {t.tripNo}
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  · {t.start} → {t.end}
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td
-                        className={`${TD} border-l bg-surface-muted/50 pt-4 font-mono text-xs tabular-nums`}
-                      >
-                        {trip ? formatDate(trip.date) : "–"}
-                      </td>
-                      <td className={`${TD} bg-surface-muted/50 pt-4`}>
-                        {trip?.company || "–"}
-                      </td>
-                      <td className={`${TD} bg-surface-muted/50 pt-4`}>
-                        {trip ? `${trip.start} → ${trip.end}` : "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 text-right font-mono tabular-nums`}
-                      >
-                        {trip?.weightTons != null
-                          ? formatNumber(trip.weightTons, 3)
-                          : "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 font-mono`}
-                      >
-                        {trip?.billNo || "–"}
-                      </td>
-                      <td
-                        className={`${TD} bg-surface-muted/50 pt-4 font-mono`}
-                      >
-                        {trip?.crnNo || "–"}
-                      </td>
-                      <td className="py-2 pr-4 md:pr-6">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove row"
-                          className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
-                          disabled={rows.length === 1}
-                          onClick={() =>
-                            setRows((current) =>
-                              current.filter((r) => r.id !== row.id),
-                            )
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="border-t p-4">
+            <LoadingState message="Loading trips..." variant="compact" />
           </div>
         )}
       </section>
@@ -482,7 +347,7 @@ export default function CashMemoForm({ memo }: Props) {
           <ProblemCount count={count} />
         ) : (
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
-            {pickedTripIds.size} {pickedTripIds.size === 1 ? "trip" : "trips"}
+            {picked.length} {picked.length === 1 ? "trip" : "trips"}
             {vehicle ? ` · ${vehicle.name}` : ""}
           </p>
         )}

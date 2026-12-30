@@ -12,6 +12,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { dataChanged } from "../live";
+import { finishParams, type OpenedDraft } from "../trip-record-drafts";
 
 export type {
   RunningChartDto,
@@ -73,8 +74,14 @@ export async function runningChartFormDefaults(
 export async function createRunningChart(
   companyId: string,
   input: RunningChartInput,
+  /** The draft this chart finishes; it's deleted as the chart is created. */
+  draft?: OpenedDraft,
 ) {
-  const { data } = await api.post<RunningChartDto>(base(companyId), input);
+  const { data } = await api.post<RunningChartDto>(
+    base(companyId),
+    input,
+    finishParams(draft),
+  );
   dataChanged();
   return data;
 }

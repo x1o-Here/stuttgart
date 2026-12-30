@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TripRecordKind } from "../running-charts/status.js";
 
 /** Cash memo form, and the body of POST/PATCH /companies/:c/cash-memos. */
 export const cashMemoInputSchema = z.object({
@@ -10,7 +11,7 @@ export const cashMemoInputSchema = z.object({
   date: z.coerce.date({ error: "Enter a valid date" }),
   vehicleId: z.string().min(1, "Vehicle is required"),
   clientId: z.string().min(1, "Client is required"),
-  /** Running-chart trips on this memo, in display order. */
+  /** Trips on this memo, in display order. */
   tripIds: z
     .array(z.string().min(1))
     .min(1, "Add at least one trip")
@@ -19,11 +20,10 @@ export const cashMemoInputSchema = z.object({
 export type CashMemoInput = z.input<typeof cashMemoInputSchema>;
 export type CashMemoParsed = z.output<typeof cashMemoInputSchema>;
 
-/** A trip on a cash memo, with the running chart it comes from. */
+/** A trip on a cash memo, with the trip record it comes from. */
 export type CashMemoTripDto = {
   id: string;
-  chartId: string;
-  chartSerialNo: number;
+  source: { kind: TripRecordKind; id: string; serialNo: number };
   tripNo: number;
   date: string;
   company: string;

@@ -6,12 +6,12 @@ import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/finances/running-charts", label: "Journey records" },
+  { href: "/finances/trip-records", label: "Trip records" },
   { href: "/finances/invoices", label: "Invoices" },
   { href: "/finances/cash-memos", label: "Cash memos" },
 ];
 
-/** Documents (at /finances, so old links keep working): running charts, client invoices and cash memos, each on its own page. */
+/** Documents (at /finances, so old links keep working): trip records, client invoices and cash memos, each on its own page. */
 export default function FinancesLayout({
   children,
 }: {
@@ -23,7 +23,7 @@ export default function FinancesLayout({
       <PageHeader
         eyebrow="Finance"
         title="Documents"
-        description="Journey records, invoices and cash memos across the company."
+        description="Trip records, invoices and cash memos across the company."
       />
       <nav
         aria-label="Documents"

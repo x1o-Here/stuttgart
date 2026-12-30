@@ -38,9 +38,9 @@ function RecordResults({ go }: { go: Go }) {
   return (
     <>
       <CommandGroup heading="Create">
-        <CommandItem onSelect={() => go("/running-charts/new")}>
+        <CommandItem onSelect={() => go("/trip-records/new")}>
           <Plus />
-          New running chart
+          New trip record
         </CommandItem>
         <CommandItem onSelect={() => go("/cash-memos/new")}>
           <ReceiptText />

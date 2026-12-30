@@ -103,8 +103,9 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 
 **Words**: one word per idea, in labels, errors, exports and server messages. The displayed and printed invoice (`invoice-preview.tsx` and its template headings) is the exception and keeps its own wording.
 
-- From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); Documents (the menu item for journey records, invoices and cash memos, at `/finances`); company, never "workspace"; TIN; Phone; Opening balance; Fitted (parts).
-- Journey record for the whole thing, Running chart for the sheet, Trip for one row.
+- From Account / To Account (in that order, capital A, also in errors and table headings); Client; Vehicle ("Fleet" is only the menu name); Documents (the menu item for trip records, invoices and cash memos, at `/finances`); company, never "workspace"; TIN; Phone; Opening balance; Fitted (parts).
+- Trip record for either kind: a Running chart (one vehicle's trips, fuel and the driver's cash) or a Trip series (only trips, any vehicles). Trip for one row. Each kind has its own numbers, so always show the kind with the number: `tripRecordLabel(kind, serialNo)`. A trip's client is labelled Company.
+- A trip record's billing status reads Not billed, Partly billed or Billed. Draft only means a trip record that isn't finished: it posts nothing, has no number yet and can't be billed.
 - Invoices: Unpaid, Partly paid, Paid. There is no due date, so nothing is ever "Overdue". VAT: Output VAT (sales), Input VAT (purchases). Cash memos: Memo no; "Bill no" is the trip's.
 - "New …" opens a form. "Create …" finishes a new record; "Save …" finishes a transaction, a payment, a supplier invoice or an edit.
 
@@ -121,6 +122,25 @@ bar, the command menu and Profile → Appearance; all read `THEME_OPTIONS` from
 **Facts grid**: a `dl` of label and value cells. The key figure is `text-2xl font-light`.
 
 **Forms**: panels with numbered `SectionLabel`s, and a save bar that floats at the bottom (`sticky bottom-4`) with a live mono summary.
+
+**Step forms** (`StepBar`, used by the running chart): for a form too long for one page. One panel set per step, and the last step is a review.
+- Next checks only the current step (`check(fields)`). Back never checks and never loses anything.
+- A new record can open steps already reached; an edit can open any step and save from any step. Saving opens the first step with a problem.
+- Section labels carry no number inside a step, since the bar already does. On phones the bar reads "Step 2 of 5 · Trips" and Cancel is hidden.
+
+**Drafts** (`saveTripRecordDraft`, `OpenDraft`): a new trip record has "Save draft" on every step. It saves the form as typed, unchecked, and is off until something is typed. Drafts top the Trip records list, open in the same form, and are deleted when the record is created.
+
+**Defaults in tables** (`AccountLine`, `useAccountColumn`): when every row normally uses the same account, name it once above the table with "Change". The column opens on Change, or when a row already differs.
+
+**Way back** (`useOrigin`): trip record pages open from many places, so Back and Cancel go to the page the user came from.
+
+**Tick lists** (`TripChecklist`): to pick several of something, list them grouped with checkboxes. The whole line ticks, and each group and the header tick all of theirs.
+
+**Empty pickers** (`NoDrivers`): when a picker has nothing to offer, say why under it, with a button that adds one.
+
+**Repeated rows** (`RowActions`): duplicate, then delete. The copy goes directly below and leaves out what must differ, such as bill, CRN and voucher numbers. A trip's copy starts at the copied trip's end meter. A trip on a cash memo shows a lock in place of delete.
+
+**Pickers that can create** (`VehiclePicker`, `ClientPicker`): type to search; when nothing matches, "New … <typed name>" opens the form and picks the result.
 
 **Dialogs** (`components/shared/ruled-dialog.tsx`): `RuledDialogHeader`, `RuledDialogSection label="01 / Details"` and `RuledDialogFooter summary=…`. The "01 / X" label renders as a step marker with a dotted rail.
 

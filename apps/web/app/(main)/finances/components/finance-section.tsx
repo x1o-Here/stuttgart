@@ -22,6 +22,12 @@ export type FinanceFilter = {
   status: string;
   onStatus: (value: string) => void;
   statuses: { value: string; label: string }[];
+  /** A second dropdown, e.g. the type of trip record. */
+  type?: {
+    value: string;
+    onChange: (value: string) => void;
+    options: { value: string; label: string }[];
+  };
   /** Records before filtering. */
   total: number;
 };
@@ -73,6 +79,27 @@ export function FinanceSection({
             value={filter.search}
             onChange={(event) => filter.onSearch(event.target.value)}
           />
+          {filter.type ? (
+            <Select
+              value={filter.type.value}
+              onValueChange={filter.type.onChange}
+            >
+              <SelectTrigger
+                aria-label="Type"
+                className="w-full bg-card sm:w-44"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                {filter.type.options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
           <Select value={filter.status} onValueChange={filter.onStatus}>
             <SelectTrigger
               aria-label="Status"
@@ -103,7 +130,7 @@ export function FinanceSection({
       ) : count === 0 ? (
         <p className="border-t px-4 py-6 text-sm text-muted-foreground">
           {filter.total > 0
-            ? `No ${label.toLowerCase()} match this search or status.`
+            ? `No ${label.toLowerCase()} match this search or filter.`
             : empty}
         </p>
       ) : (

@@ -1,5 +1,5 @@
 /**
- * Cash memos: a bill grouping running-chart trips for one customer (client)
+ * Cash memos: a bill grouping trips (of running charts and trip series) for one customer (client)
  * and vehicle. A memo's rows are the trips whose `cashMemoId` points at it,
  * so a trip can be on only one memo. No ledger entries yet.
  *
@@ -14,6 +14,7 @@ import type {
     CashMemoParsed,
     CashMemoStatus,
     CashMemoSummaryDto,
+    CashMemoTripDto,
 } from "@stuttgart/shared/schemas/cash-memos";
 import { Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -23,7 +24,13 @@ import type { AuthUser } from "../auth/index.js";
 const FULL = {
     vehicle: { select: { name: true } },
     client: { select: { name: true } },
-    trips: { include: { chart: { select: { id: true, serialNo: true } } } },
+    trips: {
+        include: {
+            chart: { select: { id: true, serialNo: true } },
+            series: { select: { id: true, serialNo: true } },
+            client: { select: { name: true } },
+        },
+    },
     invoice: { select: { id: true, clientId: true, taxInvoiceNo: true } },
 } satisfies Prisma.CashMemoInclude;
 
@@ -131,21 +138,22 @@ export class CashMemosService {
 
     /**
      * Puts the chosen trips on the memo. Only draft trips of this company's
-     * live charts for the memo's vehicle qualify; anything else (on another
-     * memo, another vehicle, a deleted chart) makes the whole save fail.
+     * live trip records for the memo's vehicle qualify; anything else (on
+     * another memo, another vehicle, a deleted record) makes the whole save fail.
      */
     private async assignTrips(tx: Tx, companyId: string, memoId: string, input: CashMemoParsed) {
         const { count } = await tx.runningChartTrip.updateMany({
             where: {
                 id: { in: input.tripIds },
                 cashMemoId: null,
-                chart: { companyId, vehicleId: input.vehicleId, entityStatus: true },
+                vehicleId: input.vehicleId,
+                OR: [{ chart: { companyId, entityStatus: true } }, { series: { companyId, entityStatus: true } }],
             },
             data: { cashMemoId: memoId },
         });
         if (count !== input.tripIds.length) {
             throw new ConflictException(
-                "A trip is already on another cash memo, or isn't on a running chart for this vehicle. Reload and pick again.",
+                "A trip is already on another cash memo, or isn't on a trip record for this vehicle. Reload and pick again.",
             );
         }
     }
@@ -202,10 +210,20 @@ function memoFields(input: CashMemoParsed) {
     return { billNo: input.billNo, date: input.date, vehicleId: input.vehicleId, clientId: input.clientId };
 }
 
+/** The trip record a trip is on; the database allows exactly one. */
+function sourceOf(trip: FullMemo["trips"][number]): CashMemoTripDto["source"] {
+    if (trip.chart) return { kind: "chart", ...trip.chart };
+    if (trip.series) return { kind: "series", ...trip.series };
+    throw new Error(`Trip ${trip.id} isn't on a trip record.`);
+}
+
 function toDto(memo: FullMemo): CashMemoDto {
-    const trips = [...memo.trips].sort(
-        (a, b) => a.chart.serialNo - b.chart.serialNo || a.tripNo - b.tripNo,
-    );
+    const trips = memo.trips
+        .map((trip) => ({ ...trip, source: sourceOf(trip) }))
+        .sort(
+            (a, b) =>
+                a.source.kind.localeCompare(b.source.kind) || a.source.serialNo - b.source.serialNo || a.tripNo - b.tripNo,
+        );
     return {
         id: memo.id,
         status: memo.invoice ? "invoiced" : "draft",
@@ -218,11 +236,10 @@ function toDto(memo: FullMemo): CashMemoDto {
         clientName: memo.client.name,
         trips: trips.map((t) => ({
             id: t.id,
-            chartId: t.chart.id,
-            chartSerialNo: t.chart.serialNo,
+            source: t.source,
             tripNo: t.tripNo,
             date: t.date.toISOString(),
-            company: t.company,
+            company: t.client?.name ?? t.company,
             start: t.start,
             end: t.end,
             weightTons: t.weightTons === null ? null : Number(t.weightTons),

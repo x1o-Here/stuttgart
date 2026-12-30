@@ -24,8 +24,27 @@ import {
   clientFormSchema,
 } from "./client-form-fields";
 
-export default function AddClientDialog() {
-  const [open, setOpen] = useState(false);
+type Props = {
+  /** Fills in the name (typed in a client picker). */
+  initialName?: string;
+  /**
+   * With these, the dialog has no button of its own: it's open as soon as it's
+   * mounted, and hands the new client back instead of linking to it.
+   */
+  onClose?: () => void;
+  onCreated?: (client: { id: string; name: string }) => void;
+};
+
+export default function AddClientDialog({
+  initialName = "",
+  onClose,
+  onCreated,
+}: Props) {
+  const [open, setOpenState] = useState(!!onClose);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) onClose?.();
+  };
   const [confirmClose, setConfirmClose] = useState(false);
   const [error, setError] = useState("");
   const { user, activeCompany } = useAuth();
@@ -34,7 +53,7 @@ export default function AddClientDialog() {
 
   const form = useForm<ClientFormValues>({
     defaultValues: {
-      name: "",
+      name: initialName,
       address: "",
       vatNo: "",
       contactNo: "",
@@ -51,10 +70,17 @@ export default function AddClientDialog() {
       const created = await createClient.mutateAsync(data);
       form.reset();
       setOpen(false);
-      notifySuccess(
-        `Client created · ${data.name.trim()}`,
-        createdHref("/clients", created),
-      );
+      const name = data.name.trim();
+      const id = (created as { id?: string } | undefined)?.id;
+      if (onCreated && id) {
+        onCreated({ id, name });
+        notifySuccess(`Client created · ${name}`);
+      } else {
+        notifySuccess(
+          `Client created · ${name}`,
+          createdHref("/clients", created),
+        );
+      }
     } catch (err) {
       console.error("Failed to add client", err);
       setError(
@@ -86,12 +112,14 @@ export default function AddClientDialog() {
       }}
     >
       <Form {...form}>
-        <DialogTrigger asChild>
-          <Button>
-            <Plus />
-            New client
-          </Button>
-        </DialogTrigger>
+        {onClose ? null : (
+          <DialogTrigger asChild>
+            <Button>
+              <Plus />
+              New client
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent
           {...keepOpenOnOutsideClick}
           className={ruledDialogContentClass}

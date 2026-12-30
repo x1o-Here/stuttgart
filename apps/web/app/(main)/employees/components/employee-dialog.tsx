@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { DRIVER_ROLE_NAME } from "@stuttgart/shared/constants/client-account";
 import {
   type EmployeeInput,
   employeeInputSchema,
@@ -45,8 +46,17 @@ import {
 import { notifySuccess } from "@/lib/helpers/notify";
 import { useLookupStore } from "@/stores/use-lookup-store";
 
-/** Add an employee, or (with `employee`) edit their number, name and role. */
-export function EmployeeDialog({ employee }: { employee?: Employee }) {
+/**
+ * Add an employee, or (with `employee`) edit their number, name and role.
+ * `forDriver` starts a new one with the Driver role, from a small button.
+ */
+export function EmployeeDialog({
+  employee,
+  forDriver = false,
+}: {
+  employee?: Employee;
+  forDriver?: boolean;
+}) {
   const isEdit = !!employee;
   const { activeCompany } = useAuth();
   const [open, setOpen] = useState(false);
@@ -71,11 +81,11 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
       form.reset({
         employeeNo: employee?.employeeNo ?? "",
         name: employee?.name ?? "",
-        role: employee?.role ?? "",
+        role: employee?.role ?? (forDriver ? DRIVER_ROLE_NAME : ""),
       });
       setError(null);
     }
-  }, [open, employee, form]);
+  }, [open, employee, forDriver, form]);
 
   async function onSubmit(data: EmployeeInput) {
     if (!activeCompany) return;
@@ -118,7 +128,10 @@ export function EmployeeDialog({ employee }: { employee?: Employee }) {
             <Pencil />
           </Button>
         ) : (
-          <Button>
+          <Button
+            size={forDriver ? "sm" : "default"}
+            variant={forDriver ? "outline" : "default"}
+          >
             <Plus />
             New employee
           </Button>

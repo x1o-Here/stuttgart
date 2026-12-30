@@ -49,9 +49,9 @@ function DashboardHero() {
         <div className="flex flex-wrap gap-2">
           <AddTransactionDialog />
           <Button asChild variant="outline">
-            <Link href="/running-charts/new">
+            <Link href="/trip-records/new">
               <Truck />
-              New running chart
+              New trip record
             </Link>
           </Button>
           <Button asChild variant="outline">

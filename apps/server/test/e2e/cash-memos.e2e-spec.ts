@@ -60,7 +60,7 @@ describe("cash memos", () => {
         const first = await api.post(memos, memo());
         expect(first.status).toBe(201);
         expect(first.body).toMatchObject({ billNo: 1, vehicleName: "WP-1234", clientName: "Client One" });
-        expect(first.body.trips).toEqual([expect.objectContaining({ id: tripIds[0], chartSerialNo: 1, tripNo: 1 })]);
+        expect(first.body.trips).toEqual([expect.objectContaining({ id: tripIds[0], source: { kind: "chart", id: chartId, serialNo: 1 }, tripNo: 1 })]);
 
         const partial = await chart();
         expect(partial.status).toBe("partial");
@@ -95,17 +95,17 @@ describe("cash memos", () => {
         const api = as(app, ids.general);
         const { id } = (await api.post(memos, memo())).body;
 
-        const fresh = await api.get(`${charts}/assignable?vehicleId=${ids.vehicle}`);
+        const fresh = await api.get(`/companies/${CO}/trips/assignable?vehicleId=${ids.vehicle}`);
         expect(fresh.body).toHaveLength(1);
         expect(fresh.body[0]).toMatchObject({ serialNo: 1, status: "partial" });
         expect(fresh.body[0].trips.map((t: { id: string }) => t.id)).toEqual([tripIds[1]]);
 
-        const editing = await api.get(`${charts}/assignable?vehicleId=${ids.vehicle}&cashMemoId=${id}`);
+        const editing = await api.get(`/companies/${CO}/trips/assignable?vehicleId=${ids.vehicle}&cashMemoId=${id}`);
         expect(editing.body[0].trips.map((t: { id: string }) => t.id)).toEqual(tripIds);
 
         // Once every trip is on a memo the chart is no longer offered.
         await api.post(memos, memo({ billNo: 2, tripIds: [tripIds[1]] }));
-        expect((await api.get(`${charts}/assignable?vehicleId=${ids.vehicle}`)).body).toEqual([]);
+        expect((await api.get(`/companies/${CO}/trips/assignable?vehicleId=${ids.vehicle}`)).body).toEqual([]);
     });
 
     it("updates a memo's trips and releases them on delete", async () => {

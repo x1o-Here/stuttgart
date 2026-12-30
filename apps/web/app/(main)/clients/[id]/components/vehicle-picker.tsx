@@ -29,6 +29,7 @@ type VehiclePickerProps = {
   placeholder?: string;
   /** Fixed choices listed above the vehicles, for lines without a single vehicle. */
   defaultOptions?: readonly string[];
+  disabled?: boolean;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
   "aria-describedby"?: string;
 };
@@ -45,6 +46,7 @@ export function VehiclePicker({
   vehicles,
   placeholder = "Vehicle",
   defaultOptions = NO_OPTIONS,
+  disabled = false,
   ...aria
 }: VehiclePickerProps) {
   const [open, setOpen] = useState(false);
@@ -87,6 +89,7 @@ export function VehiclePicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            disabled={disabled}
             {...aria}
             className="w-full justify-between px-3 font-normal"
           >

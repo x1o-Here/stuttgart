@@ -20,19 +20,26 @@ function goToFirstProblem() {
  * out on each render. Nothing is marked until `check()` runs on save; after that
  * each mark goes away as soon as its field is right. Rows added later aren't
  * marked until the next save.
+ *
+ * A form in steps passes the current step's keys to `check`, so moving on only
+ * needs that step to be right; marks on other steps stay.
  */
 export function useProblems(found: Problems) {
   const [flagged, setFlagged] = useState<string[]>([]);
   const shown = flagged.filter((key) => found[key]);
 
   return {
+    /** Keys of the fields marked now. */
+    shown,
     count: shown.length,
     /** Message for a field, once a save attempt has found it wrong. */
     problem: (key: string) => (shown.includes(key) ? found[key] : undefined),
     /** Call on save: true when all is well, else marks and goes to the first. */
-    check: () => {
-      const keys = Object.keys(found);
-      setFlagged(keys);
+    check: (only?: string[]) => {
+      const keys = Object.keys(found).filter(
+        (key) => !only || only.includes(key),
+      );
+      setFlagged(only ? [...new Set([...shown, ...keys])] : keys);
       if (keys.length === 0) return true;
       // After the marks are on screen.
       requestAnimationFrame(goToFirstProblem);

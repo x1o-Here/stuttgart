@@ -157,7 +157,7 @@ export default function SettingsPage() {
     {
       name: "Employee roles",
       description:
-        "Roles employees can have. Employees with the Driver role can be picked on running charts.",
+        "Roles employees can have. Employees with the Driver role can be picked on trip records.",
       icon: UserCog,
       href: "/settings/employee-roles",
       aside: (

@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth, useAuth } from "@/contexts/auth-context";
 import { LookupSubscription } from "@/contexts/lookup-context";
 import { AccountsProvider } from "@/contexts/useAccountsContext";
+import { useRememberOrigin } from "@/hooks/use-origin";
 import { isTechnician } from "@/lib/auth/roles";
 
 /** Technicians never see ledger pages, so they skip the accounts listeners. */
@@ -25,6 +26,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const [defaultOpen] = useState(
     () => !document.cookie.includes("sidebar_state=false"),
   );
+  useRememberOrigin();
 
   return (
     <SidebarProvider
