@@ -9,6 +9,7 @@ import type {
   TemplateColumn,
 } from "../invoice-model";
 import { amountInWords, calculateInvoiceTotals } from "../invoice-model";
+import { INVOICE_PAPER } from "./invoice-paper";
 
 type InvoicePreviewProps = {
   template: InvoiceTemplate;
@@ -21,7 +22,7 @@ type InvoicePreviewProps = {
   totalAmount?: number;
   status?: InvoiceStatus;
   preview?: boolean;
-  /** Adds a top gap used only while exporting PDF. */
+  /** Lays the page out at its exact print size, with the first-page top gap. */
   exportTopGap?: boolean;
   /** false: no VAT lines, titled "Invoice" (company not registered for VAT). */
   vatRegistered?: boolean;
@@ -131,26 +132,29 @@ export default function InvoicePreview({
   const payee = chequePayee || template.supplier.name;
 
   return (
-    <div className="mx-auto w-full max-w-[210mm]">
-      {/* A4 page */}
+    <div
+      className="mx-auto"
+      style={
+        // Exports need the true paper width, even on a narrow screen.
+        exportTopGap
+          ? { width: `${INVOICE_PAPER.widthIn}in` }
+          : { width: "100%", maxWidth: `${INVOICE_PAPER.widthIn}in` }
+      }
+    >
+      {/* Letter page */}
       <div
         data-invoice-paper
-        className="font-mono bg-white text-zinc-900 shadow-sm border border-zinc-200"
+        className={`font-mono bg-white text-zinc-900 ${exportTopGap ? "" : "shadow-sm border border-zinc-200"
+          }`}
         style={{
-          minHeight: "297mm",
-          padding: "14mm 16mm",
+          minHeight: `${INVOICE_PAPER.heightIn}in`,
+          padding: `${INVOICE_PAPER.marginYIn}in ${INVOICE_PAPER.marginXIn}in`,
         }}
       >
         {exportTopGap ? (
           <div
             aria-hidden
-            style={{
-              height: "calc(297mm / 8 - 0.5in)",
-              // Takes 1/3 inch off the printed page. The paper (100% + its side
-              // padding) can be narrower than A4 and is enlarged to fit it, so
-              // this is a share of its width: 1/3in of 210mm.
-              marginTop: "calc((100% + 32mm + 2px) * -0.04032)",
-            }}
+            style={{ height: `${INVOICE_PAPER.firstPageTopGapIn}in` }}
             className="shrink-0"
           />
         ) : null}
@@ -232,7 +236,7 @@ export default function InvoicePreview({
           ) : null}
         </div>
 
-        <div className={`mt-8 mb-6 ${exportTopGap ? "" : "overflow-x-auto"}`}>
+        <div className={`mt-5 mb-4 ${exportTopGap ? "" : "overflow-x-auto"}`}>
           <table
             data-invoice-table
             className="w-full border-collapse text-[11px]"
@@ -269,7 +273,7 @@ export default function InvoicePreview({
 
         <div
           data-invoice-totals
-          className="mb-6 w-full space-y-1.5 text-[11px]"
+          className="mb-4 w-full space-y-1.5 text-[11px]"
         >
           <div className="flex justify-between gap-4 border-b border-zinc-200 py-1">
             <span>Total Value of Supply</span>
@@ -302,7 +306,7 @@ export default function InvoicePreview({
         </div>
 
         <div data-invoice-closing>
-          <p className="mb-10 text-[11px] leading-relaxed text-zinc-700">
+          <p className="mb-6 text-[11px] leading-relaxed text-zinc-700">
             Please make an arrangement to pay the above mentioned bill amount.
             <br />
             {payee ? (
@@ -317,7 +321,7 @@ export default function InvoicePreview({
             Yours faithfully
           </p>
 
-          <div className="mt-auto grid grid-cols-2 gap-12 pt-16">
+          <div className="mt-auto grid grid-cols-2 gap-12 pt-12">
             <div className="border-t border-zinc-800 pt-2 text-center text-[11px]">
               <p className="min-h-5 font-medium">
                 {template.signing.leftName || "\u00A0"}
