@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { onLiveDoc } from "@/lib/data/live";
+import { INVOICE_PAPER } from "../../../components/invoice-paper";
 import InvoicePreview from "../../../components/invoice-preview";
 import {
   type ClientInvoiceDocument,
@@ -118,19 +119,21 @@ export default function InvoiceDocumentPage() {
     const image = canvas.toDataURL("image/png");
     const pdf = new jsPDF({
       orientation: "portrait",
-      unit: "mm",
-      format: "a4",
+      unit: "in",
+      format: [INVOICE_PAPER.widthIn, INVOICE_PAPER.heightIn],
     });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
     const imageHeight = (canvas.height * pageWidth) / canvas.width;
 
+    // Ignore sub-pixel leftovers so they never add a blank last page.
+    const minSliceHeight = 0.02;
     let heightLeft = imageHeight;
     let position = 0;
     pdf.addImage(image, "PNG", 0, position, pageWidth, imageHeight);
     heightLeft -= pageHeight;
 
-    while (heightLeft > 0) {
+    while (heightLeft > minSliceHeight) {
       position = heightLeft - imageHeight;
       pdf.addPage();
       pdf.addImage(image, "PNG", 0, position, pageWidth, imageHeight);
