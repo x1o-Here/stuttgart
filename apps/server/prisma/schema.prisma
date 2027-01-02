@@ -410,7 +410,7 @@ model Invoice {
   clientSnapshot    Json              @map("client_snapshot")
   /// Template as it was when the invoice was issued.
   templateSnapshot  Json              @map("template_snapshot")
-  /// Value of supply before VAT (sum of line amounts).
+  /// Value of supply before VAT (sum of line amounts, less deductions).
   totalAmount       Decimal           @map("total_amount") @db.Decimal(14, 2)
   vatAmount         Decimal           @map("vat_amount") @db.Decimal(14, 2)
   totalIncludingVat Decimal           @map("total_including_vat") @db.Decimal(14, 2)
@@ -467,7 +467,9 @@ model InvoiceLineItem {
   id           String   @id @default(cuid())
   invoiceId    String   @map("invoice_id")
   invoice      Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  /// Row number on the printed invoice (Firestore `no`).
+  /// True for rows of the Deductions table: their amount is subtracted.
+  isDeduction  Boolean  @default(false) @map("is_deduction")
+  /// Row number on the printed invoice (Firestore `no`). Deductions count from 1 too.
   position     Int
   date         DateTime @db.Timestamptz(3)
   vehicleNo    String   @default("") @map("vehicle_no")

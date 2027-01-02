@@ -8,7 +8,11 @@ import type {
   InvoiceTemplate,
   TemplateColumn,
 } from "../invoice-model";
-import { amountInWords, calculateInvoiceTotals } from "../invoice-model";
+import {
+  amountInWords,
+  calculateInvoiceTotals,
+  sumAmounts,
+} from "../invoice-model";
 import { INVOICE_PAPER } from "./invoice-paper";
 
 type InvoicePreviewProps = {
@@ -18,7 +22,9 @@ type InvoicePreviewProps = {
   invoiceDate?: Date;
   delivery?: DeliveryDetails;
   lineItems?: InvoiceLineItem[];
-  /** Sum of line amounts (total value of supply, before VAT). */
+  /** Rows subtracted from the line items, listed below them. */
+  deductions?: InvoiceLineItem[];
+  /** Total value of supply: line amounts less deductions, before VAT. */
   totalAmount?: number;
   status?: InvoiceStatus;
   preview?: boolean;
@@ -118,6 +124,7 @@ export default function InvoicePreview({
   invoiceDate,
   delivery,
   lineItems = [],
+  deductions = [],
   totalAmount = 0,
   status,
   preview = false,
@@ -271,6 +278,34 @@ export default function InvoicePreview({
                 </tr>
               ))}
             </tbody>
+            {deductions.length > 0 ? (
+              <tbody>
+                <tr
+                  data-invoice-deductions-heading
+                  className="border-b border-zinc-800"
+                >
+                  <th
+                    colSpan={columns.length}
+                    className="px-1.5 pt-5 pb-2 text-left font-semibold"
+                  >
+                    Deductions
+                  </th>
+                </tr>
+                {deductions.map((item, rowIndex) => (
+                  <tr
+                    key={`${item.no}-${rowIndex}`}
+                    data-invoice-table-row
+                    className="border-b border-zinc-200"
+                  >
+                    {columns.map((column) => (
+                      <td key={column.id} className="px-1.5 py-1.5 align-top">
+                        {displayCell(column, item, rowIndex)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ) : null}
           </table>
         </div>
 
@@ -278,6 +313,22 @@ export default function InvoicePreview({
           data-invoice-totals
           className="mb-4 w-full space-y-1.5 text-[11px]"
         >
+          {deductions.length > 0 ? (
+            <>
+              <div className="flex justify-between gap-4 border-b border-zinc-200 py-1">
+                <span>Sub total</span>
+                <span className="tabular-nums">
+                  {formatAmount(sumAmounts(lineItems))}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4 border-b border-zinc-200 py-1">
+                <span>Less: Deductions</span>
+                <span className="tabular-nums">
+                  ({formatAmount(sumAmounts(deductions))})
+                </span>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between gap-4 border-b border-zinc-200 py-1">
             <span>Total Value of Supply</span>
             <span className="tabular-nums">

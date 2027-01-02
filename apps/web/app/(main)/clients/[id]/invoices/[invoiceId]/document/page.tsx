@@ -276,6 +276,7 @@ export default function InvoiceDocumentPage() {
                 invoiceDate={invoice.date}
                 delivery={invoice.delivery}
                 lineItems={invoice.lineItems}
+                deductions={invoice.deductions}
                 totalAmount={invoice.totalAmount}
                 status={invoice.status}
                 vatRegistered={invoiceHasVat(invoice)}

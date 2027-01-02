@@ -115,6 +115,29 @@ describe("sales", () => {
         expect(await balance(db, clientAccount)).toBe(590);
     });
 
+    it("subtracts deductions, and keeps them apart from the line items", async () => {
+        const api = as(app, ids.general);
+        const deduction = { date: today(), vehicleNo: "-", description: "Fuel advance", rate: 200, amount: 200, customValues: {} };
+        const url = `${base()}/invoices/${invoiceId}`;
+        const body = invoiceBody({ deductions: [deduction], totalAmount: 800, vatAmount: 144, totalIncludingVat: 944 });
+        expect((await api.put(url, body)).status).toBe(200);
+        expect(Number((await invoice()).totalIncludingVat)).toBe(944);
+        expect(await balance(db, clientAccount)).toBe(944);
+        const saved = await db.invoiceLineItem.findMany({ where: { invoiceId }, orderBy: [{ isDeduction: "asc" }, { position: "asc" }] });
+        expect(saved.map((line) => [line.isDeduction, line.position, Number(line.amount)])).toEqual([
+            [false, 1, 600],
+            [false, 2, 400],
+            [true, 1, 200],
+        ]);
+
+        // Totals that ignore the deduction, negative amounts and deducting too much are refused.
+        expect((await api.put(url, invoiceBody({ deductions: [deduction] }))).status).toBe(400);
+        const negative = { ...deduction, amount: -200 };
+        expect((await api.put(url, { ...body, deductions: [negative], totalAmount: 1200, vatAmount: 216, totalIncludingVat: 1416 })).status).toBe(400);
+        const tooMuch = { ...deduction, amount: 1500 };
+        expect((await api.put(url, { ...body, deductions: [tooMuch], totalAmount: -500, vatAmount: -90, totalIncludingVat: -590 })).status).toBe(400);
+    });
+
     it("an invoice issued before invoices were posted stays unposted when edited", async () => {
         // Simulate an invoice from before this change: no ledger entry.
         const { transactionId } = await invoice();

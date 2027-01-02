@@ -7,7 +7,13 @@ import {
 } from "@stuttgart/shared/invoices/invoice-number";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import CalendarPopover, {
   hasUnreadableDate,
 } from "@/components/shared/calendar-popover";
@@ -46,6 +52,7 @@ import {
   calculateInvoiceTotals,
   type InvoiceTemplate,
   roundMoney,
+  sumAmounts,
   type TemplateColumn,
 } from "../invoice-model";
 import { type UntickedMemo, UntickMemoDialog } from "./untick-memo-dialog";
@@ -196,6 +203,11 @@ function newLine(columns: TemplateColumn[]): DraftLine {
   };
 }
 
+/** Deductions often aren't about one vehicle, so they start at "-". */
+function newDeduction(columns: TemplateColumn[]): DraftLine {
+  return { ...newLine(columns), vehicleNo: "-" };
+}
+
 function formatMoney(value: number) {
   return value.toLocaleString(undefined, {
     minimumFractionDigits: 2,
@@ -271,6 +283,13 @@ export default function CreateInvoiceForm({
     invoice?.lineItems.length
       ? invoice.lineItems.map((item) => lineFromInvoice(item, template.columns))
       : [newLine(template.columns)],
+  );
+  /** Rows taken off the total, in their own table. */
+  const [deductions, setDeductions] = useState<DraftLine[]>(
+    () =>
+      invoice?.deductions.map((item) =>
+        lineFromInvoice(item, template.columns),
+      ) ?? [],
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -393,6 +412,7 @@ export default function CreateInvoiceForm({
       additionalInfo,
       cashMemoIds,
       lines,
+      deductions,
     }),
   );
 
@@ -406,10 +426,10 @@ export default function CreateInvoiceForm({
     [template.columns],
   );
   const calculator = useMemo(() => amountCalculator(template), [template]);
-  /** Lines with Amount filled in from the template formula, when there is one. */
-  const resolvedLines = useMemo(() => {
-    if (!calculator) return lines;
-    return lines.map((line) => {
+  /** Rows with Amount filled in from the template formula, when there is one. */
+  const [resolvedLines, resolvedDeductions] = useMemo(() => {
+    if (!calculator) return [lines, deductions];
+    const resolve = (line: DraftLine) => {
       const values: Record<string, number> = {
         quantity: Number(line.quantity) || 0,
         rate: Number(line.rate) || 0,
@@ -418,38 +438,34 @@ export default function CreateInvoiceForm({
         values[key] = Number(value) || 0;
       }
       return { ...line, amount: String(calculator.calculate(values)) };
-    });
-  }, [calculator, lines]);
-  const supplyValue = useMemo(
-    () =>
-      resolvedLines.reduce(
-        (total, line) => total + (Number(line.amount) || 0),
-        0,
-      ),
-    [resolvedLines],
-  );
+    };
+    return [lines.map(resolve), deductions.map(resolve)];
+  }, [calculator, lines, deductions]);
+  const subTotal = sumAmounts(resolvedLines);
+  const deducted = sumAmounts(resolvedDeductions);
+  const supplyValue = roundMoney(subTotal - deducted);
   const totals = useMemo(
     () => calculateInvoiceTotals(supplyValue, vatRegistered),
     [supplyValue, vatRegistered],
   );
 
+  /** Changes one row, in whichever table it is. */
+  function changeRow(id: string, change: (line: DraftLine) => DraftLine) {
+    const apply = (current: DraftLine[]) =>
+      current.map((line) => (line.id === id ? change(line) : line));
+    setLines(apply);
+    setDeductions(apply);
+  }
+
   function updateLine(id: string, patch: Partial<DraftLine>) {
-    setLines((current) =>
-      current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
-    );
+    changeRow(id, (line) => ({ ...line, ...patch }));
   }
 
   function updateCustomValue(id: string, key: string, value: string) {
-    setLines((current) =>
-      current.map((line) =>
-        line.id === id
-          ? {
-              ...line,
-              customValues: { ...line.customValues, [key]: value },
-            }
-          : line,
-      ),
-    );
+    changeRow(id, (line) => ({
+      ...line,
+      customValues: { ...line.customValues, [key]: value },
+    }));
   }
 
   const sharedRateValid =
@@ -478,7 +494,17 @@ export default function CreateInvoiceForm({
 
     const isNumber = (value: string) =>
       value.trim() !== "" && Number.isFinite(Number(value));
-    for (const line of resolvedLines) {
+    for (const line of resolvedDeductions) {
+      if (isNumber(line.amount) && Number(line.amount) <= 0) {
+        // A calculated amount can't be typed in, so point at the rate.
+        const field = calculator?.refs.includes("rate") ? "rate" : "amount";
+        found[`${line.id}.${field}`] = "Enter a number above 0.";
+      }
+    }
+    if (deductions.length > 0 && supplyValue < 0) {
+      found.form = "Deductions can’t be more than the cost breakdown.";
+    }
+    for (const line of [...resolvedLines, ...resolvedDeductions]) {
       if (!line.date) found[`${line.id}.date`] = "Enter the date.";
       if (!line.vehicleNo)
         found[`${line.id}.vehicleNo`] = "Select the vehicle.";
@@ -503,14 +529,19 @@ export default function CreateInvoiceForm({
   const { count, problem, check } = useProblems(findProblems());
 
   /** "Row 3 needs a vehicle and a rate." for each row with marked fields. */
-  const rowNeeds = lines.flatMap((line, index) => {
-    const missing = orderedColumns
-      .filter((column) => problem(`${line.id}.${column.key}`))
-      .map((column) => NEED_LABEL[column.key] ?? column.label);
-    return missing.length > 0
-      ? [`Row ${index + 1} needs ${NEEDS.format(missing)}.`]
-      : [];
-  });
+  const needsOf = (rows: DraftLine[], name: string) =>
+    rows.flatMap((line, index) => {
+      const missing = orderedColumns
+        .filter((column) => problem(`${line.id}.${column.key}`))
+        .map((column) => NEED_LABEL[column.key] ?? column.label);
+      return missing.length > 0
+        ? [`${name} ${index + 1} needs ${NEEDS.format(missing)}.`]
+        : [];
+    });
+  const rowNeeds = [
+    ...needsOf(lines, "Row"),
+    ...needsOf(deductions, "Deduction"),
+  ];
 
   async function createInvoice() {
     if (!activeCompany || !user) return;
@@ -526,6 +557,7 @@ export default function CreateInvoiceForm({
         additionalInfo,
         client,
         customColumns,
+        deductions: resolvedDeductions,
         deliveryDate,
         invoice,
         invoiceDate,
@@ -605,7 +637,7 @@ export default function CreateInvoiceForm({
   function renderSystemCell(
     column: TemplateColumn,
     line: DraftLine,
-    index: number,
+    rowName: string,
   ) {
     switch (column.key) {
       case "date":
@@ -661,12 +693,14 @@ export default function CreateInvoiceForm({
       case "amount":
         if (calculator) {
           const computed =
-            resolvedLines.find((item) => item.id === line.id)?.amount ?? "0";
+            [...resolvedLines, ...resolvedDeductions].find(
+              (item) => item.id === line.id,
+            )?.amount ?? "0";
           return (
             <Input
               readOnly
               tabIndex={-1}
-              aria-label={`Amount, row ${index + 1}`}
+              aria-label={`Amount, ${rowName}`}
               title="Calculated from the template's amount formula"
               className="bg-surface-muted text-right font-mono"
               value={formatMoney(Number(computed) || 0)}
@@ -686,6 +720,87 @@ export default function CreateInvoiceForm({
       default:
         return dynamicInput(column, line);
     }
+  }
+
+  /** The cost breakdown and the deductions share the template's columns. */
+  function renderRows(
+    rows: DraftLine[],
+    setRows: Dispatch<SetStateAction<DraftLine[]>>,
+    rowName: string,
+    minRows: number,
+  ) {
+    return (
+      <div className="overflow-auto border-t">
+        <table className="w-full min-w-max text-sm">
+          <thead className="bg-surface-muted">
+            <tr>
+              {orderedColumns.map((column) => (
+                <th
+                  key={column.id}
+                  className="border-b px-2 py-2 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 md:first:pl-6"
+                >
+                  {column.label}
+                  {isOptionalColumn(column) ? (
+                    <>
+                      {" "}
+                      <OptionalMark />
+                    </>
+                  ) : null}
+                </th>
+              ))}
+              <th className="w-12 border-b pr-4 md:pr-6" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((line, index) => (
+              <tr key={line.id} className="border-b align-top">
+                {orderedColumns.map((column) => (
+                  <td
+                    key={column.id}
+                    className={`px-2 py-2 first:pl-4 md:first:pl-6 ${
+                      column.key === "no" ? "" : "min-w-32"
+                    }`}
+                  >
+                    {column.key === "no" ? (
+                      index + 1
+                    ) : (
+                      <CheckedField
+                        message={problem(`${line.id}.${column.key}`)}
+                      >
+                        {column.system
+                          ? renderSystemCell(
+                              column,
+                              line,
+                              `${rowName} ${index + 1}`,
+                            )
+                          : dynamicInput(column, line)}
+                      </CheckedField>
+                    )}
+                  </td>
+                ))}
+                <td className="py-2 pr-4 md:pr-6">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${rowName} ${index + 1}`}
+                    className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
+                    disabled={rows.length <= minRows}
+                    onClick={() =>
+                      setRows((current) =>
+                        current.filter((item) => item.id !== line.id),
+                      )
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
   }
 
   const backHref = isEditing
@@ -866,77 +981,66 @@ export default function CreateInvoiceForm({
           </Button>
         </div>
 
-        <div className="overflow-auto border-t">
-          <table className="w-full min-w-max text-sm">
-            <thead className="bg-surface-muted">
-              <tr>
-                {orderedColumns.map((column) => (
-                  <th
-                    key={column.id}
-                    className="border-b px-2 py-2 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground first:pl-4 md:first:pl-6"
-                  >
-                    {column.label}
-                    {isOptionalColumn(column) ? (
-                      <>
-                        {" "}
-                        <OptionalMark />
-                      </>
-                    ) : null}
-                  </th>
-                ))}
-                <th className="w-12 border-b pr-4 md:pr-6" />
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line, index) => (
-                <tr key={line.id} className="border-b align-top">
-                  {orderedColumns.map((column) => (
-                    <td
-                      key={column.id}
-                      className={`px-2 py-2 first:pl-4 md:first:pl-6 ${
-                        column.key === "no" ? "" : "min-w-32"
-                      }`}
-                    >
-                      {column.key === "no" ? (
-                        index + 1
-                      ) : (
-                        <CheckedField
-                          message={problem(`${line.id}.${column.key}`)}
-                        >
-                          {column.system
-                            ? renderSystemCell(column, line, index)
-                            : dynamicInput(column, line)}
-                        </CheckedField>
-                      )}
-                    </td>
-                  ))}
-                  <td className="py-2 pr-4 md:pr-6">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Remove row"
-                      className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
-                      disabled={lines.length === 1}
-                      onClick={() =>
-                        setLines((current) =>
-                          current.filter((item) => item.id !== line.id),
-                        )
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {renderRows(lines, setLines, "row", 1)}
+        {deductions.length === 0 ? (
+          <div className="px-4 py-3 md:px-6">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeductions([newDeduction(template.columns)])}
+            >
+              <Plus />
+              Deductions
+            </Button>
+          </div>
+        ) : null}
       </section>
 
+      {deductions.length > 0 ? (
+        <section className="flex flex-col">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
+            <SectionLabel>03 / Deductions</SectionLabel>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setDeductions((current) => [
+                  ...current,
+                  newDeduction(template.columns),
+                ])
+              }
+            >
+              <Plus />
+              Add deduction
+            </Button>
+          </div>
+          {renderRows(deductions, setDeductions, "deduction", 0)}
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-4 px-4 py-5 md:flex-row md:items-start md:justify-between md:px-6">
-        <SectionLabel>03 / Totals</SectionLabel>
+        <SectionLabel>
+          {deductions.length > 0 ? "04 / Totals" : "03 / Totals"}
+        </SectionLabel>
         <dl className="w-full max-w-md divide-y rounded-md border text-sm md:ml-auto">
+          {deductions.length > 0 ? (
+            <>
+              <div className="flex justify-between gap-4 px-4 py-2">
+                <dt className="text-muted-foreground">Sub total</dt>
+                <dd className="font-mono tabular-nums">
+                  {formatMoney(subTotal)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 px-4 py-2">
+                <dt className="text-muted-foreground">Less: deductions</dt>
+                <dd className="font-mono tabular-nums">
+                  ({formatMoney(deducted)})
+                </dd>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between gap-4 px-4 py-2">
             <dt className="text-muted-foreground">Total value of supply</dt>
             <dd className="font-mono tabular-nums">

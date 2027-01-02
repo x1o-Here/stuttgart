@@ -62,7 +62,7 @@ export async function verify(ctx: Ctx): Promise<Check[]> {
 
     // 3. Sales invoices: lines add up, VAT adds up, outstanding = total − active payments.
     const invoices = await q<{ tax_invoice_no: string; problem: string }>(`
-        WITH lines AS (SELECT invoice_id, SUM(amount) AS s FROM invoice_line_items GROUP BY 1),
+        WITH lines AS (SELECT invoice_id, SUM(CASE WHEN is_deduction THEN -amount ELSE amount END) AS s FROM invoice_line_items GROUP BY 1),
              paid  AS (SELECT invoice_id, SUM(amount) AS s FROM invoice_payments WHERE entity_status GROUP BY 1)
         SELECT i.tax_invoice_no, 'line items sum to ' || COALESCE(l.s, 0) || ', total is ' || i.total_amount AS problem
           FROM invoices i LEFT JOIN lines l ON l.invoice_id = i.id

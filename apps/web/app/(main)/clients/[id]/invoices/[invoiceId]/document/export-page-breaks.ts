@@ -12,6 +12,20 @@ function relativeBounds(paper: HTMLElement, el: HTMLElement) {
   };
 }
 
+/** The Deductions heading counts as one unit with its first row. */
+function unitBounds(paper: HTMLElement, unit: HTMLElement) {
+  const bounds = relativeBounds(paper, unit);
+  const firstRow = unit.nextElementSibling;
+  if (
+    !unit.hasAttribute("data-invoice-deductions-heading") ||
+    !(firstRow instanceof HTMLElement)
+  ) {
+    return bounds;
+  }
+  const { bottom } = relativeBounds(paper, firstRow);
+  return { top: bounds.top, bottom, height: bottom - bounds.top };
+}
+
 function pxPerInch(paper: HTMLElement) {
   return paper.getBoundingClientRect().width / INVOICE_PAPER.widthIn;
 }
@@ -26,6 +40,11 @@ function collectKeepTogetherUnits(paper: HTMLElement): HTMLElement[] {
   paper
     .querySelectorAll<HTMLElement>("[data-invoice-table-row]")
     .forEach((row) => units.push(row));
+
+  const deductions = paper.querySelector<HTMLElement>(
+    "[data-invoice-deductions-heading]",
+  );
+  if (deductions) units.push(deductions);
 
   const totals = paper.querySelector<HTMLElement>("[data-invoice-totals]");
   if (totals) units.push(totals);
@@ -72,6 +91,7 @@ export function clearExportPageBreaks(paper: HTMLElement) {
 /**
  * Inserts spacers so Letter image slices do not cut through:
  * - individual table body rows (overflowing rows move to the next page)
+ * - the Deductions heading and its first row (kept as one unit)
  * - the totals block (kept as one unit)
  * - the closing note + signing block (kept as one unit)
  *
@@ -93,7 +113,7 @@ export function applyExportPageBreaks(paper: HTMLElement) {
     let inserted = false;
 
     for (const unit of units) {
-      const { top, bottom, height } = relativeBounds(paper, unit);
+      const { top, bottom, height } = unitBounds(paper, unit);
       const pageIndex = Math.floor(top / pageH);
       const pageTop = pageIndex * pageH;
       const pageBottom = pageTop + pageH;

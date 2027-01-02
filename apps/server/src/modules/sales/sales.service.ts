@@ -389,15 +389,19 @@ export class SalesService {
     }
 
     /**
-     * Line amounts must add up to the value of supply, and supply + VAT to the
-     * total. Companies not registered for VAT charge none.
+     * Line amounts less deductions must add up to the value of supply, and
+     * supply + VAT to the total. Companies not registered for VAT charge none.
      */
     private async checkTotals(tx: Tx, companyId: string, input: InvoiceBody) {
         const company = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { vatRegistered: true } });
         if (!company.vatRegistered && money(input.vatAmount) !== 0) {
             throw new BadRequestException("This company isn't registered for VAT, so the invoice can't include VAT.");
         }
-        const lines = roundMoney(input.lineItems.reduce((sum, line) => sum + money(line.amount), 0));
+        const sum = (rows: InvoiceBody["lineItems"]) => rows.reduce((total, line) => total + money(line.amount), 0);
+        const lines = roundMoney(sum(input.lineItems) - sum(input.deductions));
+        if (input.deductions.length > 0 && lines < 0) {
+            throw new BadRequestException("Deductions can't be more than the line amounts.");
+        }
         if (Math.abs(lines - money(input.totalAmount)) > 0.01) {
             throw new BadRequestException("Line amounts don't add up to the invoice total.");
         }
@@ -466,9 +470,10 @@ export class SalesService {
 
     private async replaceLines(tx: Tx, invoiceId: string, input: InvoiceBody) {
         await tx.invoiceLineItem.deleteMany({ where: { invoiceId } });
-        await tx.invoiceLineItem.createMany({
-            data: input.lineItems.map((line, index) => ({
+        const rows = (lines: InvoiceBody["lineItems"], isDeduction: boolean) =>
+            lines.map((line, index) => ({
                 invoiceId,
+                isDeduction,
                 position: index + 1,
                 date: line.date,
                 vehicleNo: line.vehicleNo,
@@ -477,7 +482,9 @@ export class SalesService {
                 rate: money(line.rate),
                 amount: money(line.amount),
                 customValues: json(line.customValues),
-            })),
+            }));
+        await tx.invoiceLineItem.createMany({
+            data: [...rows(input.lineItems, false), ...rows(input.deductions, true)],
         });
     }
 }

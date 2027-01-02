@@ -241,6 +241,17 @@ export class ReadModelService {
             },
             orderBy: { date: "desc" },
         });
+        const lines = (items: (typeof rows)[number]["lineItems"]) =>
+            items.map((l) => ({
+                no: l.position,
+                date: iso(l.date),
+                vehicleNo: l.vehicleNo,
+                description: l.description,
+                quantity: num(l.quantity),
+                rate: num(l.rate),
+                amount: num(l.amount),
+                customValues: l.customValues,
+            }));
         return rows.map((r) => ({
             id: r.id,
             data: {
@@ -249,16 +260,8 @@ export class ReadModelService {
                 delivery: { date: iso(r.deliveryDate), address: r.deliveryAddress, reference: r.deliveryReference },
                 client: r.clientSnapshot,
                 template: r.templateSnapshot,
-                lineItems: r.lineItems.map((l) => ({
-                    no: l.position,
-                    date: iso(l.date),
-                    vehicleNo: l.vehicleNo,
-                    description: l.description,
-                    quantity: num(l.quantity),
-                    rate: num(l.rate),
-                    amount: num(l.amount),
-                    customValues: l.customValues,
-                })),
+                lineItems: lines(r.lineItems.filter((l) => !l.isDeduction)),
+                deductions: lines(r.lineItems.filter((l) => l.isDeduction)),
                 totalAmount: num(r.totalAmount),
                 vatAmount: num(r.vatAmount),
                 totalIncludingVat: num(r.totalIncludingVat),

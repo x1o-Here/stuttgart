@@ -78,6 +78,8 @@ export const invoiceInputSchema = z.object({
   /** Template as it is when the invoice is saved. */
   template: z.record(z.string(), z.unknown()),
   lineItems: z.array(lineItemSchema).min(1, "Add at least one line"),
+  /** Rows subtracted from the line items, before VAT. Amounts are positive. */
+  deductions: z.array(lineItemSchema.extend({ amount: positiveMoney })).default([]),
   /** The draft cash memos this invoice bills: none, one or many (a memo is on one invoice at most). */
   cashMemoIds: z
     .array(z.string().min(1))

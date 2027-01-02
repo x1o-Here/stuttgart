@@ -41,6 +41,7 @@ export async function saveInvoice({
   cashMemoIds = [],
   client,
   customColumns,
+  deductions,
   deliveryDate,
   invoice,
   invoiceDate,
@@ -58,6 +59,8 @@ export async function saveInvoice({
   cashMemoIds?: string[];
   client: ClientSnapshot;
   customColumns: TemplateColumn[];
+  /** Rows subtracted from `lines`. */
+  deductions: DraftLine[];
   deliveryDate: string;
   invoice?: ClientInvoiceDocument;
   invoiceDate: string;
@@ -91,7 +94,7 @@ export async function saveInvoice({
           "invoices",
         ),
       );
-  const lineItems = lines.map((line, index) => ({
+  const toItem = (line: DraftLine, index: number) => ({
     no: index + 1,
     date: Timestamp.fromDate(new Date(`${line.date}T00:00:00`)),
     vehicleNo: line.vehicleNo,
@@ -110,7 +113,9 @@ export async function saveInvoice({
         ];
       }),
     ),
-  }));
+  });
+  const lineItems = lines.map(toItem);
+  const deductionItems = deductions.map(toItem);
 
   const nextOutstanding = isEditing
     ? roundMoney(Math.max(0, totals.totalIncludingVat - paidAmount))
@@ -134,6 +139,7 @@ export async function saveInvoice({
     client: { ...client },
     template: structuredClone(template),
     lineItems,
+    deductions: deductionItems,
     totalAmount: totals.supplyValue,
     vatAmount: totals.vatAmount,
     totalIncludingVat: totals.totalIncludingVat,
@@ -152,6 +158,10 @@ export async function saveInvoice({
       client: payload.client as unknown as Record<string, unknown>,
       template: payload.template as unknown as Record<string, unknown>,
       lineItems: lineItems.map((line) => ({
+        ...line,
+        date: iso(line.date),
+      })),
+      deductions: deductionItems.map((line) => ({
         ...line,
         date: iso(line.date),
       })),

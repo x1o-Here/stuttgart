@@ -338,6 +338,12 @@ export type InvoiceLineItem = {
   customValues: Record<string, string | number>;
 };
 
+export function sumAmounts(rows: { amount: number | string }[]): number {
+  return roundMoney(
+    rows.reduce((total, row) => total + (Number(row.amount) || 0), 0),
+  );
+}
+
 export type InvoiceStatus =
   | "draft"
   | "issued"
@@ -353,7 +359,9 @@ export type ClientInvoiceDocument = {
   client: ClientSnapshot;
   template: InvoiceTemplate;
   lineItems: InvoiceLineItem[];
-  /** Total value of supply (sum of line amounts, before VAT). */
+  /** Rows subtracted from the line items, before VAT. Amounts are positive. */
+  deductions: InvoiceLineItem[];
+  /** Total value of supply (line amounts less deductions, before VAT). */
   totalAmount: number;
   vatAmount: number;
   totalIncludingVat: number;
@@ -694,13 +702,35 @@ export function mapInvoiceTemplate(
   };
 }
 
+function mapLineItems(raw: unknown): InvoiceLineItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((value, index) => {
+    const item = value as Record<string, unknown>;
+    return {
+      no: Number(item.no) || index + 1,
+      date: toDate(item.date) ?? new Date(0),
+      vehicleNo: typeof item.vehicleNo === "string" ? item.vehicleNo : "",
+      description: typeof item.description === "string" ? item.description : "",
+      quantity:
+        item.quantity === undefined || item.quantity === null
+          ? 1
+          : Number(item.quantity) || 0,
+      rate: Number(item.rate) || 0,
+      amount: Number(item.amount) || 0,
+      customValues:
+        item.customValues && typeof item.customValues === "object"
+          ? (item.customValues as Record<string, string | number>)
+          : {},
+    };
+  });
+}
+
 export function mapClientInvoiceDocument(
   id: string,
   data: Record<string, unknown>,
 ): ClientInvoiceDocument {
   const delivery = (data.delivery ?? {}) as Record<string, unknown>;
   const client = (data.client ?? {}) as Record<string, unknown>;
-  const lineItems = Array.isArray(data.lineItems) ? data.lineItems : [];
   const supplyValue = Number(data.totalAmount) || 0;
   const totals = calculateInvoiceTotals(supplyValue);
 
@@ -726,26 +756,8 @@ export function mapClientInvoiceDocument(
       (data.template ?? {}) as Record<string, unknown>,
       { snapshot: true },
     ),
-    lineItems: lineItems.map((value, index) => {
-      const item = value as Record<string, unknown>;
-      return {
-        no: Number(item.no) || index + 1,
-        date: toDate(item.date) ?? new Date(0),
-        vehicleNo: typeof item.vehicleNo === "string" ? item.vehicleNo : "",
-        description:
-          typeof item.description === "string" ? item.description : "",
-        quantity:
-          item.quantity === undefined || item.quantity === null
-            ? 1
-            : Number(item.quantity) || 0,
-        rate: Number(item.rate) || 0,
-        amount: Number(item.amount) || 0,
-        customValues:
-          item.customValues && typeof item.customValues === "object"
-            ? (item.customValues as Record<string, string | number>)
-            : {},
-      };
-    }),
+    lineItems: mapLineItems(data.lineItems),
+    deductions: mapLineItems(data.deductions),
     totalAmount: supplyValue,
     vatAmount: storedVatAmount(data.vatAmount, supplyValue),
     totalIncludingVat:
