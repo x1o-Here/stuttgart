@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatDate } from "@/lib/helpers/format-date";
+import { formatInvoiceDate } from "@/lib/helpers/format-date";
 import type {
   ClientSnapshot,
   DeliveryDetails,
@@ -47,7 +47,9 @@ function displayCustomValue(
   }
   if (column.type === "date") {
     const date = new Date(String(value));
-    return Number.isNaN(date.getTime()) ? String(value) : formatDate(date);
+    return Number.isNaN(date.getTime())
+      ? String(value)
+      : formatInvoiceDate(date);
   }
   return String(value);
 }
@@ -61,7 +63,7 @@ function displayCell(
     case "no":
       return rowIndex + 1;
     case "date":
-      return formatDate(item.date);
+      return formatInvoiceDate(item.date);
     case "vehicleNo":
       return item.vehicleNo || "—";
     case "description":
@@ -144,8 +146,9 @@ export default function InvoicePreview({
       {/* Letter page */}
       <div
         data-invoice-paper
-        className={`font-mono bg-white text-zinc-900 ${exportTopGap ? "" : "shadow-sm border border-zinc-200"
-          }`}
+        className={`font-mono bg-white text-zinc-900 ${
+          exportTopGap ? "" : "shadow-sm border border-zinc-200"
+        }`}
         style={{
           minHeight: `${INVOICE_PAPER.heightIn}in`,
           padding: `${INVOICE_PAPER.marginYIn}in ${INVOICE_PAPER.marginXIn}in`,
@@ -169,7 +172,7 @@ export default function InvoicePreview({
           <InvoiceBox>
             <DetailRow
               label="Date of Invoice"
-              value={formatDate(invoiceDate)}
+              value={formatInvoiceDate(invoiceDate)}
             />
           </InvoiceBox>
           <InvoiceBox>
@@ -217,7 +220,7 @@ export default function InvoicePreview({
           <InvoiceBox>
             <DetailRow
               label="Date of Delivery"
-              value={formatDate(delivery?.date)}
+              value={formatInvoiceDate(delivery?.date)}
             />
           </InvoiceBox>
           <InvoiceBox>

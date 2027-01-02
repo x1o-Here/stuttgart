@@ -9,10 +9,16 @@ function toValidDate(value: DateValue) {
   return date.getTime() ? date : undefined;
 }
 
-/** The one date format used across the app: "29 Dec 2026"; "–" when unset. */
+/** The date format used across the app, except on printed invoices: "29 Dec 2026"; "–" when unset. */
 export function formatDate(value: DateValue) {
   const date = toValidDate(value);
   return date ? format(date, "d MMM yyyy") : "–";
+}
+
+/** Dates printed on client invoices: "12/29/2026" (MM/DD/YYYY); "–" when unset. */
+export function formatInvoiceDate(value: DateValue) {
+  const date = toValidDate(value);
+  return date ? format(date, "MM/dd/yyyy") : "–";
 }
 
 /** "29 Dec 2026, 2:05 PM"; "–" when unset. */
